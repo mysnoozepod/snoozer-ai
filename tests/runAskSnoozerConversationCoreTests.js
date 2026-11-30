@@ -4,6 +4,8 @@ const assert = require("assert");
 const manifest = require("../data/showroom-manifest.v1.json");
 const {
   cardPresentationPolicy,
+  buildConversationEnvelope,
+  buildCoreInstructions,
   getConversationCoreConfig,
   runSnoozerConversationCore,
   withToolDeadline,
@@ -17,6 +19,7 @@ const {
   validateConversationResponse,
 } = require("../services/askSnoozerConversationContracts");
 const {
+  CONVERSATION_TOOL_CONTRACTS,
   executeConversationTool,
 } = require("../services/askSnoozerConversationTools");
 const { buildAskJourneyPayload } = require("../services/activeJourney");
@@ -531,6 +534,160 @@ async function testToolArgumentBoundary() {
   const extra = await executeConversationTool("get_cart", { reason: "read", mutate: true }, { manifest });
   assert.equal(extra.ok, false);
   assert.equal(extra.error, "tool_arguments_shape_invalid");
+  const oversized = await executeConversationTool("get_live_commerce", {
+    productHandles: Array.from({ length: 7 }, (_, index) => `handle-${index}`), size: null, motionKey: null,
+  }, { manifest });
+  assert.equal(oversized.ok, false);
+  assert.equal(oversized.error, "tool_arguments_type_invalid");
+  assert(Object.values(CONVERSATION_TOOL_CONTRACTS).every((contract) => contract.access === "read"));
+  assert.equal(CONVERSATION_TOOL_CONTRACTS.get_cart.identityRequired, true);
+}
+
+async function testOperatingContractAndSessionGuidanceFastPath() {
+  const context = {
+    sessionPrep: {
+      status: "ready",
+      shopperId: "must-not-enter-model-context",
+      recommendedStartingPod: "pod-4",
+      sessionInstructions: ["Start with the recommended pod.", "x".repeat(500)],
+    },
+    activeJourney: {
+      journeyStage: "rest_test_complete",
+      currentSurface: "rest_test",
+      restTestState: {
+        status: "completed",
+        currentPod: "pod-4",
+        productHandle: "12-all-foam-mattress",
+        observations: ["uncomfortable", "pressure_relief_positive"],
+        ratings: { comfort: 2, pressureRelief: 4, support: 3 },
+        preferredPosition: "zero_gravity",
+        favorite: false,
+      },
+    },
+    snoozerConversationState: {
+      references: {
+        presentedProductHandles: ["12-all-foam-mattress"],
+        comparisonProductHandles: [],
+        lastDiscussedProductHandle: "12-all-foam-mattress",
+        lastDiscussedBaseHandle: null,
+      },
+    },
+  };
+  const envelope = buildConversationEnvelope({ message: "What happens next in my Snooze Session?", context, manifest });
+  assert.deepEqual(envelope.journey.restTest.ratings, { comfort: 2, pressureRelief: 4, support: 3 });
+  assert.equal(envelope.journey.restTest.favorite, false);
+  assert.equal(envelope.journey.sessionPrep.recommendedStartingPod, "pod-4");
+  assert.equal(envelope.journey.sessionPrep.shopperId, undefined, "session-prep identity must not enter the model envelope");
+  assert(envelope.journey.sessionPrep.sessionInstructions[1].length <= 280, "session-prep text must be bounded");
+  const unsafeEnvelope = buildConversationEnvelope({
+    message: "What is next?",
+    manifest,
+    context: { activeJourney: { restTestState: {
+      ratings: { comfort: 99, support: 4, injected: 5 },
+      observations: ["x".repeat(500)],
+      preferredPosition: "invented",
+    } } },
+  });
+  assert.deepEqual(unsafeEnvelope.journey.restTest.ratings, { support: 4 });
+  assert.deepEqual(unsafeEnvelope.journey.restTest.observations, []);
+  assert.equal(unsafeEnvelope.journey.restTest.preferredPosition, null);
+  assert.match(buildCoreInstructions(), /listen, understand, clarify only material ambiguity, verify consequential facts/i);
+  assert.match(buildCoreInstructions(), /tools are read-only evidence sources/i);
+
+  let factExecutions = 0;
+  let commerceExecutions = 0;
+  const runtime = async (request) => {
+    const supplied = JSON.parse(request.input[0].content);
+    assert.equal(supplied.journey.restTest.preferredPosition, "zero_gravity");
+    return {
+      text: finalResponse({
+        reply: "Your Rest Test is complete and your feedback is saved. Next, compare how this mattress felt with another pod; save it as a favorite only if you want to.",
+        productHandles: [], preferences: [], decisions: [], claims: [],
+        references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+      }),
+      output: [], functionCalls: [], tokens: {},
+    };
+  };
+  const result = await runSnoozerConversationCore({
+    requestId: "session-guidance-fast-path",
+    message: "What happens next in my Snooze Session?",
+    context,
+    shopify: { fetchProductsByHandles: async () => { commerceExecutions += 1; return { items: [] }; } },
+    runtime,
+    env: ENV,
+    toolOverrides: {
+      manifest,
+      loadTrustedAdvisorFactPack: async () => { factExecutions += 1; return { productFacts: [] }; },
+    },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.telemetry));
+  assert.equal(factExecutions, 0, "session-process guidance should not prefetch product facts");
+  assert.equal(commerceExecutions, 0, "session-process guidance should not prefetch commerce");
+  assert.equal(result.telemetry.preparedContext.skippedReason, "session_process_guidance");
+
+  const conflicting = {
+    activeJourney: {
+      currentPod: { podId: "pod-4", displayMattressHandle: "untrusted-override" },
+      restTestState: { currentPod: "pod-4", productHandle: "12-all-foam-mattress", ratings: { comfort: 5, pressureRelief: 5 }, observations: ["uncomfortable"] },
+    },
+  };
+  const clarified = await runSnoozerConversationCore({
+    requestId: "session-conflicting-feedback", message: "Snoozer, what should I try next?", context: conflicting, env: ENV,
+    runtime: async (request) => {
+      const supplied = JSON.parse(request.input[0].content);
+      assert.equal(supplied.journey.restTest.requiresClarification, true);
+      assert.equal(supplied.journey.currentPod.displayMattressHandle, "12-all-foam-mattress");
+      assert.match(request.instructions, /exactly one focused question/);
+      return {
+        text: finalResponse({
+          reply: "Your ratings were high and you noted discomfort. What felt uncomfortable?",
+          responseMode: "clarification", productHandles: [], claims: [], preferences: [], decisions: [],
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+        }),
+        output: [], functionCalls: [],
+      };
+    },
+  });
+  assert.equal(clarified.ok, true, JSON.stringify(clarified.telemetry));
+  assert.equal(clarified.responseMode, "clarification");
+  assert.equal(clarified.telemetry.preparedContext.skippedReason, "rest_test_clarification");
+
+  const decision = { productHandle: "12-all-foam-mattress", status: "rejected" };
+  const raw = (evidence) => finalResponse({
+    productHandles: [], claims: [], preferences: [], decisions: [{ ...decision, evidence }],
+    references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+  });
+  const sentiment = "That mattress felt uncomfortable";
+  assert.equal(validateConversationResponse(raw(sentiment), { message: sentiment }).value.decisions.length, 0);
+  const explicit = "Rule that mattress out";
+  assert.equal(validateConversationResponse(raw(explicit), { message: explicit }).value.decisions.length, 1);
+
+  const earlierHandle = "12-all-foam-mattress";
+  const currentHandle = "10-all-foam-mattress";
+  const continuity = {
+    activeJourney: {
+      currentPod: { podId: "pod-5" },
+      restTestState: { currentPod: "pod-5", productHandle: currentHandle, ratings: { comfort: 4 } },
+      productFeedback: { [earlierHandle]: { podId: "pod-4", source: "rest_test", ratings: { comfort: 2 } } },
+    },
+  };
+  const recall = await runSnoozerConversationCore({
+    requestId: "rest-test-reference-grounding", message: "What did I try earlier?", context: continuity, env: ENV,
+    runtime: async () => ({
+      text: finalResponse({
+        reply: "You rated the 12-inch All Foam poorly earlier and have since tried the 10-inch All Foam.",
+        productHandles: [earlierHandle, currentHandle], claims: [], preferences: [], decisions: [],
+        references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: currentHandle, lastDiscussedBaseHandle: null },
+      }),
+      output: [], functionCalls: [],
+    }),
+  });
+  assert.equal(recall.ok, true, JSON.stringify(recall.telemetry));
+  assert.equal(recall.telemetry.toolExecutionCount, 0, "recorded mattress identities are valid for recall without a new evidence read");
+  assert.deepEqual(recall.products, [], "recalling two already tested mattresses does not add product cards");
+  assert.deepEqual(cardPresentationPolicy({ productHandles: [earlierHandle, currentHandle] }, {
+    snoozerConversationState: { rejectedProductHandles: [earlierHandle] },
+  }).handles, [currentHandle], "historical exclusions cannot become displayed product cards");
 }
 
 async function testFactsCardHydrationFormattingAndRepeatSuppression() {
@@ -819,6 +976,7 @@ async function main() {
   testClaimSourceAndJourneyProjectionIntegrity();
   await testModelIdentityGuard();
   await testToolArgumentBoundary();
+  await testOperatingContractAndSessionGuidanceFastPath();
   await testFactsCardHydrationFormattingAndRepeatSuppression();
   await testPreparedExactConfigurationUsesOneModelCall();
   await testPreparedMattressOnlyQuoteOffersVerifiedCartAction();

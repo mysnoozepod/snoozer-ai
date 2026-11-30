@@ -33,7 +33,9 @@ function product(handle, title, categoryId, categoryLabel, price, variants) {
 const products = [
   product("14-hybrid", '14" Hybrid Mattress', "mattresses", "Mattresses", 3199, [variant("1001", "Queen", 3199), variant("1002", "King", 3599), variant("1003", "California King", 3699, false)]),
   product("premium-motion-adjustable-base", "Premium Motion Adjustable Base", "bases", "Bases", 2799, [variant("2001", "Queen", 2799)]),
-  product("carboncool-omniphase-pillow", "CarbonCool Omniphase Pillow", "pillows", "Pillows", 169, [variant("3001", "Queen", 169, true, "Pillow Size")]),
+  product("carboncool-omniphase-pillow", "CarbonCool Omniphase Pillow", "pillows", "Pillows", 169, [
+    variant("3001", "Queen", 169, true, "Pillow Size"), variant("3002", "King", 189, true, "Pillow Size"),
+  ]),
   product("hyper-cotton-sheet-set", "Hyper Cotton Sheet Set", "sheets_bedding", "Bedding & Sheets", 229, [variant("4001", "King", 229)]),
   product("ver-tex-mattress-protector", "Ver-Tex Mattress Protector", "protectors", "Protectors", 149, [variant("5001", "King", 149)]),
   product("storage-base", "Storage Base", "bases", "Bases", 999, [variant("6001", "Queen", 999)]),
@@ -52,14 +54,14 @@ function catalog() {
   };
 }
 
-function cartLine({ id, variantId, title, handle, price, attributes = [], quantity = 1 }) {
+function cartLine({ id, variantId, variantTitle = "Selected option", title, handle, price, attributes = [], quantity = 1 }) {
   return {
     id: `gid://shopify/CartLine/${id}`,
     quantity,
     attributes,
     merchandise: {
       id: variantId,
-      title: "Selected option",
+      title: variantTitle,
       image: { url: image, altText: title },
       product: { title, handle },
       price: { amount: String(price), currencyCode: "USD" },
@@ -89,7 +91,7 @@ function cartPayload(lines) {
 
 async function installMocks(page, options = {}) {
   let lines = [...(options.initialLines || [])];
-  const calls = { adds: [], updates: [], removes: [], clears: 0, checkout: 0 };
+  const calls = { adds: [], updates: [], removes: [], clears: 0, checkout: 0, checkoutLines: [] };
   await page.addInitScript(() => {
     sessionStorage.setItem("snooze.shopperId", "commerce-shopper");
     sessionStorage.setItem("snooze.snoozeCode", "2468");
@@ -103,7 +105,7 @@ async function installMocks(page, options = {}) {
     const path = new URL(route.request().url()).pathname.replace(/^\/prod/, "");
     let body = {}; try { body = JSON.parse(route.request().postData() || "{}"); } catch {}
     const reply = (payload, status = 200) => route.fulfill({ status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" }, body: JSON.stringify(payload) });
-    if (path === "/shopify/showroom/catalog") {
+    if (path === "/shopify/showroom/catalog" || path === "/shopify/sleepEssentials/catalog") {
       if (options.catalogDelay) await new Promise((resolve) => setTimeout(resolve, options.catalogDelay));
       if (options.catalogFailure) return reply({ message: "Catalog unavailable" }, 503);
       const nextCatalog = catalog();
@@ -112,6 +114,11 @@ async function installMocks(page, options = {}) {
         broken.imageUrl = "https://invalid.test/missing.png";
         broken.images = [{ url: "https://invalid.test/missing.png", alt: broken.title }];
       }
+      if (path === "/shopify/sleepEssentials/catalog") {
+        nextCatalog.categories = nextCatalog.categories.map((category) => ({
+          ...category, products: nextCatalog.products.filter((item) => category.handles.includes(item.handle)),
+        }));
+      }
       return reply({ catalog: nextCatalog });
     }
     if (path === "/shopify/cart/owned/resolve") return reply(cartPayload(lines));
@@ -119,7 +126,7 @@ async function installMocks(page, options = {}) {
       calls.adds.push(body);
       const requested = body.lines[0];
       const match = products.flatMap((item) => item.variants.map((variant) => ({ product: item, variant }))).find((item) => item.variant.id === requested.merchandiseId);
-      lines.push(cartLine({ id: `added-${lines.length}`, variantId: requested.merchandiseId, title: match.product.title, handle: match.product.handle, price: match.variant.price, attributes: requested.attributes }));
+      lines.push(cartLine({ id: `added-${lines.length}`, variantId: requested.merchandiseId, variantTitle: match.variant.title, title: match.product.title, handle: match.product.handle, price: match.variant.price, attributes: requested.attributes }));
       return reply(cartPayload(lines));
     }
     if (path === "/shopify/cart/owned/updateLines") {
@@ -136,6 +143,7 @@ async function installMocks(page, options = {}) {
     if (path === "/shopify/cart/owned/replace") return reply(cartPayload(lines));
     if (path === "/shopify/cart/owned/prepareCheckout") {
       calls.checkout += 1;
+      calls.checkoutLines = lines.map(({ merchandise }) => merchandise.id);
       if (options.checkoutFailure) return reply({ message: "Checkout unavailable" }, 503);
       return reply(cartPayload(lines));
     }
@@ -259,6 +267,23 @@ test("Cart only clears after confirmation and keeps confirmed items when checkou
   await expect.poll(() => mocks.calls.clears).toBe(1);
   await expect(page.getByText("Cart cleared.")).toBeVisible();
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
+});
+
+test("Sleep Essentials shows the selected pillow size in Cart and preserves its Shopify variant through checkout", async ({ page }) => {
+  const mocks = await installMocks(page);
+  await page.goto("/sleep-essentials?category=pillows");
+  const pillow = page.locator('[data-sleep-essentials-product-card="carboncool-omniphase-pillow"]');
+  const kingVariant = "gid://shopify/ProductVariant/3002";
+  await expect(pillow).toBeVisible();
+  await pillow.getByLabel(/Pillow Size/i).selectOption(kingVariant);
+  await pillow.getByRole("button", { name: "Add to Cart" }).click();
+  await expect(pillow.getByText("In Cart", { exact: true }).first()).toBeVisible();
+  expect(mocks.calls.adds[0].lines[0].merchandiseId).toBe(kingVariant);
+  await page.getByRole("button", { name: /Cart 1 item/ }).click();
+  await expect(page.getByRole("heading", { name: "CarbonCool Omniphase Pillow - King", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Continue to Secure Checkout/ }).click();
+  await expect(page).toHaveURL("https://checkout.example.test/commerce");
+  expect(mocks.calls.checkoutLines).toEqual([kingVariant]);
 });
 
 for (const viewport of [{ width: 1024, height: 768 }, { width: 1180, height: 820 }, { width: 1366, height: 768 }]) {

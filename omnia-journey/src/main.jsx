@@ -5,25 +5,22 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Layout from "./Layout.jsx";
 import Welcome from "./pages/Welcome.jsx";
-import Explore from "./pages/Explore.jsx";
-import ProductDetail from "./pages/ProductDetail.jsx";
-import Checkout from "./pages/Checkout.jsx";
-import Cart from "./pages/Cart.jsx";
-import WhatToExpect from "./pages/WhatToExpect.jsx";
-import Faqs from "./pages/Faqs.jsx";
-import Financing from "./pages/Financing.jsx";
-import Assessment from "./pages/Assessment.jsx";
-import Results from "./pages/Results.jsx";
-import AskSnoozer from "./pages/AskSnoozer.jsx";
-import SleepEssentials from "./pages/SleepEssentials.jsx";
-import Shop from "./pages/Shop.jsx";
-import PodLayoutLab from "./pages/dev/PodLayoutLab.jsx";
 
-// âœ… Pod experience route
-import Pod from "./pages/Pod.jsx";
-
-// âœ… SnoozePod plan page route
-import SnoozePod from "./pages/SnoozePod.jsx";
+const WhatToExpect = React.lazy(() => import("./pages/WhatToExpect.jsx"));
+const Faqs = React.lazy(() => import("./pages/Faqs.jsx"));
+const Financing = React.lazy(() => import("./pages/Financing.jsx"));
+const Assessment = React.lazy(() => import("./pages/Assessment.jsx"));
+const Results = React.lazy(() => import("./pages/Results.jsx"));
+const AskSnoozer = React.lazy(() => import("./pages/AskSnoozer.jsx"));
+const SleepEssentials = React.lazy(() => import("./pages/SleepEssentials.jsx"));
+const Shop = React.lazy(() => import("./pages/Shop.jsx"));
+const Pod = React.lazy(() => import("./pages/Pod.jsx"));
+const SnoozePod = React.lazy(() => import("./pages/SnoozePod.jsx"));
+const Explore = React.lazy(() => import("./pages/Explore.jsx"));
+const ProductDetail = React.lazy(() => import("./pages/ProductDetail.jsx"));
+const Cart = React.lazy(() => import("./pages/Cart.jsx"));
+const Checkout = React.lazy(() => import("./pages/Checkout.jsx"));
+const PodLayoutLab = React.lazy(() => import("./pages/dev/PodLayoutLab.jsx"));
 
 import { api } from "./lib/api.js";
 import { DeviceModeProvider } from "./device/DeviceModeProvider.jsx";
@@ -63,6 +60,14 @@ function NotFound() {
   );
 }
 
+function RouteLoading() {
+  return (
+    <div role="status" aria-live="polite" className="flex min-h-[45vh] items-center justify-center px-6 text-center text-sm font-semibold text-slate-600">
+      Preparing your Snooze Session…
+    </div>
+  );
+}
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ErrorBoundary>
@@ -72,6 +77,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
               <ActiveJourneyProvider>
               <ZoneStateProvider>
                 <DeviceResetProvider>
+                <React.Suspense fallback={<RouteLoading />}>
                 <Routes>
                 <Route
                   path="/"
@@ -159,6 +165,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                 <Route path="*" element={<NotFound />} />
                 </Route>
                 </Routes>
+                </React.Suspense>
                 </DeviceResetProvider>
               </ZoneStateProvider>
               </ActiveJourneyProvider>

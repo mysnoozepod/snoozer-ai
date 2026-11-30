@@ -8,6 +8,7 @@ import { emitDeviceActiveResponse, emitDeviceHumanHelp } from "@/device/deviceAc
 import { makePodRoute } from "@/device/podRouteUtils";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { getRewardSummary } from "@/lib/api";
+import { REST_TEST_FEEDBACK_SAVE_ERROR } from "@/lib/restTestFeedbackSave";
 import { createShowroomCommand, sendAskSnoozerMessage, sendAskSnoozerQualityTiming } from "@/lib/snoozer/askSnoozerPage";
 import { setActiveJourney } from "@/state/sessionStore";
 import {
@@ -238,7 +239,7 @@ export default function AskSnoozer() {
     });
   }
 
-  async function sendMessage(rawMessage, { command = null, comparisonProductHandles = [] } = {}) {
+  async function sendMessage(rawMessage, { command = null, comparisonProductHandles = [], retryFeedback = false } = {}) {
     const content = String(rawMessage || "").trim();
     if (!content || pending) return;
     const turnTiming = createAskSnoozerTurnTiming(createMessageId("ask_timing"));
@@ -255,7 +256,7 @@ export default function AskSnoozer() {
     window.requestAnimationFrame(() => markAskSnoozerTiming(turnTiming, "firstFeedbackAt"));
     try {
       const response = await sendAskSnoozerMessage({
-        message: content, command, history, referrerRoute, comparisonProductHandles,
+        message: content, command, history, referrerRoute, comparisonProductHandles, retryFeedback,
         deviceContext: { deviceId: device?.deviceId || null, deviceMode: device?.deviceMode || null, podId: device?.podId || null, zoneId: device?.zoneId || null, proximity: zoneExperience.proximityContext },
       });
       markAskSnoozerTiming(turnTiming, "responseReceivedAt");
@@ -291,8 +292,9 @@ export default function AskSnoozer() {
           },
         }).catch(() => {});
       }
-    } catch {
-      setMessages((current) => [...current, { id: createMessageId("assistant"), role: "assistant", content: composeFallbackReply(), createdAt: nowIso(), status: "fallback", chips: [], actions: [], recommendations: [], canRetry: true, retryRequest }]);
+    } catch (error) {
+      const reply = error?.code === REST_TEST_FEEDBACK_SAVE_ERROR ? error.message : composeFallbackReply();
+      setMessages((current) => [...current, { id: createMessageId("assistant"), role: "assistant", content: reply, createdAt: nowIso(), status: "fallback", chips: [], actions: [], recommendations: [], canRetry: true, retryRequest }]);
       setLastFailedRequest(retryRequest);
     } finally { setPending(false); }
   }
@@ -448,7 +450,7 @@ export default function AskSnoozer() {
                           })}</div> : null}
                           {message.canRetry ? <button type="button" onClick={() => {
                             const request = message.retryRequest || lastFailedRequest;
-                            if (request?.message) sendMessage(request.message, { command: request.command || null, comparisonProductHandles: request.comparisonProductHandles || [] });
+                            if (request?.message) sendMessage(request.message, { command: request.command || null, comparisonProductHandles: request.comparisonProductHandles || [], retryFeedback: true });
                           }} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-[13px] border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"><RefreshCcw className="h-3.5 w-3.5" /> Retry</button> : null}
                         </article>
                       );

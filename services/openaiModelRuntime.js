@@ -97,6 +97,12 @@ function classifyOpenAIError(error, { applicationAbort = false } = {}) {
   if (["ECONNRESET", "EPIPE", "EAI_AGAIN", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"].includes(code)) {
     return { kind: "transport_interruption", transient: true, abortOrigin: null, status, code, name };
   }
+  const upstreamError = error?.response?.data?.error;
+  if (status === 429 && [upstreamError?.code, upstreamError?.type].some((value) => (
+    value === "credit_balance_exhausted" || value === "insufficient_quota"
+  ))) {
+    return { kind: "upstream_quota_exhausted", transient: false, abortOrigin: null, status, code, name };
+  }
   if (status === 429) return { kind: "upstream_rate_limit", transient: true, abortOrigin: null, status, code, name };
   if (status >= 500) return { kind: "upstream_server_error", transient: true, abortOrigin: null, status, code, name };
   if (status >= 400) return { kind: "upstream_request_error", transient: false, abortOrigin: null, status, code, name };

@@ -20,12 +20,15 @@ const {
   PutCommand,
   UpdateCommand,
 } = require("@aws-sdk/lib-dynamodb");
+const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
 const modelCore = require("../services/askSnoozerModelCore");
 const shopify = require("../services/shopify");
 const manifest = require("../data/showroom-manifest.v1.json");
+const advisorKnowledge = require("../data/ask-snoozer-advisor-knowledge.v1.json");
 const { buildPlannerFixture } = require("./askSnoozerPlannerFixture");
 
 const originalDdbSend = DynamoDBDocumentClient.prototype.send;
+const originalS3Send = S3Client.prototype.send;
 const originalComposeTrustedAdvisorResponse = modelCore.composeTrustedAdvisorResponse;
 const originalPlanTrustedAdvisorTurnWithModel = modelCore.planTrustedAdvisorTurnWithModel;
 const originalFetchProducts = shopify.fetchProductsByHandles;
@@ -72,6 +75,20 @@ const cases = [
 ];
 
 function patchDependencies() {
+  // Hold evidence constant for the three surfaces. Live S3 cold-read behavior
+  // is covered separately from semantic parity.
+  S3Client.prototype.send = async function send(command) {
+    if (command instanceof GetObjectCommand) {
+      const key = command.input?.Key || "";
+      if (key.endsWith("mysnoozepod-selling-methodology-v1.json")) {
+        return { Body: { transformToString: async () => JSON.stringify(advisorKnowledge) } };
+      }
+      const handle = /^products\/mattress\/([^/]+)\.md$/.exec(key)?.[1];
+      const product = manifest.products.find((item) => item.handle === handle);
+      if (product) return { Body: { transformToString: async () => `Mattress: ${product.title}\nConstruction family: ${product.family}` } };
+    }
+    throw Object.assign(new Error("No local evidence fixture for this S3 read."), { name: "NoSuchKey" });
+  };
   DynamoDBDocumentClient.prototype.send = async function send(command) {
     if (command instanceof GetCommand) {
       const sessionId = command.input?.Key?.sessionId;
@@ -130,6 +147,7 @@ function patchDependencies() {
 }
 
 function restoreDependencies() {
+  S3Client.prototype.send = originalS3Send;
   DynamoDBDocumentClient.prototype.send = originalDdbSend;
   modelCore.composeTrustedAdvisorResponse = originalComposeTrustedAdvisorResponse;
   modelCore.planTrustedAdvisorTurnWithModel = originalPlanTrustedAdvisorTurnWithModel;

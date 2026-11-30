@@ -3,6 +3,7 @@ import { buildApiUrl as buildSharedApiUrl } from "@/lib/apiBase";
 import { getAccessCode, getSessionState, getShopperId } from "@/state/sessionStore";
 import { getStoredShopifyCartIdentity } from "@/lib/session/shopifyCartState";
 import { useStore } from "@/lib/useStore";
+import { waitForRestTestFeedback } from "@/lib/restTestFeedbackSave";
 import {
   normalizeAskStationAction,
   normalizeAskStationProduct,
@@ -896,6 +897,7 @@ export async function sendAskSnoozerMessage({
   referrerRoute = null,
   deviceContext = null,
   comparisonProductHandles = [],
+  retryFeedback = false,
 } = {}) {
   const trimmedMessage = String(message || "").trim();
   const normalizedCommand = normalizeCommand(command);
@@ -908,6 +910,7 @@ export async function sendAskSnoozerMessage({
 
   const sessionId =
     (await ensureSession().catch(() => null)) || getSessionId() || createId("session");
+  await waitForRestTestFeedback({ retry: retryFeedback });
   const conversationId = ensureConversationId();
   const requestContext = readContext();
   const operationalDeviceContext =

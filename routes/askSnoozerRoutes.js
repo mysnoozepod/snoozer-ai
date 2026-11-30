@@ -591,6 +591,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         log("active-journey.ask.error", error.code || error.message, { traceId, phase });
       }
     };
+    delete context.activeJourney;
     if (activeJourneyService && typeof activeJourneyService.resolve === "function") {
       try {
         activeJourneyResolution = await activeJourneyService.resolve({

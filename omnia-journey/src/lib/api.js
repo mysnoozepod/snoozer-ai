@@ -125,17 +125,28 @@ export async function resolveActiveJourney({ surface, forceNew = false } = {}) {
   return data;
 }
 
-export async function recordActiveJourneyEvent(event, { surface, expectedRevision } = {}) {
+export async function recordActiveJourneyEvent(event, { surface, expectedRevision, expectedJourneyId } = {}) {
   const current = getSessionState()?.activeJourney;
+  const body = activeJourneyIdentityBody({
+    surface,
+    expectedRevision: expectedRevision ?? current?.revision ?? 0,
+    expectedJourneyId,
+    event: { ...(event || {}), payload: { ...(event?.payload || {}), surface: event?.payload?.surface || surface } },
+  });
   const raw = await retryableRequest("/journey/event", {
     method: "POST",
-    body: activeJourneyIdentityBody({
-      surface,
-      expectedRevision: expectedRevision ?? current?.revision ?? 0,
-      event: { ...(event || {}), payload: { ...(event?.payload || {}), surface: event?.payload?.surface || surface } },
-    }),
+    body,
   });
   const data = unwrap(raw) || raw || {};
+  if (event?.type === "rest_test_feedback") {
+    const identity = activeJourneyIdentityBody();
+    const latest = getSessionState()?.activeJourney;
+    if ((body.shopperId || body.profileId) !== (identity.shopperId || identity.profileId) ||
+        (latest?.journeyId && data.activeJourney?.journeyId && latest.journeyId !== data.activeJourney.journeyId)) {
+      throw new Error("The Snooze Session changed while saving feedback.");
+    }
+    if (latest?.revision > data.activeJourney?.revision) return data;
+  }
   if (data.activeJourney) setActiveJourney(data.activeJourney, data.metrics);
   return data;
 }

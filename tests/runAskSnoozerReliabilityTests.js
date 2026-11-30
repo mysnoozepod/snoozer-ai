@@ -44,11 +44,14 @@ async function testNeverReturningHttpRequestIsBounded() {
 }
 
 function testFailureClassificationMatrix() {
+  const quotaError = responseError(429);
+  quotaError.response.data.error = { code: "credit_balance_exhausted", type: "insufficient_quota" };
   const cases = [
     [responseError(null, "ECONNABORTED"), "sdk_timeout", true],
     [responseError(null, "ETIMEDOUT"), "sdk_timeout", true],
     [responseError(null, "ECONNRESET"), "transport_interruption", true],
     [responseError(429), "upstream_rate_limit", true],
+    [quotaError, "upstream_quota_exhausted", false],
     [responseError(500), "upstream_server_error", true],
     [responseError(502), "upstream_server_error", true],
     [responseError(503), "upstream_server_error", true],
@@ -112,6 +115,23 @@ async function testBoundedRetryAndRetryExhaustion() {
     maxRetryWaitMs: 0,
   }), (error) => error.openaiFailure?.retryDecision === "stop");
   assert.equal(attempts, 1, "retry must not start without the minimum deadline budget");
+
+  attempts = 0;
+  await assert.rejects(callOpenAIResponses({
+    input: "test",
+    reqId: "provider-quota-exhausted",
+    deadlineAt: Date.now() + 12000,
+    timeoutMs: 3000,
+    transport: { async post() {
+      attempts += 1;
+      const error = responseError(429);
+      error.response.data.error = { code: "credit_balance_exhausted", type: "insufficient_quota" };
+      throw error;
+    } },
+    maxRetries: 1,
+    maxRetryWaitMs: 0,
+  }), (error) => error.openaiFailure?.kind === "upstream_quota_exhausted" && error.openaiFailure?.retryDecision === "stop");
+  assert.equal(attempts, 1, "exhausted provider quota must not retry");
 }
 
 async function testLambdaConstraintAndCircuitRecovery() {

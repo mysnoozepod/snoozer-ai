@@ -5,15 +5,52 @@ const { resolveAskSnoozerPolicyTruth } = require("./askSnoozerPolicy");
 const { quoteConfiguration } = require("./askSnoozerConfigurationQuote");
 const shopperCart = require("./shopperCart");
 
-const TOOL_NAMES = Object.freeze([
-  "discover_products",
-  "get_product_facts",
-  "get_live_commerce",
-  "quote_configuration",
-  "get_policy",
-  "get_rewards",
-  "get_cart",
-]);
+const CONVERSATION_TOOL_CONTRACTS = Object.freeze({
+  discover_products: Object.freeze({
+    authority: "approved_showroom_catalog+curated_product_knowledge+shopify_commerce",
+    access: "read",
+    identityRequired: false,
+    purpose: "Rank eligible carried mattresses from shopper-stated needs without inventing products or prices.",
+  }),
+  get_product_facts: Object.freeze({
+    authority: "curated_product_knowledge",
+    access: "read",
+    identityRequired: false,
+    purpose: "Read approved descriptive product facts for allowlisted showroom handles.",
+  }),
+  get_live_commerce: Object.freeze({
+    authority: "shopify_commerce",
+    access: "read",
+    identityRequired: false,
+    purpose: "Read Shopify-authoritative variants, availability, and prices for allowlisted handles.",
+  }),
+  quote_configuration: Object.freeze({
+    authority: "shopify_commerce+configuration_rules",
+    access: "read",
+    identityRequired: false,
+    purpose: "Validate an exact configuration and return a complete quote; it never changes the cart.",
+  }),
+  get_policy: Object.freeze({
+    authority: "approved_policy_knowledge",
+    access: "read",
+    identityRequired: false,
+    purpose: "Read an approved delivery, returns, warranty, or financing policy answer.",
+  }),
+  get_rewards: Object.freeze({
+    authority: "rewards_repository",
+    access: "read",
+    identityRequired: true,
+    purpose: "Read the resolved shopper's rewards summary and offers.",
+  }),
+  get_cart: Object.freeze({
+    authority: "shopify_cart",
+    access: "read",
+    identityRequired: true,
+    purpose: "Read the resolved shopper's current Shopify cart; it never mutates cart lines.",
+  }),
+});
+
+const TOOL_NAMES = Object.freeze(Object.keys(CONVERSATION_TOOL_CONTRACTS));
 
 function clean(value) {
   return String(value == null ? "" : value).trim();
@@ -128,6 +165,9 @@ function normalizeArgs(raw) {
 function classifyToolError(error) {
   const code = clean(error?.code || error?.message || error).toUpperCase();
   if (code.includes("TIMEOUT") || code.includes("ABORT")) return { errorType: "timeout", retryable: true };
+  if (code.includes("IDENTITY") || code.includes("UNAUTHORIZED") || code.includes("AUTHORIZATION")) {
+    return { errorType: "authorization", retryable: false };
+  }
   if (code.includes("NOT_APPROVED") || code.includes("NOT_ALLOWLISTED") || code.includes("ARGUMENT")) {
     return { errorType: "unsupported", retryable: false };
   }
@@ -184,16 +224,52 @@ function validateToolArguments(name, args) {
   }[name] || [];
   if (nullableStringKeys.some((key) => args[key] !== null && typeof args[key] !== "string")) return "tool_arguments_type_invalid";
   if (name === "discover_products") {
-    if (!Array.isArray(args.pressureAreas) || !Array.isArray(args.exclusions)) return "tool_arguments_type_invalid";
+    if (
+      !Array.isArray(args.pressureAreas) ||
+      args.pressureAreas.length > 6 ||
+      args.pressureAreas.some((value) => typeof value !== "string" || clean(value).length > 80) ||
+      !Array.isArray(args.exclusions) ||
+      args.exclusions.length > 8 ||
+      args.exclusions.some((value) => typeof value !== "string" || clean(value).length > 160)
+    ) return "tool_arguments_type_invalid";
+    if (nullableStringKeys.some((key) => typeof args[key] === "string" && clean(args[key]).length > 240)) return "tool_arguments_type_invalid";
     if (args.budgetMax !== null && (!Number.isFinite(Number(args.budgetMax)) || Number(args.budgetMax) < 0)) return "tool_arguments_type_invalid";
     if (!["fit", "lower_cost", "lowest_price"].includes(args.pricePreference)) return "tool_arguments_type_invalid";
     if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 4) return "tool_arguments_type_invalid";
   }
-  if (["get_product_facts", "get_live_commerce"].includes(name) && !Array.isArray(args.productHandles)) return "tool_arguments_type_invalid";
-  if (name === "get_product_facts" && !Array.isArray(args.factClasses)) return "tool_arguments_type_invalid";
+  if (["get_product_facts", "get_live_commerce"].includes(name)) {
+    const maxHandles = name === "get_product_facts" ? 4 : 6;
+    if (
+      !Array.isArray(args.productHandles) ||
+      args.productHandles.length < 1 ||
+      args.productHandles.length > maxHandles ||
+      args.productHandles.some((handle) => typeof handle !== "string" || !clean(handle) || clean(handle).length > 160)
+    ) return "tool_arguments_type_invalid";
+  }
+  if (
+    name === "get_product_facts" &&
+    (
+      !Array.isArray(args.factClasses) ||
+      args.factClasses.length > 8 ||
+      args.factClasses.some((factClass) => typeof factClass !== "string" || clean(factClass).length > 80)
+    )
+  ) return "tool_arguments_type_invalid";
   if (name === "quote_configuration" && ["mattressHandle", "size", "motionKey"].some((key) => typeof args[key] !== "string" || !clean(args[key]))) return "tool_arguments_type_invalid";
-  if (name === "get_policy" && (!["delivery", "returns", "warranty", "financing"].includes(args.topic) || typeof args.question !== "string")) return "tool_arguments_type_invalid";
-  if (["get_rewards", "get_cart"].includes(name) && typeof args.reason !== "string") return "tool_arguments_type_invalid";
+  if (
+    name === "get_policy" &&
+    (
+      !["delivery", "returns", "warranty", "financing"].includes(args.topic) ||
+      typeof args.question !== "string" ||
+      !clean(args.question) ||
+      clean(args.question).length > 500
+    )
+  ) return "tool_arguments_type_invalid";
+  if (
+    ["get_rewards", "get_cart"].includes(name) &&
+    (typeof args.reason !== "string" || !clean(args.reason) || clean(args.reason).length > 240)
+  ) return "tool_arguments_type_invalid";
+  if (name === "get_live_commerce" && [args.size, args.motionKey].some((value) => typeof value === "string" && clean(value).length > 160)) return "tool_arguments_type_invalid";
+  if (name === "quote_configuration" && [args.mattressHandle, args.baseHandle, args.size, args.motionKey].some((value) => typeof value === "string" && clean(value).length > 160)) return "tool_arguments_type_invalid";
   return null;
 }
 
@@ -320,9 +396,10 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
       evidenceStatus: "unsupported", latencyMs: Date.now() - startedAt,
     };
   }
+  const contract = CONVERSATION_TOOL_CONTRACTS[name];
   const argumentError = validateToolArguments(name, args);
   if (argumentError) return {
-    ok: false, name, error: argumentError, errorType: "validation", retryable: false,
+    ok: false, name, contract, error: argumentError, errorType: "validation", retryable: false,
     evidenceStatus: "unsupported", latencyMs: Date.now() - startedAt,
   };
   const definitions = approvedProductMap(deps.manifest);
@@ -335,6 +412,9 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
   };
   try {
     if (deps.signal?.aborted) throw Object.assign(new Error("Tool request aborted."), { code: "TOOL_ABORTED" });
+    if (contract.identityRequired && !deps.identity?.profileId && name !== "get_cart") {
+      throw Object.assign(new Error("Resolved shopper identity is required."), { code: "TOOL_IDENTITY_REQUIRED" });
+    }
     let data;
     if (name === "discover_products") {
       data = await discoverProducts(args, deps);
@@ -387,12 +467,21 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
       data = await (deps.resolveShopperCart || shopperCart.resolveShopperCart)(deps.event, { shopify: deps.shopify });
     }
     const evidence = evidenceMetadata(name, data, args);
-    return { ok: true, name, data, evidenceStatus: evidence.status, evidence, latencyMs: Date.now() - startedAt };
+    return {
+      ok: true,
+      name,
+      data,
+      contract,
+      evidenceStatus: evidence.status,
+      evidence,
+      latencyMs: Date.now() - startedAt,
+    };
   } catch (error) {
     const classification = classifyToolError(error);
     return {
       ok: false,
       name,
+      contract,
       error: clean(error?.code || error?.message || "tool_failed").slice(0, 160),
       errorType: classification.errorType,
       retryable: classification.retryable,
@@ -415,6 +504,7 @@ function groundedHandlesFromToolResult(result = {}) {
 }
 
 module.exports = {
+  CONVERSATION_TOOL_CONTRACTS,
   TOOL_NAMES,
   conversationToolDefinitions,
   executeConversationTool,

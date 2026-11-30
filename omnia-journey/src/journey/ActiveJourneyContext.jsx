@@ -2,6 +2,7 @@ import React from "react";
 import { useLocation } from "react-router-dom";
 import { recordActiveJourneyEvent, resolveActiveJourney } from "@/lib/api";
 import { useSessionStore } from "@/state/sessionStore";
+import { getRoutePodId } from "@/device/podRouteUtils";
 
 const ActiveJourneyContext = React.createContext({ activeJourney: null, ready: true, refresh: async () => null, recordEvent: async () => null });
 
@@ -21,6 +22,7 @@ export function ActiveJourneyProvider({ children }) {
   const [ready, setReady] = React.useState(!identityKey);
   const requestRef = React.useRef(0);
   const surface = surfaceFromPath(location.pathname);
+  const podId = getRoutePodId(location.pathname);
 
   const refresh = React.useCallback(async () => {
     if (!identityKey) { setReady(true); return null; }
@@ -31,8 +33,11 @@ export function ActiveJourneyProvider({ children }) {
       const resolved = await resolveActiveJourney({ surface });
       if (requestId !== requestRef.current) return resolved?.activeJourney || null;
       let journey = resolved?.activeJourney || null;
-      if (journey && journey.currentSurface !== surface) {
-        const transitioned = await recordActiveJourneyEvent({ type: "journey_surface_changed", payload: { surface } }, { surface, expectedRevision: journey.revision });
+      if (journey && (journey.currentSurface !== surface || (podId && journey.currentPod?.podId !== podId))) {
+        const transitioned = await recordActiveJourneyEvent(
+          { type: "journey_surface_changed", payload: { surface, ...(podId ? { podId } : {}) } },
+          { surface, expectedRevision: journey.revision, expectedJourneyId: journey.journeyId },
+        );
         journey = transitioned?.activeJourney || journey;
       }
       window.dispatchEvent(new CustomEvent("snooze:active-journey-ready", { detail: { journeyId: journey?.journeyId || null, revision: journey?.revision ?? null, surface, resolutionMs: Math.round((performance.now() - resolutionStartedAt) * 10) / 10 } }));
@@ -40,7 +45,7 @@ export function ActiveJourneyProvider({ children }) {
     } finally {
       if (requestId === requestRef.current) setReady(true);
     }
-  }, [identityKey, surface]);
+  }, [identityKey, surface, podId]);
 
   React.useEffect(() => { void refresh().catch(() => setReady(true)); }, [refresh]);
 

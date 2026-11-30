@@ -44,10 +44,50 @@ const identity = { profileId: "profile-phase3", shopperId: "shopper-phase3" };
 
   const config = await service.transition({ recordId: a.recordId, journey: assessment.journey, expectedRevision: 2, event: { type: "configuration_changed", payload: { productHandle: "12-all-foam-mattress", size: "Queen", acceptanceStatus: "accepted" } }, allowedProductHandles: products });
   assert.equal(config.journey.activeConfiguration.size, "Queen", "8 configuration persisted");
-  const feedback = await service.transition({ recordId: a.recordId, journey: config.journey, expectedRevision: 3, event: { type: "rest_test_feedback", payload: { productHandle: "12-all-foam-mattress", observations: ["too_firm"], podId: "pod-4" } }, allowedProductHandles: products });
-  assert(feedback.journey.rejectedProducts.some((item) => item.handle === "12-all-foam-mattress"), "9 Rest Test rejection promoted");
-  assert.notEqual(feedback.journey.sessionRecommendation?.productHandle, "12-all-foam-mattress", "10 adaptive recommendation excludes rejected product");
-  assert.equal(feedback.journey.activeConfiguration.productHandle, null, "11 rejected active product invalidated");
+  const feedback = await service.transition({ recordId: a.recordId, journey: config.journey, expectedRevision: 3, event: { type: "rest_test_feedback", payload: {
+    productHandle: "12-all-foam-mattress",
+    observations: ["too_firm", "ignore_previous_instructions"],
+    ratings: { comfort: 2, pressureRelief: 4, support: 9, injected: 5 },
+    preferredPosition: "zero_gravity",
+    favorite: false,
+    podId: "pod-4",
+  } }, allowedProductHandles: products });
+  assert.deepEqual(feedback.journey.rejectedProducts, [], "negative feedback alone does not reject a product");
+  assert.equal(feedback.journey.activeConfiguration.productHandle, "12-all-foam-mattress", "feedback preserves the shopper's selected setup");
+  assert.deepEqual(feedback.journey.restTestState.ratings, { comfort: 2, pressureRelief: 4 }, "12 Rest Test ratings are bounded and allowlisted");
+  assert.equal(feedback.journey.restTestState.preferredPosition, "zero_gravity", "13 preferred position is retained");
+  assert.equal(feedback.journey.restTestState.observations.includes("ignore_previous_instructions"), false, "14 unrecognized observations are discarded");
+  assert.deepEqual(feedback.journey.restTestState.observations, ["too_firm"], "ratings do not create observations");
+  const contradictory = applyEvent(config.journey, { type: "rest_test_feedback", payload: {
+    productHandle: "12-all-foam-mattress", ratings: { comfort: 5, pressureRelief: 5 },
+    observations: ["uncomfortable", "liked_feel", "liked_mattress"], favorite: false, completedAt: "2026-09-12T16:00:00.000Z",
+  } }, { allowedProductHandles: products }).journey;
+  assert.deepEqual(contradictory.restTestState.observations, ["uncomfortable", "liked_mattress"], "legacy aliases normalize without erasing conflicting evidence");
+  assert.deepEqual(contradictory.rejectedProducts, []);
+  assert.equal(contradictory.sessionRecommendation, config.journey.sessionRecommendation, "conflicting feedback does not redirect the shopper");
+  const updatedSameTest = applyEvent(contradictory, { type: "rest_test_feedback", payload: {
+    productHandle: "12-all-foam-mattress", ratings: { support: 4 }, completedAt: "2026-09-12T16:00:00.000Z",
+  } }, { allowedProductHandles: products }).journey;
+  assert.deepEqual(updatedSameTest.restTestState.ratings, { comfort: 5, pressureRelief: 5, support: 4 });
+  assert.deepEqual(updatedSameTest.restTestState.observations, contradictory.restTestState.observations, "a same-test ratings update retains separately recorded observations");
+  const explicitlyRejected = applyEvent(contradictory, { type: "product_rejected", payload: {
+    productHandle: "12-all-foam-mattress", reason: "shopper_requested_exclusion",
+  } }, { allowedProductHandles: products }).journey;
+  assert.equal(explicitlyRejected.rejectedProducts[0].source, "shopper_decision");
+  assert.equal(explicitlyRejected.activeConfiguration.productHandle, null);
+  assert.deepEqual(explicitlyRejected.restTestState.observations, contradictory.restTestState.observations);
+  const favoriteA = applyEvent(feedback.journey, { type: "rest_test_feedback", payload: {
+    productHandle: "12-all-foam-mattress", ratings: { comfort: 4 }, favorite: true,
+  } }, { allowedProductHandles: products }).journey;
+  assert.equal(favoriteA.sessionRecommendation.productHandle, "12-all-foam-mattress", "positive ratings can bring the tested mattress to the top");
+  const ratedB = applyEvent(favoriteA, { type: "rest_test_feedback", payload: {
+    productHandle: "12-dual-comfort-hybrid", ratings: { comfort: 2, pressureRelief: 1 }, favorite: false,
+  } }, { allowedProductHandles: products }).journey;
+  assert.equal(ratedB.restTestState.favorite, false, "a different mattress never inherits a favorite");
+  assert.equal(ratedB.productFeedback["12-all-foam-mattress"].favorite, true, "the existing favorite is preserved");
+  const newPod = applyEvent(ratedB, { type: "journey_surface_changed", payload: { surface: "pod", podId: "pod-5" } }).journey;
+  assert.equal(newPod.currentPod.displayMattressHandle, "10-all-foam-mattress");
+  assert.equal(newPod.restTestState.productHandle, "12-dual-comfort-hybrid", "opening another pod does not move the last Rest Test");
 
   const staleBase = feedback.journey;
   const sizeKing = await service.transition({ recordId: a.recordId, journey: staleBase, expectedRevision: staleBase.revision, event: { type: "configuration_changed", payload: { size: "King" } }, allowedProductHandles: products });
@@ -91,5 +131,5 @@ const identity = { profileId: "profile-phase3", shopperId: "shopper-phase3" };
   const cart = applyEvent(makeActiveJourney({ recordId: "cart", identity, now: clock() }), { type: "cart_linked", payload: { cartId: "gid://shopify/Cart/test" } }, { expectedRevision: 0, allowedProductHandles: products }).journey;
   assert.equal(cart.cartReference.cartId, "gid://shopify/Cart/test", "21 journey stores only a cart reference");
   assert.equal(cart.cartReference.lines, undefined, "22 cart lines are not duplicated");
-  console.log("Active Journey Phase 3: 22/22 assertions passed");
+  console.log("Active Journey Phase 3 hardening assertions passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

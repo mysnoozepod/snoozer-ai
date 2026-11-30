@@ -1,5 +1,7 @@
 const crypto = require("crypto");
 const { resolveAdaptiveSessionRecommendation } = require("./askSnoozerWorkingMemory");
+const { assessRestTestEvidence } = require("./restTestEvidence");
+const { resolveShowroomPodContext } = require("./showroomManifest");
 
 const ACTIVE_JOURNEY_VERSION = "1.1.0";
 const ACTIVE_JOURNEY_TTL_MINUTES = 240;
@@ -22,6 +24,7 @@ const PROTECTED_INPUT_KEYS = new Set([
   "canonicalRecommendation", "activeQuote", "quote",
   "checkoutUrl",
 ]);
+const REST_TEST_POSITIONS = new Set(["flat", "zero_gravity", "snore"]);
 
 function clean(value) { return String(value == null ? "" : value).trim(); }
 function isObject(value) { return value && typeof value === "object" && !Array.isArray(value); }
@@ -77,6 +80,7 @@ function makeActiveJourney({ recordId, identity = {}, canonicalRecommendation = 
     expiresAt: new Date(new Date(timestamp).getTime() + ttlMs).toISOString(),
     currentSurface: safeSurface,
     previousSurface: null,
+    currentPod: null,
     journeyStage: safeSurface === "welcome" ? "welcome" : "exploring",
     currentGoal: null,
     canonicalRecommendation: clone(canonicalRecommendation),
@@ -135,7 +139,9 @@ function validateHandle(handle, allowedProductHandles) {
 function eventTouchedFields(event = {}) {
   const p = isObject(event.payload) ? event.payload : {};
   switch (event.type) {
-    case "journey_surface_changed": return ["currentSurface", "journeyStage"];
+    case "journey_surface_changed": return unique([
+      "currentSurface", "journeyStage", normalizeSurface(p.surface) === "pod" && p.podId ? "currentPod" : "",
+    ]);
     case "assessment_completed": return ["canonicalRecommendation", "journeyStage", "assessmentContext"];
     case "rest_test_feedback": return unique([
       `productFeedback.${normalizeHandle(p.productHandle) || "unknown"}`,
@@ -145,7 +151,7 @@ function eventTouchedFields(event = {}) {
     ]);
     case "product_selected": return ["activeConfiguration.productHandle", "sessionRecommendation", "journeyStage"];
     case "product_rejected": return unique([
-      "rejectedProducts", `productFeedback.${normalizeHandle(p.productHandle) || "unknown"}`,
+      "rejectedProducts",
       "activeConfiguration.productHandle", "sessionRecommendation", "activeQuote",
     ]);
     case "configuration_changed": return unique([
@@ -183,7 +189,7 @@ function assertEvent(event = {}, { trusted = false } = {}) {
   return { type, payload: isObject(event.payload) ? event.payload : {}, eventId: clean(event.eventId) || null };
 }
 
-function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allowedProductHandles = new Set(), now = new Date() } = {}) {
+function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allowedProductHandles = new Set(), manifest, now = new Date() } = {}) {
   const event = assertEvent(rawEvent, { trusted });
   const before = clone(current);
   const revisionBefore = Number(current.revision || 0);
@@ -218,6 +224,11 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
 
   if (event.type === "journey_surface_changed") {
     const surface = normalizeSurface(p.surface);
+    if (surface === "pod" && p.podId) {
+      const pod = resolveShowroomPodContext(p.podId, manifest);
+      if (!pod) throw Object.assign(new Error("This SnoozePod is not in the showroom manifest."), { code: "ACTIVE_JOURNEY_POD_INVALID" });
+      next.currentPod = pod;
+    }
     if (surface !== next.currentSurface) next.previousSurface = next.currentSurface;
     next.currentSurface = surface;
     next.journeyStage = clean(p.stage) || surface;
@@ -226,35 +237,45 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     next.assessmentContext = clone(p.assessmentContext || {});
     next.journeyStage = "results_ready";
   } else if (event.type === "rest_test_feedback") {
-    const observations = unique(Array.isArray(p.observations) ? p.observations : [p.observation]);
+    const preferredPosition = clean(p.preferredPosition).toLowerCase();
+    const testedPod = p.podId ? resolveShowroomPodContext(p.podId, manifest) : null;
     const existing = isObject(next.productFeedback[handle]) ? next.productFeedback[handle] : {};
+    const completedAt = clean(p.completedAt) || null;
+    const sameTest = completedAt && completedAt === existing.completedAt && (testedPod?.podId || null) === existing.podId;
+    const suppliedObservations = Array.isArray(p.observations) ? p.observations : [p.observation];
+    const { ratings, observations } = assessRestTestEvidence({
+      ratings: { ...(sameTest ? existing.ratings : {}), ...(isObject(p.ratings) ? p.ratings : {}) },
+      observations: [...(sameTest && Array.isArray(existing.observations) ? existing.observations : []), ...suppliedObservations],
+    });
+    const feedback = {
+      observations,
+      ratings,
+      preferredPosition: REST_TEST_POSITIONS.has(preferredPosition) ? preferredPosition : (sameTest ? existing.preferredPosition : null),
+      favorite: p.favorite === true || existing.favorite === true,
+      podId: testedPod?.podId || null,
+      completedAt,
+    };
     next.productFeedback[handle] = {
       ...existing,
-      observations: unique([...(existing.observations || []), ...observations]),
+      ...feedback,
       updatedAt: timestamp,
       source: "rest_test",
     };
     if (p.motionPreference) next.retainedPreferences.motion = { value: clean(p.motionPreference), updatedAt: timestamp, source: "rest_test" };
     next.restTestState = {
-      ...next.restTestState,
-      currentPod: clean(p.podId) || next.restTestState.currentPod || null,
+      ...feedback,
+      currentPod: feedback.podId,
       productHandle: handle,
       status: clean(p.status) || "observed",
-      observations,
-      completedAt: clean(p.completedAt) || next.restTestState.completedAt || null,
     };
-    if (observations.some((value) => ["too_firm", "too_soft", "disliked", "uncomfortable"].includes(value))) {
-      const reason = observations.find((value) => value.startsWith("too_")) || "did_not_like";
-      next.rejectedProducts = (next.rejectedProducts || []).filter((item) => normalizeHandle(item.handle) !== handle).concat({ handle, reason, status: "rejected", rejectedAt: timestamp });
-      if (next.activeConfiguration?.productHandle === handle) next.activeConfiguration = { ...next.activeConfiguration, productHandle: null, acceptanceStatus: "invalidated" };
-    }
   } else if (event.type === "product_selected") {
     next.activeConfiguration = { ...next.activeConfiguration, productHandle: handle, acceptanceStatus: clean(p.acceptanceStatus) || "considering", updatedAt: timestamp };
     next.sessionRecommendation = { productHandle: handle, source: "shopper_selection", updatedAt: timestamp };
     next.journeyStage = "product_selected";
   } else if (event.type === "product_rejected") {
-    next.rejectedProducts = (next.rejectedProducts || []).filter((item) => normalizeHandle(item.handle) !== handle).concat({ handle, reason: clean(p.reason) || "did_not_like", status: "rejected", rejectedAt: timestamp });
-    next.productFeedback[handle] = { ...(next.productFeedback[handle] || {}), observations: unique([...(next.productFeedback[handle]?.observations || []), clean(p.reason) || "did_not_like"]), updatedAt: timestamp };
+    next.rejectedProducts = (next.rejectedProducts || []).filter((item) => normalizeHandle(item.handle) !== handle).concat({
+      handle, reason: clean(p.reason) || "did_not_like", status: "rejected", rejectedAt: timestamp, source: "shopper_decision",
+    });
     if (normalizeHandle(next.activeConfiguration?.productHandle) === handle) next.activeConfiguration = { ...next.activeConfiguration, productHandle: null, acceptanceStatus: "invalidated", invalidationReason: "product_rejected" };
     if (normalizeHandle(next.sessionRecommendation?.productHandle) === handle) next.sessionRecommendation = null;
     if (normalizeHandle(next.activeQuote?.productHandle) === handle || (next.activeQuote?.items || []).some((item) => normalizeHandle(item.handle) === handle)) next.activeQuote = { ...next.activeQuote, status: "invalidated", cartReady: false, invalidationReason: "product_rejected", invalidatedAt: timestamp };
@@ -301,7 +322,8 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     next.journeyStage = "completed";
   }
 
-  if (["rest_test_feedback", "product_rejected"].includes(event.type)) {
+  const scoredFeedback = event.type === "rest_test_feedback" && !assessRestTestEvidence(next.restTestState).conflict;
+  if (scoredFeedback || event.type === "product_rejected") {
     const adaptive = resolveAdaptiveSessionRecommendation({
       canonicalRecommendation: next.canonicalRecommendation,
       rejectedProducts: next.rejectedProducts,
@@ -311,7 +333,9 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       activeSize: next.activeConfiguration?.size,
       activeMotionKey: next.activeConfiguration?.motionConfiguration,
     });
-    next.sessionRecommendation = adaptive.sessionRecommendation;
+    if (event.type === "product_rejected" || !["shopper_selection", "shopper_reconsideration"].includes(next.sessionRecommendation?.source)) {
+      next.sessionRecommendation = adaptive.sessionRecommendation;
+    }
   }
 
   const rejected = activeRejectedHandles(next);
@@ -331,6 +355,12 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
 
 function hydrateAskContextFromActiveJourney(context = {}, journey = {}) {
   const next = { ...context, activeJourney: clone(journey) };
+  if (isObject(next.snoozerConversationState)) {
+    next.snoozerConversationState = {
+      ...next.snoozerConversationState,
+      rejectedProductHandles: Array.from(activeRejectedHandles(journey)),
+    };
+  }
   if (isObject(journey.canonicalRecommendation)) {
     next.canonicalRecommendation = clone(journey.canonicalRecommendation);
   }
@@ -463,10 +493,10 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
     };
   }
 
-  async function transition({ recordId, journey, event, expectedRevision, trusted = false, allowedProductHandles = new Set() } = {}) {
+  async function transition({ recordId, journey, event, expectedRevision, trusted = false, allowedProductHandles = new Set(), manifest } = {}) {
     let current = journey;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const result = applyEvent(current, event, { expectedRevision, trusted, allowedProductHandles, now: clock() });
+      const result = applyEvent(current, event, { expectedRevision, trusted, allowedProductHandles, manifest, now: clock() });
       try {
         const writeMs = await persist(recordId, result.journey, Number(current.revision || 0));
         return { ...result, recordId, writeMs };

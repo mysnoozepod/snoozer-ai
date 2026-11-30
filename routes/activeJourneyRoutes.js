@@ -25,7 +25,8 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
       shopperId: identity.shopperId, allowSessionLookup: false, source: "active_journey", traceId,
     }).catch(() => null);
   }
-  const allowedProductHandles = new Set((loadShowroomManifest()?.products || []).map((product) => String(product?.handle || "").trim().toLowerCase()).filter(Boolean));
+  const manifest = loadShowroomManifest();
+  const allowedProductHandles = new Set((manifest?.products || []).map((product) => String(product?.handle || "").trim().toLowerCase()).filter(Boolean));
   try {
     const resolved = await activeJourneyService.resolve({ identity: { ...identity, sessionId }, canonicalRecommendation, surface: body?.surface, forceNew: body?.forceNew === true });
     if (routePath === "/journey/resolve") {
@@ -44,9 +45,17 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
         metrics: { readMs: resolved.readMs, writeMs: resolved.writeMs, totalMs: Date.now() - startedAt },
       });
     }
+    const expectedJourneyId = cleanIdentityValue(body?.expectedJourneyId);
+    if (expectedJourneyId && expectedJourneyId !== resolved.journey.journeyId) {
+      return response(event, 409, {
+        ok: false,
+        code: "ACTIVE_JOURNEY_VISIT_CHANGED",
+        message: "This update belongs to a previous Snooze Session.",
+      });
+    }
     const transitioned = await activeJourneyService.transition({
       recordId: resolved.recordId, journey: resolved.journey, event: body?.event,
-      expectedRevision: body?.expectedRevision, allowedProductHandles,
+      expectedRevision: body?.expectedRevision, allowedProductHandles, manifest,
     });
     log("active-journey.transition", "ok", { traceId, journeyId: transitioned.journey.journeyId, eventType: body?.event?.type, surface: transitioned.journey.currentSurface, revisionBefore: transitioned.revisionBefore, revisionAfter: transitioned.revisionAfter, stateDelta: transitioned.stateDelta, mergedFromStaleRevision: transitioned.mergedFromStaleRevision, writeMs: transitioned.writeMs, totalMs: Date.now() - startedAt });
     const eventType = body?.event?.type;

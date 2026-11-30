@@ -30,6 +30,8 @@ async function event(state, type, payload, options = {}) {
   a = await event(a, "assessment_completed", { canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress", topPodId: "4" }, assessmentContext: { size: "Queen", position: "side" } }, { trusted: true });
   a = await event(a, "journey_surface_changed", { surface: "pod" });
   a = await event(a, "rest_test_feedback", { productHandle: "12-all-foam-mattress", podId: "pod-4", observations: ["too_firm"], motionPreference: "liked", status: "completed" });
+  assert.equal(a.journey.rejectedProducts.length, 0, "Rest Test observations are evidence");
+  a = await event(a, "product_rejected", { productHandle: "12-all-foam-mattress", reason: "shopper_requested_exclusion" });
   assert(a.journey.rejectedProducts.some((item) => item.handle === "12-all-foam-mattress"));
   assert.equal(a.journey.retainedPreferences.motion.value, "liked");
 

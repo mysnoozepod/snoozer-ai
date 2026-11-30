@@ -308,7 +308,7 @@ function ActiveRestTest({ controller, physicalControl }) {
   );
 }
 
-function FivePointRating({ label, value, onChange, testId }) {
+function FivePointRating({ label, value, onChange, testId, disabled }) {
   return (
     <fieldset className="min-w-0 rounded-[14px] border border-[#dbe5ff] bg-white px-2.5 py-2">
       <legend className="sr-only">{label}</legend>
@@ -321,6 +321,7 @@ function FivePointRating({ label, value, onChange, testId }) {
               key={score}
               aria-label={`${label}: ${score} out of 5`}
               aria-pressed={value === score}
+              disabled={disabled}
               onClick={() => onChange(score)}
               className={[
                 "flex h-11 w-11 items-center justify-center rounded-full border text-xs font-black transition",
@@ -336,7 +337,7 @@ function FivePointRating({ label, value, onChange, testId }) {
   );
 }
 
-function CompactOptionGroup({ label, options, value, onChange, testId }) {
+function CompactOptionGroup({ label, options, value, onChange, testId, disabled }) {
   return (
     <fieldset className="min-w-0 rounded-[14px] border border-[#dbe5ff] bg-white px-2.5 py-2">
       <legend className="sr-only">{label}</legend>
@@ -347,6 +348,7 @@ function CompactOptionGroup({ label, options, value, onChange, testId }) {
             type="button"
             key={option.value}
             aria-pressed={value === option.value}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
             className={[
               "min-h-[36px] rounded-[10px] border px-2 text-[0.66rem] font-black",
@@ -362,7 +364,27 @@ function CompactOptionGroup({ label, options, value, onChange, testId }) {
 }
 
 function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMattress }) {
+  const [saveStatus, setSaveStatus] = useState({ state: "idle", favorite: false });
   const [favoriteSaved, setFavoriteSaved] = useState(false);
+  const saving = saveStatus.state === "saving";
+  const saved = saveStatus.state === "saved";
+  const failed = saveStatus.state === "failed";
+  const hasRatings = Object.values(controller.state.ratings || {}).some((value) => Number(value) >= 1);
+  async function save(favorite) {
+    setSaveStatus({ state: "saving", favorite });
+    try {
+      await (favorite ? controller.saveFavorite() : controller.saveFeedback());
+      setSaveStatus({ state: "saved", favorite });
+      if (favorite) setFavoriteSaved(true);
+    } catch {
+      setSaveStatus({ state: "failed", favorite });
+    }
+  }
+
+  function changeRating(field, value) {
+    controller.rate(field, value);
+    if (saved) setSaveStatus({ state: "idle", favorite: false });
+  }
   const positionOptions = useMemo(
     () => [
       { value: "flat", label: "Flat" },
@@ -387,21 +409,36 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
 
         <section className="grid min-h-0 gap-2 lg:grid-cols-2">
           <div className="grid content-center gap-1.5">
-            <FivePointRating label="Overall comfort" value={controller.state.ratings.comfort} onChange={(value) => controller.rate("comfort", value)} testId="rest-rating-comfort" />
-            <FivePointRating label="Pressure relief" value={controller.state.ratings.pressureRelief} onChange={(value) => controller.rate("pressureRelief", value)} testId="rest-rating-pressure" />
-            <FivePointRating label="Support" value={controller.state.ratings.support} onChange={(value) => controller.rate("support", value)} testId="rest-rating-support" />
+            <FivePointRating label="Overall comfort" value={controller.state.ratings.comfort} onChange={(value) => changeRating("comfort", value)} testId="rest-rating-comfort" disabled={saving} />
+            <FivePointRating label="Pressure relief" value={controller.state.ratings.pressureRelief} onChange={(value) => changeRating("pressureRelief", value)} testId="rest-rating-pressure" disabled={saving} />
+            <FivePointRating label="Support" value={controller.state.ratings.support} onChange={(value) => changeRating("support", value)} testId="rest-rating-support" disabled={saving} />
           </div>
           <div className="grid content-center gap-1.5">
-            <CompactOptionGroup label="Best position" options={positionOptions} value={controller.state.preferredPosition} onChange={controller.setPreferredPosition} testId="rest-best-position" />
-            {favoriteSaved ? <p className="rounded-[11px] bg-emerald-50 px-2.5 py-2 text-[0.7rem] font-bold text-emerald-800">Saved. Learn more about this mattress or compare another pod.</p> : null}
-            <div className="grid grid-cols-3 gap-1.5">
+            <CompactOptionGroup label="Best position" options={positionOptions} value={controller.state.preferredPosition} onChange={(value) => {
+              controller.setPreferredPosition(value);
+              if (saved) setSaveStatus({ state: "idle", favorite: false });
+            }} testId="rest-best-position" disabled={saving} />
+            {saving ? <p role="status" className="text-[0.7rem] font-bold text-slate-700">Saving feedback…</p> : null}
+            {saved ? <p role="status" className="rounded-[11px] bg-emerald-50 px-2.5 py-2 text-[0.7rem] font-bold text-emerald-800">{saveStatus.favorite ? "Feedback and favorite saved." : "Feedback saved."} Snoozer can use it for your next step.</p> : null}
+            {failed ? <p role="alert" className="text-[0.7rem] font-bold text-amber-900">Couldn’t save feedback. Your ratings are still here.</p> : null}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-testid="rest-save-feedback"
+                disabled={!hasRatings || saving}
+                onClick={() => void save(false)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] bg-[#355ff1] px-2 text-[0.66rem] font-black text-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {saved ? <Check className="h-3.5 w-3.5" /> : null} {saved ? "Saved" : failed && !saveStatus.favorite ? "Retry Feedback" : "Save Feedback"}
+              </button>
               <button
                 type="button"
                 data-testid="rest-save-favorite"
-                onClick={() => { controller.saveFavorite(); setFavoriteSaved(true); }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-[#355ff1]"
+                disabled={!hasRatings || saving}
+                onClick={() => void save(true)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-[#355ff1] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {favoriteSaved ? <Check className="h-3.5 w-3.5" /> : <Star className="h-3.5 w-3.5" />} {favoriteSaved ? "Saved" : "Favorite"}
+                {favoriteSaved ? <Check className="h-3.5 w-3.5" /> : <Star className="h-3.5 w-3.5" />} {failed && saveStatus.favorite ? "Retry Favorite" : favoriteSaved ? "Saved" : "Favorite"}
               </button>
               <button type="button" onClick={onBackHome} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-slate-800">
                 <Home className="h-3.5 w-3.5" /> Pod Home

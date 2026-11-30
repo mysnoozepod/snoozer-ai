@@ -17,6 +17,7 @@ import {
   restoreRestTestState,
 } from "../src/lib/restTestProgram.mjs";
 import { getRestTestPositioningCopy } from "../src/lib/restTestPresentation.mjs";
+import { buildRestTestFeedbackPayload, normalizeRestTestRatings } from "../src/lib/restTestFeedback.mjs";
 
 const EXPECTED_STAGE_IDS = [
   "back_flat",
@@ -76,6 +77,29 @@ function testProgramContract() {
     assert.ok(stage.interjection.length > 70, `${stage.id} must retain its 30-second interjection`);
   });
   assert.equal(REST_TEST_STAGES[4].speech.includes("treat"), false, "Snore guidance must not make a treatment claim");
+}
+
+function testFeedbackContract() {
+  assert.deepEqual(normalizeRestTestRatings({ comfort: 2, pressureRelief: 4, support: 9, injected: 5 }), {
+    comfort: 2,
+    pressureRelief: 4,
+  });
+  const payload = buildRestTestFeedbackPayload({
+    state: {
+      ratings: { comfort: 2, pressureRelief: 4, support: 5 },
+      preferredPosition: "zero_gravity",
+      completedAt: "2026-11-27T20:00:00.000Z",
+    },
+    identity: { mattressId: "12-all-foam-mattress", podId: "pod-4" },
+  });
+  assert.deepEqual(payload.observations, [], "the rating controls do not fabricate observations");
+  assert.deepEqual(buildRestTestFeedbackPayload({
+    state: { observations: ["uncomfortable"], ratings: { comfort: 5 } },
+    identity: { mattressId: "12-all-foam-mattress" },
+  }).observations, ["uncomfortable"]);
+  assert.equal(payload.favorite, false, "feedback must not silently become a favorite");
+  assert.equal(payload.preferredPosition, "zero_gravity");
+  assert.equal(buildRestTestFeedbackPayload({ state: {}, identity: {} }), null, "product identity is required");
 }
 
 function testDirectStartAndAutomaticTransitions() {
@@ -264,6 +288,7 @@ async function testAssetsAndCustomerSurface() {
 }
 
 testProgramContract();
+testFeedbackContract();
 testDirectStartAndAutomaticTransitions();
 testPauseResumeRestartAndEarlyExit();
 testInterjectionAndCompletion();
@@ -272,4 +297,4 @@ testPhysicalControlCopyUsesActualCapability();
 await testPersistentJazzController();
 await testAssetsAndCustomerSurface();
 
-console.log("Rest Test program tests passed: automatic flow, exact timing, persistent jazz, pause/resume, and assets.");
+console.log("Rest Test program tests passed: feedback contract, automatic flow, exact timing, persistent jazz, pause/resume, and assets.");

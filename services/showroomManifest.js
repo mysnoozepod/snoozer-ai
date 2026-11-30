@@ -123,8 +123,16 @@ function loadShowroomManifest(options = {}) {
   return manifest;
 }
 
+function resolveShowroomPodContext(value, manifest = loadShowroomManifest()) {
+  const id = String(value ?? "").trim().toLowerCase().replace(/^pod-/, "");
+  if (!/^\d+$/.test(id)) return null;
+  const pod = manifest?.pods?.find((entry) => entry.active !== false && String(entry.podId) === id);
+  return pod ? { podId: `pod-${id}`, name: pod.name, displayMattressHandle: pod.mattressHandle } : null;
+}
+
 module.exports = {
   SHOWROOM_MANIFEST_PATH,
   loadShowroomManifest,
+  resolveShowroomPodContext,
   validateShowroomManifest,
 };

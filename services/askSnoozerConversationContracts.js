@@ -355,6 +355,8 @@ function validateConversationResponse(raw, {
       rejectedDecisions.push({ decision, reason: "rejected_product_not_reactivated" });
     } else if (requiresAssertion && (hypothetical || !evidenceAppears(message, decision.evidence))) {
       rejectedDecisions.push({ decision, reason: hypothetical ? "hypothetical_not_commitment" : "decision_evidence_missing" });
+    } else if (status === "rejected" && !/\b(?:rule (?:out|.+? out)|exclude|reject|skip|pass on|cross (?:it|that) off|take (?:it|that) off|leave (?:it|that) out|stop recommending|(?:do not|don't|don’t) (?:want|recommend|show|include)|(?:not|no longer) interested in)\b/i.test(clean(decision.evidence))) {
+      rejectedDecisions.push({ decision, reason: "explicit_rejection_required" });
     } else {
       acceptedDecisions.push(decision);
     }

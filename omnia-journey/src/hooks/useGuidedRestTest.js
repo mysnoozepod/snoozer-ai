@@ -4,9 +4,7 @@ import { createAmbientAudioController } from "@/iot/ambientAudioController";
 import {
   completeRewardRestTest,
   recordRewardRestTestStage,
-  saveRewardRatings,
   startRewardRestTest,
-  recordActiveJourneyEvent,
 } from "@/lib/api";
 import {
   REST_TEST_AMBIENCE,
@@ -26,6 +24,8 @@ import {
   restTestReducer,
   restoreRestTestState,
 } from "@/lib/restTestProgram.mjs";
+import { buildRestTestFeedbackPayload } from "@/lib/restTestFeedback.mjs";
+import { saveRestTestFeedback } from "@/lib/restTestFeedbackSave";
 import { refreshRewardsState } from "@/state/rewardsStore";
 
 const EVENT_STORAGE_KEY = "snooze.restTestEvents.v1";
@@ -96,6 +96,12 @@ export function useGuidedRestTest({
   const stageSpeechObservedRef = useRef(false);
   const reportedRewardStagesRef = useRef(new Set());
   const completedRewardJourneyRef = useRef("");
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   if (!audioRef.current) {
     audioRef.current = createAmbientAudioController({
@@ -415,53 +421,26 @@ export function useGuidedRestTest({
   const setPreferredPosition = useCallback((value) => dispatch({ type: "SET_PREFERRED_POSITION", value }), []);
   const setTestAgain = useCallback((value) => dispatch({ type: "SET_TEST_AGAIN", value }), []);
   const setLabState = useCallback((labState) => dispatch({ type: "LOAD_LAB_STATE", state: labState }), []);
-  const saveFavorite = useCallback(() => {
-    const record = { ...buildRestTestRecord(state, identity), favorite: true };
-    writeJson(`snooze.restTestFavorite.${identity?.mattressId || identity?.podId || "current"}`, record);
+  const saveFeedback = useCallback(async ({ favorite = false } = {}) => {
+    const record = { ...buildRestTestRecord(state, identity), favorite: favorite === true };
     upsertRestTestRecord(record);
-    const journeyId = String(state.startedAt || "").trim();
-    const podId = String(identity?.podId || "").trim();
-    if (journeyId && podId) {
-      void saveRewardRatings({
-        journeyId,
-        podId,
-        favoritePodId: podId,
-        ratings: state.ratings,
-      })
-        .then(() => refreshRewardsState({ force: true }))
-        .catch((error) => {
-          console.warn("[rewards] Rest Test ratings were not recorded", {
-            code: error?.code || "REWARD_RATINGS_SAVE_FAILED",
-          });
-        });
+    const feedback = buildRestTestFeedbackPayload({ state, identity, favorite });
+    await saveRestTestFeedback(feedback, state.startedAt);
+    if (favorite) {
+      writeJson(`snooze.restTestFavorite.${identity?.mattressId || identity?.podId || "current"}`, record);
     }
-    const productHandle = String(identity?.mattressId || "").trim();
-    if (productHandle) {
-      const observations = [];
-      if (Number(state.ratings?.comfort) >= 4) observations.push("liked_mattress");
-      if (Number(state.ratings?.comfort) > 0 && Number(state.ratings?.comfort) <= 2) observations.push("uncomfortable");
-      if (Number(state.ratings?.pressureRelief) >= 4) observations.push("pressure_relief_positive");
-      if (Number(state.ratings?.support) >= 4) observations.push("support_positive");
-      void recordActiveJourneyEvent({
-        type: "rest_test_feedback",
-        payload: {
-          productHandle,
-          podId,
-          observations,
-          status: "completed",
-          completedAt: state.completedAt || new Date().toISOString(),
-        },
-      }, { surface: "rest_test" }).catch((error) => {
-        console.warn("[journey] Rest Test feedback will be reconciled on the next surface.", { code: error?.code || "JOURNEY_WRITE_FAILED" });
-      });
-    }
-    void speakPod?.("I saved your ratings and favorite. You can learn more about this mattress or compare another pod.", {
-      ...hudPayload("I saved your ratings and favorite. You can learn more about this mattress or compare another pod.", { state: "celebrate", priority: "normal", ttlMs: 5200 }),
+    if (!mountedRef.current) return record;
+    const confirmation = favorite
+      ? "I saved your feedback and favorite. You can learn more about this mattress or compare another pod."
+      : "I saved your feedback. You can favorite this mattress, learn more, or compare another pod.";
+    void speakPod?.(confirmation, {
+      ...hudPayload(confirmation, { state: "celebrate", priority: "normal", ttlMs: 5200 }),
       calm: true,
-      key: `guided-rest-ratings-saved::${state.startedAt}`,
+      key: `guided-rest-feedback-saved::${state.startedAt}::${favorite ? "favorite" : "ratings"}`,
     });
     return record;
   }, [identity, speakPod, state]);
+  const saveFavorite = useCallback(() => saveFeedback({ favorite: true }), [saveFeedback]);
 
   return {
     state,
@@ -484,6 +463,7 @@ export function useGuidedRestTest({
     rate,
     setPreferredPosition,
     setTestAgain,
+    saveFeedback,
     saveFavorite,
     setLabState,
     stageTotalSeconds: getStageDuration(state.durationId, state.stageIndex),

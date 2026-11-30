@@ -24,7 +24,7 @@ const deps = {
   safeGetCustomerProfile: async () => ({ profile: { canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress" } } }),
   resolveCanonicalRecommendationContext: async () => null,
   activeJourneyService: service,
-  loadShowroomManifest: () => ({ products: [{ handle: "12-all-foam-mattress" }, { handle: "12-dual-comfort-hybrid" }] }),
+  loadShowroomManifest: () => require("../data/showroom-manifest.v1.json"),
   log: (...args) => calls.push(args),
 };
 
@@ -55,6 +55,21 @@ async function invoke(path, body) {
   const injection = await invoke("/journey/event", { snoozeCode: "1234", sessionId: "browser-a", expectedRevision: 2, surface: "pod", event: { type: "configuration_changed", payload: { size: "King", variantId: "fake" } } });
   assert.equal(injection.statusCode, 400);
   assert.equal(injection.body.qualitySignals.protectedFieldInjectionRejected, true);
+  const feedbackEvent = { type: "rest_test_feedback", payload: { productHandle: "12-dual-comfort-hybrid", ratings: { comfort: 2, pressureRelief: 1 }, favorite: false } };
+  const wrongVisit = await invoke("/journey/event", { expectedJourneyId: "prior-visit", expectedRevision: 2, event: feedbackEvent });
+  assert.equal(wrongVisit.statusCode, 409);
+  assert.equal(wrongVisit.body.code, "ACTIVE_JOURNEY_VISIT_CHANGED");
+  const savedFeedback = await invoke("/journey/event", { expectedJourneyId: resolved.body.activeJourney.journeyId, expectedRevision: 2, event: feedbackEvent });
+  assert.equal(savedFeedback.statusCode, 200);
+  assert.equal(savedFeedback.body.transition.revisionAfter, savedFeedback.body.activeJourney.revision);
+  assert.deepEqual(savedFeedback.body.activeJourney.restTestState.ratings, { comfort: 2, pressureRelief: 1 });
+  const enterPod = (podId) => invoke("/journey/event", {
+    expectedRevision: savedFeedback.body.activeJourney.revision,
+    event: { type: "journey_surface_changed", payload: { surface: "pod", podId, productHandle: "12-all-foam-mattress" } },
+  });
+  assert.equal((await enterPod("pod-999")).body.code, "ACTIVE_JOURNEY_POD_INVALID");
+  const entered = await enterPod("pod-5");
+  assert.deepEqual(entered.body.activeJourney.currentPod, { podId: "pod-5", name: "SnoozePod 5", displayMattressHandle: "10-all-foam-mattress" });
   assert(calls.some((entry) => entry[0] === "active-journey.transition"));
-  console.log("Active Journey route contract: 15/15 assertions passed");
+  console.log("Active Journey route contract assertions passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

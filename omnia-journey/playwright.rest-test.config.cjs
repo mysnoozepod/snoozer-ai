@@ -2,7 +2,7 @@ const { defineConfig, devices } = require("@playwright/test");
 
 module.exports = defineConfig({
   testDir: "./tests",
-  testMatch: ["rest-test-mvp.spec.cjs"],
+  testMatch: ["rest-test-mvp.spec.cjs", "rest-test-feedback-handoff.spec.cjs"],
   timeout: 60_000,
   expect: { timeout: 12_000 },
   fullyParallel: false,

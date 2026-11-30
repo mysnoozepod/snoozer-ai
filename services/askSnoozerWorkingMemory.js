@@ -1,4 +1,5 @@
 const { loadShowroomManifest } = require("./showroomManifest");
+const { assessRestTestEvidence, normalizeFeedbackObservation } = require("./restTestEvidence");
 const {
   normalizeAskSnoozerText,
   parseAskSnoozerSizeLabel,
@@ -485,10 +486,15 @@ function resolveAdaptiveSessionRecommendation(deal = {}) {
     if (desired?.motionTransfer === "less_motion" && /all-foam/.test(handle)) addReason("lower_motion_transfer_direction", 3, "product_family");
     if (/hybrid/.test(handle)) addReason("hybrid_alternative", 1, "product_family");
     if (product?.attributes?.preferredForPartnerSleep === true) addReason("partner_friendly", 2, "product_fact");
-    const observations = Array.isArray(feedback?.[handle]?.observations) ? feedback[handle].observations : [];
-    if (observations.includes("liked_feel")) addReason("liked_during_visit", 7, "shopper_feedback");
-    if (restTestObservations.some((item) => normalizeHandle(item?.productHandle) === handle && item?.sentiment === "positive")) {
-      addReason("positive_rest_test", 8, "rest_test");
+    const fit = assessRestTestEvidence(feedback[handle]);
+    if (!fit.conflict) {
+      const priorPositive = restTestObservations.some((item) => normalizeHandle(item?.productHandle) === handle && item?.sentiment === "positive");
+      if (fit.lowComfort || fit.discomfort) addReason("comfort_concern_during_visit", -4, "shopper_feedback");
+      if (fit.lowPressureRelief) addReason("low_pressure_relief_during_visit", -4, "shopper_rating");
+      if (fit.lowSupport) addReason("low_support_during_visit", -4, "shopper_rating");
+      if (fit.positive || (priorPositive && !fit.discomfort && !fit.lowComfort && !fit.lowPressureRelief && !fit.lowSupport)) {
+        addReason("positive_rest_test", 8, "shopper_feedback");
+      }
     }
     if (budgetContext.concern && !Number.isFinite(Number(budgetContext.maxAmount))) unknowns.push("live_price_comparison_required");
     candidates.push({ handle, title: clean(product?.title) || handle, score, reasons });
@@ -619,7 +625,7 @@ function reduceShopperFeedbackState({
     }
     if (act.type === "product_feedback") {
       const existing = isObject(productFeedback[act.handle]) ? productFeedback[act.handle] : {};
-      const observations = uniqueStrings([...(existing.observations || []), act.feedback]);
+      const observations = uniqueStrings([...(existing.observations || []), act.feedback].map(normalizeFeedbackObservation));
       productFeedback[act.handle] = {
         ...existing,
         feel: ["too_firm", "too_soft", "uncomfortable"].includes(act.feedback) ? act.feedback : existing.feel || null,
