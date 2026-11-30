@@ -1,0 +1,493 @@
+{
+  "version": "website-knowledge:2026-11-12T06:21:47.382Z",
+  "products": [
+    {
+      "handle": "12-inch-dual-comfort-mattress",
+      "title": "12\" Dual Comfort Mattress",
+      "catalogType": "mattress",
+      "family": "dual",
+      "attributes": {
+        "dualComfort": true,
+        "preferredForPartnerSleep": true
+      },
+      "active": true,
+      "facts": [
+        "Mattress construction: Dual Comfort modular mattress",
+        "Supports independent comfort choices on each side of the mattress.",
+        "dual comfort",
+        "independent side comfort",
+        "modular comfort"
+      ]
+    },
+    {
+      "handle": "12-inch-hybrid-mattress",
+      "title": "12\" Hybrid Mattress",
+      "catalogType": "mattress",
+      "family": "hybrid",
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "Mattress construction: Hybrid",
+        "hybrid construction"
+      ]
+    },
+    {
+      "handle": "12-inch-memory-foam-mattress",
+      "title": "12\" Memory Foam Mattress",
+      "catalogType": "mattress",
+      "family": "foam",
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "Mattress construction: Memory foam",
+        "foam construction"
+      ]
+    },
+    {
+      "handle": "14-inch-dual-comfort-mattress",
+      "title": "14\" Dual Comfort Mattress",
+      "catalogType": "mattress",
+      "family": "dual",
+      "attributes": {
+        "dualComfort": true,
+        "preferredForPartnerSleep": true
+      },
+      "active": true,
+      "facts": [
+        "Mattress construction: Dual Comfort modular mattress",
+        "Supports independent comfort choices on each side of the mattress.",
+        "dual comfort",
+        "independent side comfort",
+        "modular comfort"
+      ]
+    },
+    {
+      "handle": "malouf-2-5-inch-gel-memory-foam-topper",
+      "title": "2.5-Inch Gel Memory Foam Topper",
+      "catalogType": "mattress_topper",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "bamboo-charcoal-pillow-cooling-cover",
+      "title": "Bamboo Charcoal Pillow + Cooling Cover",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "cooling cover"
+      ]
+    },
+    {
+      "handle": "blackwell-designer-headboard",
+      "title": "Blackwell Designer Headboard",
+      "catalogType": "bedroom_furniture",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "upholstered"
+      ]
+    },
+    {
+      "handle": "carboncool-omniphase-pillow",
+      "title": "CarbonCool + OmniPhase Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "carboncool",
+        "omniphase"
+      ]
+    },
+    {
+      "handle": "carlisle-upholstered-headboard",
+      "title": "Carlisle Upholstered Headboard",
+      "catalogType": "bedroom_furniture",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "upholstered"
+      ]
+    },
+    {
+      "handle": "convolution-pillow",
+      "title": "Convolution Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "convolution",
+        "filled"
+      ]
+    },
+    {
+      "handle": "cooling-performance-throw",
+      "title": "Cooling Performance Throw",
+      "catalogType": "comforter_duvet_accessory",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "performance throw"
+      ]
+    },
+    {
+      "handle": "cotton-sheet-set",
+      "title": "Cotton Sheet Set",
+      "catalogType": "sheets_bedding",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "dri-tec-mattress-protector",
+      "title": "Dri-Tec Mattress Protector",
+      "catalogType": "mattress_protection",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "dri tec",
+        "mattress protection"
+      ]
+    },
+    {
+      "handle": "dri-tec-sheet-set",
+      "title": "Dri-Tec Sheet Set",
+      "catalogType": "sheets_bedding",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "dri tec"
+      ]
+    },
+    {
+      "handle": "eastman-upholstered-platform-base",
+      "title": "Eastman Upholstered Platform Base",
+      "catalogType": "bedroom_furniture",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "upholstered"
+      ]
+    },
+    {
+      "handle": "flex-l-adjustable-base",
+      "title": "Flex L Adjustable Base",
+      "catalogType": "adjustable_base",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "adjustable"
+      ]
+    },
+    {
+      "handle": "flex-lsx-adjustable-base",
+      "title": "Flex LSX Adjustable Base",
+      "catalogType": "adjustable_base",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "adjustable"
+      ]
+    },
+    {
+      "handle": "flex-sh-adjustable-base",
+      "title": "Flex SH Adjustable Base",
+      "catalogType": "adjustable_base",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "adjustable",
+        "split head"
+      ]
+    },
+    {
+      "handle": "gel-convolution-pillow",
+      "title": "Gel Convolution Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "convolution",
+        "filled"
+      ]
+    },
+    {
+      "handle": "gel-dough-z-gel-pillow",
+      "title": "Gel Dough + Z Gel Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "gelled-microfiber-pillow",
+      "title": "Gelled Microfiber Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "filled"
+      ]
+    },
+    {
+      "handle": "hennessy-upholstered-headboard",
+      "title": "Hennessy Upholstered Headboard",
+      "catalogType": "bedroom_furniture",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "upholstered"
+      ]
+    },
+    {
+      "handle": "hexcurve-omniphase-pillow",
+      "title": "HexCurve + OmniPhase Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "hexcurve",
+        "omniphase"
+      ]
+    },
+    {
+      "handle": "ice-cloud-omniphase-pillow",
+      "title": "Ice Cloud + OmniPhase Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "omniphase"
+      ]
+    },
+    {
+      "handle": "light-grey-racetrack-duvet-sham-set",
+      "title": "Light Grey Racetrack Duvet + Sham Set",
+      "catalogType": "comforter_duvet_accessory",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "duvet sham set",
+        "racetrack"
+      ]
+    },
+    {
+      "handle": "light-weight-comforter",
+      "title": "Light Weight Comforter",
+      "catalogType": "comforter_duvet_accessory",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "medium-weight-comforter",
+      "title": "Medium Weight Comforter",
+      "catalogType": "comforter_duvet_accessory",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "quilted-convolution-hyperchill-pillow",
+      "title": "Quilted Convolution + HyperChill Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "convolution",
+        "filled",
+        "hyperchill",
+        "quilted"
+      ]
+    },
+    {
+      "handle": "react-pro-performance-topper",
+      "title": "React Pro Performance Topper",
+      "catalogType": "mattress_topper",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "performance topper"
+      ]
+    },
+    {
+      "handle": "scoresby-designer-headboard",
+      "title": "Scoresby Designer Headboard",
+      "catalogType": "bedroom_furniture",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "upholstered"
+      ]
+    },
+    {
+      "handle": "shoulder-zoned-gel-activedough-pillow",
+      "title": "Shoulder Zoned Gel ActiveDough Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "shoulder cutout",
+        "zoned"
+      ]
+    },
+    {
+      "handle": "solid-white-duvet-sham-set",
+      "title": "Solid White Duvet + Sham Set",
+      "catalogType": "comforter_duvet_accessory",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "duvet sham set"
+      ]
+    },
+    {
+      "handle": "stretchwick-mattress-encasement",
+      "title": "Stretchwick Mattress Encasement",
+      "catalogType": "mattress_protection",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "mattress protection",
+        "six sided encasement"
+      ]
+    },
+    {
+      "handle": "ultra-weight-comforter",
+      "title": "Ultra Weight Comforter",
+      "catalogType": "comforter_duvet_accessory",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "ver-tex-mattress-protector",
+      "title": "Ver-Tex Mattress Protector",
+      "catalogType": "mattress_protection",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "mattress protection",
+        "ver tex"
+      ]
+    },
+    {
+      "handle": "ver-tex-sheet-set",
+      "title": "Ver-Tex Sheet Set",
+      "catalogType": "sheets_bedding",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "ver tex"
+      ]
+    },
+    {
+      "handle": "watson-upholstered-platform-base",
+      "title": "Watson Upholstered Platform Base",
+      "catalogType": "bedroom_furniture",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "upholstered"
+      ]
+    },
+    {
+      "handle": "weekender-gel-memory-foam-pillow",
+      "title": "Weekender Gel Memory Foam Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": []
+    },
+    {
+      "handle": "zoned-activedough-bamboo-charcoal-pillow",
+      "title": "Zoned ActiveDough + Bamboo Charcoal Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "zoned"
+      ]
+    },
+    {
+      "handle": "zoned-dough-bamboo-charcoal-pillow",
+      "title": "Zoned Dough + Bamboo Charcoal Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "zoned"
+      ]
+    },
+    {
+      "handle": "zoned-gel-activedough-pillow",
+      "title": "Zoned Gel ActiveDough Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "zoned"
+      ]
+    },
+    {
+      "handle": "zoned-gel-dough-pillow",
+      "title": "Zoned Gel Dough Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "zoned"
+      ]
+    },
+    {
+      "handle": "zoned-talalay-latex-pillow",
+      "title": "Zoned Talalay Latex Pillow",
+      "catalogType": "pillow",
+      "family": null,
+      "attributes": {},
+      "active": true,
+      "facts": [
+        "zoned"
+      ]
+    }
+  ]
+}

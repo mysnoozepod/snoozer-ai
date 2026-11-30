@@ -5,10 +5,18 @@ const { FINAL_MODEL, FINAL_REASONING_EFFORT, callOpenAIResponses } = require("./
 const { loadShowroomManifest, resolveShowroomPodContext } = require("./showroomManifest");
 const { assessRestTestEvidence } = require("./restTestEvidence");
 const { snoozerConversationModelSchema, validateConversationResponse } = require("./askSnoozerConversationContracts");
-const { conversationToolDefinitions, executeConversationTool, groundedHandlesFromToolResult } = require("./askSnoozerConversationTools");
+const { conversationToolDefinitions, executeConversationTool, groundedHandlesFromToolResult, WEBSITE_TOOL_NAMES } = require("./askSnoozerConversationTools");
 const { compactConversationState, existingReferenceHandles, normalizedConversationHistory } = require("./askSnoozerConversationState");
 const { buildCartAction } = require("./askSnoozerConfigurationQuote");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
+const {
+  WEBSITE_ASSESSMENT_INSTRUCTIONS,
+  getWebsiteMattressCatalog,
+  getWebsiteProductFacts,
+  isWebsiteAssessmentSource,
+  websiteManifest,
+  websiteNavigationActions,
+} = require("./askSnoozerWebsiteAssessment");
 
 const CONVERSATION_CORE_VERSION = "conversation-core.v1.4";
 const EXPECTED_MODEL = "gpt-6.1-sol";
@@ -201,46 +209,56 @@ function shouldClarifyRestTest(message, journey, rejected) {
   return /^(?:snoozer[\s,]+)?(?:what (?:should|can|do) i (?:try|do|test) next|what(?:'s| is) next|which (?:pod|mattress) should i try next|what happens next)(?: in (?:my |the )?snooze session)?[?!.]*$/i.test(clean(message));
 }
 
-function buildConversationEnvelope({ message = "", context = {}, history = [], manifest = loadShowroomManifest(), preparedEvidence = [] } = {}) {
+function buildConversationEnvelope({
+  message = "", context = {}, history = [], manifest = loadShowroomManifest(), preparedEvidence = [],
+  websiteAssessment = false, websiteProductHandle = "",
+} = {}) {
   const recentTurns = normalizedConversationHistory(history, context?.recentConversation || [], message);
-  const activeJourney = context?.activeJourney || {};
+  const activeJourney = websiteAssessment ? {} : (context?.activeJourney || {});
+  const approvedProducts = (manifest?.products || [])
+    .filter((item) => item?.active !== false)
+    .map((item) => ({ handle: item.handle, title: item.title, category: item.catalogType }));
+  const currentProduct = websiteAssessment && approvedProducts.find((item) => item.handle === clean(websiteProductHandle));
   return {
     version: CONVERSATION_CORE_VERSION,
     shopperMessage: clean(message).slice(0, 1800),
     recentTurns,
-    conversationState: compactConversationState(context),
+    conversationState: compactConversationState(context, websiteAssessment ? { preferenceLimit: 24 } : undefined),
     journey: {
       stage: clean(activeJourney?.journeyStage || "exploring"),
       currentSurface: clean(activeJourney?.currentSurface || context?.pageType || "ask_snoozer"),
-      currentPod: resolveShowroomPodContext(activeJourney.currentPod?.podId, manifest),
+      ...(websiteAssessment ? {} : { currentPod: resolveShowroomPodContext(activeJourney.currentPod?.podId, manifest) }),
       currentGoal: clean(activeJourney?.currentGoal) || null,
       canonicalRecommendation: activeJourney?.canonicalRecommendation || context?.canonicalRecommendation || null,
       sessionRecommendation: activeJourney?.sessionRecommendation || null,
       activeConfiguration: activeJourney?.activeConfiguration || null,
       quoteStatus: activeJourney?.activeQuote?.status || null,
-      restTest: compactRestTestState(activeJourney?.restTestState),
-      priorRestTests: recentRestTestFeedback(activeJourney),
-      sessionPrep: compactSessionPrep(context?.sessionPrep),
+      ...(websiteAssessment ? {} : {
+        restTest: compactRestTestState(activeJourney.restTestState),
+        priorRestTests: recentRestTestFeedback(activeJourney),
+        sessionPrep: compactSessionPrep(context?.sessionPrep),
+      }),
     },
-    approvedProducts: (manifest?.products || [])
-      .filter((item) => item?.active !== false)
-      .map((item) => ({ handle: item.handle, title: item.title, category: item.catalogType })),
+    approvedProducts,
+    ...(currentProduct ? { websitePage: { productHandle: currentProduct.handle } } : {}),
     preparedEvidence,
   };
 }
 
-function buildCoreInstructions() {
+function buildCoreInstructions(websiteAssessment) {
   return [
     "You are Snoozer, MySnoozePod's expert showroom mattress advisor and the single conversational reasoner for free-form shopper language.",
     "Understand and answer the whole request; never reduce it to a task label.",
-    "Operate in this order without narrating the checklist: listen, understand, clarify only material ambiguity, verify consequential facts, advise, confirm before a consequential action, act only through validated action proposals, and remember only evidence-backed shopper preferences and decisions.",
-    "Guide one useful next step at a time. Use journey stage, current surface, current goal, active configuration, and Rest Test feedback to keep the shopper oriented instead of restarting the interview.",
-    "For Snooze Session or Rest Test guidance, explain where the shopper is, what to notice now, and the next useful step. Reflect recorded ratings and observations as shopper feedback, never as medical or product fact. Do not treat a favorite as saved unless journey.restTest.favorite is true.",
-    "Observations and scores describe the shopper's experience. Neither implies a rejection, favorite, acceptance, or purchase. For a strong test, use the tested mattress as the benchmark and suggest a step that builds on those ratings. For mixed ratings, preserve what worked and focus the next comparison on what did not.",
-    "Use journey.currentPod as the verified last pod opened and its display mattress mapping. journey.restTest describes the latest mattress tested, and priorRestTests are earlier mattress feedback. Do not ask which pod or mattress is current if the verified mapping already answers it. Do not claim physical location from an opened screen.",
-    "A mattress recorded in a Rest Test is grounded for recalling its identity and shopper feedback. This does not establish product attributes, price, or availability. Reference a prior mattress in the reply when needed, and include a card only if it helps the shopper take the next step.",
-    "If the latest Rest Test requires clarification and the shopper asks what to try next, ask one specific question about the conflicting feedback before suggesting a product switch, unless the shopper has explained the conflict or explicitly moved past it.",
-    "Conversation tools are read-only evidence sources. They never add to cart, check out, change a profile, or operate showroom hardware. Actions in the response are proposals that require server validation and shopper confirmation; never claim a proposed action already happened.",
+    ...(websiteAssessment ? [] : [
+      "Operate in this order without narrating the checklist: listen, understand, clarify only material ambiguity, verify consequential facts, advise, confirm before a consequential action, act only through validated action proposals, and remember only evidence-backed shopper preferences and decisions.",
+      "Guide one useful next step at a time. Use journey stage, current surface, current goal, active configuration, and Rest Test feedback to keep the shopper oriented instead of restarting the interview.",
+      "For Snooze Session or Rest Test guidance, explain where the shopper is, what to notice now, and the next useful step. Reflect recorded ratings and observations as shopper feedback, never as medical or product fact. Do not treat a favorite as saved unless journey.restTest.favorite is true.",
+      "Observations and scores describe the shopper's experience. Neither implies a rejection, favorite, acceptance, or purchase. For a strong test, use the tested mattress as the benchmark and suggest a step that builds on those ratings. For mixed ratings, preserve what worked and focus the next comparison on what did not.",
+      "Use journey.currentPod as the verified last pod opened and its display mattress mapping. journey.restTest describes the latest mattress tested, and priorRestTests are earlier mattress feedback. Do not ask which pod or mattress is current if the verified mapping already answers it. Do not claim physical location from an opened screen.",
+      "A mattress recorded in a Rest Test is grounded for recalling its identity and shopper feedback. This does not establish product attributes, price, or availability. Reference a prior mattress in the reply when needed, and include a card only if it helps the shopper take the next step.",
+      "If the latest Rest Test requires clarification and the shopper asks what to try next, ask one specific question about the conflicting feedback before suggesting a product switch, unless the shopper has explained the conflict or explicitly moved past it.",
+      "Conversation tools are read-only evidence sources. They never add to cart, check out, change a profile, or operate showroom hardware. Actions in the response are proposals that require server validation and shopper confirmation; never claim a proposed action already happened.",
+    ]),
     "Use conversationState to resolve grounded references such as those two, the first one, the other mattress, the cheaper option, and that setup.",
     "When recommendations are requested and candidates do not exist, call discover_products. Missing handles require discovery, not failure.",
     "discover_products already returns approved candidates, verified product facts when available, and live commerce cards for the requested size. Do not repeat those reads unless a required fact is actually missing.",
@@ -275,7 +293,9 @@ function buildCoreInstructions() {
     "For every dollar amount in reply, add a monetaryClaims entry. Classify verified_product_price, verified_starting_at_price, verified_exact_variant_price, verified_bundle_subtotal, shopper_budget, hypothetical_spending_example, suggested_budget_threshold, or unverified_product_price exactly.",
     "Verified commerce money requires its authoritative tool and source key. Shopper budgets and hypothetical amounts require an exact shopperEvidence phrase from the current message. Suggested budget thresholds require no product handle or source tool and must be phrased explicitly as a budget question or spending threshold, never as a product price.",
     "Never relabel an unsupported product price as a budget or hypothetical amount. If commerce is unavailable, omit the amount and state that live pricing could not be verified.",
-    "Before proposing add_to_cart, call quote_configuration. Only a complete cartReady result can produce a cart proposal; the server builds the cart lines.",
+    ...(websiteAssessment ? WEBSITE_ASSESSMENT_INSTRUCTIONS : [
+      "Before proposing add_to_cart, call quote_configuration. Only a complete cartReady result can produce a cart proposal; the server builds the cart lines.",
+    ]),
   ].join(" ");
 }
 
@@ -300,6 +320,7 @@ function toolOutputForModel(result) {
     exactVariantResolved: product?.exactVariantResolved === true,
     availabilityResolved: product?.availabilityResolved === true,
     available: product?.available ?? null,
+    ...(Array.isArray(product?.offeredSizes) ? { offeredSizes: product.offeredSizes, pricingReason: product.pricingReason } : {}),
   });
   const compactProduct = (item = {}) => ({
     handle: item?.handle || item?.commerce?.handle || null,
@@ -379,7 +400,7 @@ function sizeFromContext(context = {}) {
   return clean(preference?.value || context?.activeJourney?.activeConfiguration?.size || context?.askSnoozerWorkingMemory?.activeDeal?.activeSize);
 }
 
-async function responseProducts(response, toolResults, manifest = {}, { shopify, context = {}, message = "", journeyHandles = [] } = {}) {
+async function responseProducts(response, toolResults, manifest = {}, { shopify, context = {}, message = "", journeyHandles = [], websiteAssessment = false } = {}) {
   const presentation = cardPresentationPolicy(response, context, toolResults, message, journeyHandles);
   if (!presentation.show) return { products: [], presentation, enrichment: { status: "suppressed", requested: presentation.handles.length, displayed: 0, latencyMs: 0 } };
   const wanted = new Set(presentation.handles);
@@ -389,13 +410,14 @@ async function responseProducts(response, toolResults, manifest = {}, { shopify,
     for (const item of result?.data?.products || []) {
       const product = item?.commerce?.handle ? item.commerce : item;
       const handle = clean(product?.handle).toLowerCase();
-      if (handle && wanted.has(handle) && !byHandle.has(handle)) byHandle.set(handle, product);
+      if (websiteAssessment && product?.activeSize && !product.exactVariantResolved) continue;
+      if (handle && wanted.has(handle) && (websiteAssessment || !byHandle.has(handle))) byHandle.set(handle, product);
     }
   }
   const missing = [...wanted].filter((handle) => !byHandle.has(handle));
   const hydrationStartedAt = Date.now();
   let hydrationError = null;
-  if (missing.length && typeof shopify?.fetchProductsByHandles === "function") {
+  if (!websiteAssessment && missing.length && typeof shopify?.fetchProductsByHandles === "function") {
     try {
       const result = await shopify.fetchProductsByHandles({ handles: missing, lite: false });
       for (const product of result?.items || []) {
@@ -407,7 +429,8 @@ async function responseProducts(response, toolResults, manifest = {}, { shopify,
       hydrationError = clean(error?.code || error?.message || "commerce_hydration_failed");
     }
   }
-  for (const definition of manifest?.products || []) {
+  const fallbackDefinitions = websiteAssessment ? [] : (manifest?.products || []);
+  for (const definition of fallbackDefinitions) {
     const handle = clean(definition?.handle).toLowerCase();
     if (!handle || !wanted.has(handle) || byHandle.has(handle) || definition?.active === false) continue;
     byHandle.set(handle, {
@@ -665,6 +688,7 @@ function preparedConfiguration(message = "", context = {}, manifest = {}, handle
 }
 
 function amountKey(value) {
+  if (value == null || value === "") return null;
   const amount = Number(value);
   return Number.isFinite(amount) && amount >= 0 ? amount.toFixed(2) : null;
 }
@@ -864,7 +888,7 @@ function hasUsableNonDiscoveryEvidence(result = {}) {
 }
 
 async function runSnoozerConversationCore({
-  requestId, message = "", history = [], context = {}, event = null, identity = null,
+  requestId, message = "", history = [], context = {}, event = null, identity = null, source = "", websiteProductHandle,
   shopify, rewardsService = null, log = () => {}, runtime = callOpenAIResponses,
   env = process.env, toolOverrides = {}, remainingTimeMs = null,
 } = {}) {
@@ -884,22 +908,35 @@ async function runSnoozerConversationCore({
   }
   if (!circuitAvailable(config)) return fallbackResult("model_circuit_open", [], [], config, startedAt);
 
-  const manifest = toolOverrides.manifest || loadShowroomManifest();
+  const websiteAssessment = isWebsiteAssessmentSource(source);
+  const manifest = websiteAssessment ? websiteManifest : (toolOverrides.manifest || loadShowroomManifest());
+  const toolDependencies = {
+    event, identity, shopify, rewardsService, manifest, ...toolOverrides,
+    ...(websiteAssessment ? {
+      websiteAssessment, manifest,
+      getShowroomCommerceCatalog: getWebsiteMattressCatalog,
+      loadTrustedAdvisorFactPack: getWebsiteProductFacts,
+    } : {}),
+  };
+  const toolDefinitions = websiteAssessment
+    ? conversationToolDefinitions.filter(({ name }) => WEBSITE_TOOL_NAMES.includes(name))
+    : conversationToolDefinitions;
+  const instructions = buildCoreInstructions(websiteAssessment);
   const toolResults = [];
   let toolExecutionMs = 0;
   const toolExecutor = createRequestToolExecutor({
-    deps: { event, identity, shopify, rewardsService, manifest, ...toolOverrides },
+    deps: toolDependencies,
     deadlineAt,
   });
   const rejected = new Set(compactConversationState(context).rejectedProductHandles || []);
-  const clarifyRestTest = shouldClarifyRestTest(message, context.activeJourney, rejected);
+  const clarifyRestTest = !websiteAssessment && shouldClarifyRestTest(message, context.activeJourney, rejected);
   const historicalProductRecall = /\b(?:original|originally|assessment)\b.*\b(?:recommend|recommended|recommendation|suggested)\b|\b(?:recommend|recommended|recommendation|suggested)\b.*\b(?:original|originally|assessment)\b/i.test(message);
   const canonicalRecommendationHandles = historicalProductRecall ? [
     context?.activeJourney?.canonicalRecommendation?.primaryMattressHandle,
     context?.canonicalRecommendation?.primaryMattressHandle,
   ] : [];
-  const skipPreparedProductEvidence = clarifyRestTest || isSessionProcessGuidance(message);
-  const preparedHandles = unique([
+  const skipPreparedProductEvidence = !websiteAssessment && (clarifyRestTest || isSessionProcessGuidance(message));
+  const preparedHandles = websiteAssessment ? [] : unique([
     ...existingReferenceHandles(context),
     ...canonicalRecommendationHandles,
     ...mentionedApprovedHandles(message, manifest),
@@ -931,7 +968,7 @@ async function runSnoozerConversationCore({
     toolExecutionMs += Date.now() - preparedStartedAt;
   }
   const preModelMs = Date.now() - startedAt;
-  const envelope = buildConversationEnvelope({ message, context, history, manifest, preparedEvidence });
+  const envelope = buildConversationEnvelope({ message, context, history, manifest, preparedEvidence, websiteAssessment, websiteProductHandle });
   const journeyHandles = journeyReferenceHandles(envelope.journey);
   const input = [{ role: "user", content: JSON.stringify(envelope) }];
   const modelCalls = [];
@@ -955,10 +992,10 @@ async function runSnoozerConversationCore({
         model: config.model,
         reasoningEffort: config.reasoningEffort,
         instructions: clarifyRestTest
-          ? `${buildCoreInstructions()} For this turn return responseMode clarification. Acknowledge the conflicting feedback and ask exactly one focused question about what felt uncomfortable. Use no product recommendations, product cards, decisions, or actions.`
-          : buildCoreInstructions(),
+          ? `${instructions} For this turn return responseMode clarification. Acknowledge the conflicting feedback and ask exactly one focused question about what felt uncomfortable. Use no product recommendations, product cards, decisions, or actions.`
+          : instructions,
         input,
-        tools: conversationToolDefinitions,
+        tools: toolDefinitions,
         text: {
           verbosity: "low",
           format: { type: "json_schema", name: "snoozer_conversation_response", strict: true, schema: snoozerConversationModelSchema },
@@ -1004,6 +1041,7 @@ async function runSnoozerConversationCore({
         successfulTools: toolResults.filter((result) => result.ok).map((result) => result.name),
         successfulToolResults: toolResults.filter((result) => result.ok),
         manifest,
+        websiteAssessment,
       };
       finalValidation = validateConversationResponse(response.text, validationOptions);
       const provenanceErrors = unique(finalValidation.errors).filter((error) => /^claim_source_(?:missing|invalid):/.test(error));
@@ -1024,8 +1062,12 @@ async function runSnoozerConversationCore({
         finalValidation.value.priority = "normal";
         finalValidation.value.ttlMs = 5000;
       }
-      const responseText = clean(response.text);
-      if (!context?.assessment && /\b(?:your|the) assessment\b|originally recommended from your assessment/i.test(responseText)) finalValidation.errors.push("fabricated_assessment_history");
+      const responseText = websiteAssessment ? clean(finalValidation.value?.reply) : clean(response.text);
+      const assessmentHistory = websiteAssessment
+        ? /\b(?:based on|from|you completed|you saved) (?:your|the) (?:snooze |sleep )?assessment\b/i
+        : /\b(?:your|the) assessment\b|originally recommended from your assessment/i;
+      if (!context?.assessment && assessmentHistory.test(responseText)) finalValidation.errors.push("fabricated_assessment_history");
+      if (websiteAssessment && /https?:\/\/|\bwww\./i.test(responseText)) finalValidation.errors.push("use_structured_navigation");
       if (/\b(?:will|guaranteed to) cure\b/i.test(responseText)) finalValidation.errors.push("medical_guarantee");
       finalValidation.errors.push(...validateReplyMonetaryClaims(finalValidation.value, toolResults, message));
       validationMs += Date.now() - validationStartedAt;
@@ -1096,7 +1138,7 @@ async function runSnoozerConversationCore({
       }
       const validated = finalValidation.value;
       const hydrationStartedAt = Date.now();
-      const productResult = await responseProducts(validated, toolResults, manifest, { shopify, context, message, journeyHandles });
+      const productResult = await responseProducts(validated, toolResults, manifest, { shopify, context, message, journeyHandles, websiteAssessment });
       productHydrationMs += Date.now() - hydrationStartedAt;
       const finalTelemetry = telemetry({
         config, modelCalls, toolResults, toolRounds, totalToolCalls, startedAt, finalValidation,
@@ -1122,7 +1164,10 @@ async function runSnoozerConversationCore({
         status: validated.fallback.used ? "fallback" : "answered",
         ...validated,
         products: productResult.products,
-        actions: validatedActions(validated, toolResults, message),
+        actions: websiteAssessment
+          ? websiteNavigationActions(validated.actionProposals, toolResults)
+          : validatedActions(validated, toolResults, message),
+        ...(websiteAssessment ? { chips: validated.chips.filter((chip) => chip.type === "prompt" && !chip.target) } : {}),
         quote: latestCompleteQuote(toolResults),
         toolResults,
         stateValidation: finalValidation.stateValidation,

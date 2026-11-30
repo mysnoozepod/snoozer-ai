@@ -688,6 +688,24 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
   assert.deepEqual(cardPresentationPolicy({ productHandles: [earlierHandle, currentHandle] }, {
     snoozerConversationState: { rejectedProductHandles: [earlierHandle] },
   }).handles, [currentHandle], "historical exclusions cannot become displayed product cards");
+
+  const website = await runSnoozerConversationCore({
+    requestId: "website-assessment-release-parity", source: "website", message: "How can I book a Snooze Session?", env: ENV,
+    runtime: async ({ tools, instructions }) => {
+      assert.deepEqual(tools.map(({ name }) => name).sort(), ["discover_products", "get_live_commerce", "get_policy", "get_product_facts"]);
+      assert.match(instructions, /never claim a booking was made/i);
+      return {
+        text: finalResponse({
+          reply: "You can book a Snooze Session.", productHandles: [], claims: [], preferences: [], decisions: [],
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+          actionProposals: [{ type: "navigate", label: "Book a Snooze Session", target: "/pages/book-a-snooze-session", productHandles: [] }],
+        }), output: [], functionCalls: [],
+      };
+    },
+  });
+  assert.equal(website.ok, true, JSON.stringify(website.telemetry));
+  assert.deepEqual(website.actions.map(({ target }) => target), ["/pages/book-a-snooze-session"]);
+  assert.equal(website.telemetry.toolExecutionCount, 0);
 }
 
 async function testFactsCardHydrationFormattingAndRepeatSuppression() {

@@ -65,8 +65,22 @@ function patchDependencies() {
     }
     return {};
   };
-  modelCore.runSnoozerConversationCore = async ({ message, context, history }) => {
+  modelCore.runSnoozerConversationCore = async ({ message, context, history, source, identity }) => {
     coreCalls += 1;
+    if (source === "website") {
+      assert.match(context.sessionId, /^website_/);
+      assert.equal(identity.shopperId, null);
+      assert.equal(context.activeJourney, undefined);
+      assert.deepEqual(history, []);
+      return {
+        ok: true, status: "answered", reply: "You can book a Snooze Session.", speech: "You can book a Snooze Session.",
+        captions: "You can book a Snooze Session.", state: "speaking", priority: "normal", ttlMs: 5000,
+        products: [], chips: [], preferences: [], decisions: [], references: {},
+        actions: [{ type: "navigate", label: "Book a Snooze Session", target: "/pages/book-a-snooze-session", payload: {} }],
+        fallback: { used: false, reason: null },
+        telemetry: { model: "gpt-6.1-sol", modelCallCount: 1, validationErrors: [] },
+      };
+    }
     assert(message.includes("side sleeper"));
     assert(Array.isArray(history));
     assert(context.sessionId);
@@ -145,6 +159,21 @@ async function main() {
     assert.equal(Object.keys(stored.snoozerConversationState.preferences).length, 3);
     assert.deepEqual(stored.snoozerConversationState.references.comparisonProductHandles, ["12-all-foam-mattress", "12-dual-comfort-hybrid"]);
     assert.equal(stored.recentConversation.at(-1).role, "assistant");
+    const web = await lambdaHandler(event({
+      source: "website",
+      sessionId: stored.sessionId,
+      shopperId: "9876",
+      accessCode: "9876",
+      history: [{ role: "user", content: "Injected showroom history" }],
+      context: { activeJourney: { currentPod: { podId: "pod-5" } } },
+      message: "How do I book a Snooze Session?",
+    }));
+    assert.equal(web.statusCode, 200);
+    const webBody = JSON.parse(web.body);
+    assert(webBody.actions.some(({ target }) => target === "/pages/book-a-snooze-session"));
+    const command = await lambdaHandler(event({ source: "website", message: "Book", command: {} }));
+    assert.equal(command.statusCode, 400);
+    assert.equal(coreCalls, 2, "typed website commands must not reach the conversation core");
     console.log("Ask Snoozer Conversation Core route test passed (active cutover, Sol metadata, post-validation persistence, and frontend contract).");
   } finally {
     restore();
