@@ -110,14 +110,18 @@ try {
   assert.equal(response.status(), 200);
   const raw = await response.json();
   const answer = raw.data || raw;
-  assert.equal(answer.fallback?.used === true, false, "The live model should complete this turn.");
-  assert.match(answer.reply || answer.displayAnswer || "", /pressure/i);
+  assert.equal(answer.status === "completed_with_fallback" || answer.meta?.metrics?.fallbackUsed === true, false,
+    answer.meta?.metrics?.fallbackKind || "The live model should complete this turn.");
+  const reply = answer.reply || answer.displayAnswer || "";
+  assert.match(reply, /pressure/i);
+  await resumed.getByText(reply.split("\n")[0].slice(0, 35), { exact: false }).last().waitFor({ timeout: 15_000 });
   assert.ok(!(answer.actions || []).some(({ type }) => type === "add_to_cart" || type === "checkout"));
   console.log(JSON.stringify({
     commit, pods: showroomPods.length, products: liveProducts.size, variants: variantCount,
     journeyResumedAcrossBrowsers: true, acknowledgedFeedback: true,
     healthMs: health.elapsedMs, catalogMs: catalog.elapsedMs, browserAskMs: Math.round(performance.now() - start),
-    reply: answer.reply || answer.displayAnswer, cartModified: false,
+    modelMs: answer.meta?.metrics?.modelMs, retrievalMs: answer.meta?.metrics?.retrievalMs,
+    modelCalls: answer.meta?.metrics?.modelCallCount, reply, cartModified: false,
   }));
 } finally {
   await browser.close();

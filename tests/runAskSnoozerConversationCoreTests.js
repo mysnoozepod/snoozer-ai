@@ -625,6 +625,40 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
   assert.equal(commerceExecutions, 0, "session-process guidance should not prefetch commerce");
   assert.equal(result.telemetry.preparedContext.skippedReason, "session_process_guidance");
 
+  const liveManifest = require("../services/showroomManifest").loadShowroomManifest();
+  const nextAfterFeedback = await runSnoozerConversationCore({
+    requestId: "session-next-after-saved-feedback",
+    message: "What should I try next based on the Rest Test I just saved?",
+    context: { activeJourney: {
+      currentSurface: "ask_snoozer",
+      currentPod: { podId: "pod-6" },
+      canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
+      restTestState: { currentPod: "pod-6", productHandle: "14-inch-dual-comfort-mattress", status: "completed", ratings: { comfort: 2, pressureRelief: 1 }, favorite: false },
+    } },
+    runtime: async (request) => {
+      const supplied = JSON.parse(request.input[0].content);
+      const evidence = supplied.preparedEvidence.find(({ tool }) => tool === "get_product_facts");
+      assert.deepEqual(evidence.data.requestedHandles, ["14-inch-dual-comfort-mattress", "12-inch-memory-foam-mattress"]);
+      assert.deepEqual(supplied.journey.restTest.ratings, { comfort: 2, pressureRelief: 1 });
+      return {
+        text: finalResponse({
+          reply: "Try the 12-inch Memory Foam Mattress next. Compare pressure relief in the same sleep position.",
+          productHandles: [], claims: [], preferences: [], decisions: [],
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: "12-inch-memory-foam-mattress", lastDiscussedBaseHandle: null },
+        }),
+        output: [], functionCalls: [],
+      };
+    },
+    env: ENV,
+    toolOverrides: {
+      manifest: liveManifest,
+      loadTrustedAdvisorFactPack: async ({ productHandles }) => ({
+        productFacts: productHandles.map((handle) => ({ handle, status: "verified", facts: ["Showroom catalog product"] })),
+      }),
+    },
+  });
+  assert.equal(nextAfterFeedback.ok, true, JSON.stringify(nextAfterFeedback.telemetry));
+
   const conflicting = {
     activeJourney: {
       currentPod: { podId: "pod-4", displayMattressHandle: "untrusted-override" },
@@ -632,7 +666,7 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
     },
   };
   const clarified = await runSnoozerConversationCore({
-    requestId: "session-conflicting-feedback", message: "Snoozer, what should I try next?", context: conflicting, env: ENV,
+    requestId: "session-conflicting-feedback", message: "Snoozer, what should I try next based on my Rest Test?", context: conflicting, env: ENV,
     runtime: async (request) => {
       const supplied = JSON.parse(request.input[0].content);
       assert.equal(supplied.journey.restTest.requiresClarification, true);

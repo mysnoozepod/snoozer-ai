@@ -13,8 +13,9 @@ The showroom uses confirmed Active Journey state to guide each stage of a Snooze
 ## Validation
 
 - The approved 43 products and 274 variant IDs were matched against the live Shopify Storefront catalog. All 555 compatibility fixtures passed.
-- The prior nine merchandising cases and eight new session Academy cases completed on `gpt-6.1-sol`. Targeted reruns validated named-pod comparisons and returning-shopper retrieval after the initial evaluation exposed gaps. The suites cover orientation, uncertainty, poor and conflicting feedback, independent feel versus motion, bedding, unresolved checkout choices and journey continuity.
-- On the final accepted run for each of the 17 controlled cases, median end-to-end core time was 7,189 ms, median model time was 7,023 ms and median tool retrieval time was 16 ms. The longest accepted turn was 12,876 ms. Six turns requested a tool during model execution, with at most one request on any accepted turn. There were no provider failures in this sample. The initial returning-shopper case triggered a response validation fallback before the retrieval correction. These are controlled single-shopper timings.
+- The prior nine merchandising cases and nine new session Academy cases completed on `gpt-6.1-sol`. Targeted reruns validated named-pod comparisons and returning-shopper retrieval after the initial evaluation exposed gaps. The suites also cover orientation, uncertainty, poor and conflicting feedback, independent feel versus motion, bedding, unresolved checkout choices and journey continuity.
+- On the final accepted run for each of the 18 controlled cases, median end-to-end core time was 7,105 ms, median model time was 6,815 ms and median tool retrieval time was 86 ms. The longest accepted turn was 12,876 ms. Six turns requested a tool during model execution, with at most one request on any accepted turn. The initial returning-shopper case and the first deployed post-feedback turn triggered response validation fallbacks before their retrieval fixes. The controlled sample had no provider failures.
+- All 95 browser regressions passed across Rest Test, commerce, Essentials and Welcome/device. Targeted handoff and layout tests passed again after the bundle change. The production entry was 163.94 kB gzip, compared with 163.16 kB before Phase 2C.
 - Targeted assertions cover six displays, both firmness choices, optimistic concurrency, saved configurations through quote and checkout, and separation of observations from shopper decisions. Playwright includes the save/acknowledgment race, exact Shopify variant handoffs, device route ownership and Dual Comfort review.
 
 ## Deployment verification
@@ -22,6 +23,8 @@ The showroom uses confirmed Active Journey state to guide each stage of a Snooze
 Deploy to the existing staging Amplify app and associated API. The backend artifact includes the exact Git revision in `build-release.json` and exposes it from `/health`. The React build exposes the same revision from `window.__SNOOZE_BUILD_INFO`.
 
 Stage the runtime with `node scripts/packageLambda.mjs --stage-to <new-directory>` before combining it with Lambda's Linux dependencies. The packaging script uses the locked frontend build tool to compile the shared catalog and guidance to CommonJS. Smoke the package with `--no-experimental-require-module --no-experimental-detect-module`, matching the Lambda Node.js 24 module settings.
+
+The first deployment smoke surfaced a post-feedback grounding error after the same visit resumed on a second browser. The next-step path now fetches the facts for the tested mattress and assessment starting point. This preserves the general orientation fast path.
 
 Run `node scripts/runSnoozeSessionDeploymentSmoke.mjs <commit>` after both deployments. The smoke creates a synthetic staging assessment, checks all six pod routes, resumes the journey in a second browser context and asks Snoozer for a next step using acknowledged Rest Test feedback. It leaves shopping carts and orders untouched.
 

@@ -216,7 +216,14 @@ function shouldClarifyRestTest(message, journey, rejected) {
   const test = journey?.restTestState;
   if (!test?.productHandle || rejected.has(test.productHandle) || !assessRestTestEvidence(test).conflict) return false;
   if (journey.currentPod?.podId && test.currentPod && journey.currentPod.podId !== test.currentPod) return false;
-  return /^(?:snoozer[\s,]+)?(?:what (?:should|can|do) i (?:try|do|test) next|what(?:'s| is) next|which (?:pod|mattress) should i try next|what happens next)(?: in (?:my |the )?snooze session)?[?!.]*$/i.test(clean(message));
+  return /^(?:snoozer[\s,]+)?(?:what (?:should|can|do) i (?:try|do|test) next|what(?:'s| is) next|which (?:pod|mattress) should i try next|what happens next)(?: in (?:my |the )?snooze session)?[?!.]*$/i.test(clean(message))
+    || asksForRestTestFollowUp(message);
+}
+
+function asksForRestTestFollowUp(message) {
+  const text = clean(message);
+  return /\b(?:next|compare)\b/i.test(text) &&
+    /\b(?:rest test|saved feedback|pressure[- ]relief score)\b/i.test(text);
 }
 
 function buildConversationEnvelope({
@@ -961,30 +968,33 @@ async function runSnoozerConversationCore({
   });
   const rejected = new Set(compactConversationState(context).rejectedProductHandles || []);
   const clarifyRestTest = !websiteAssessment && shouldClarifyRestTest(message, context.activeJourney, rejected);
+  const testedProduct = clean(context.activeJourney?.restTestState?.productHandle);
+  const postRestTestGuidance = !websiteAssessment && testedProduct && asksForRestTestFollowUp(message);
   const historicalProductRecall = /\b(?:original|originally|assessment)\b.*\b(?:recommend|recommended|recommendation|suggested)\b|\b(?:recommend|recommended|recommendation|suggested)\b.*\b(?:original|originally|assessment)\b/i.test(message);
-  const canonicalRecommendationHandles = historicalProductRecall ? [
+  const canonicalRecommendationHandles = historicalProductRecall || postRestTestGuidance ? [
     context?.activeJourney?.canonicalRecommendation?.primaryMattressHandle,
     context?.canonicalRecommendation?.primaryMattressHandle,
   ] : [];
-  const skipPreparedProductEvidence = !websiteAssessment && (clarifyRestTest || isSessionProcessGuidance(message));
+  const returningRecall = /\b(?:pick up|left off|what did i (?:already )?(?:try|test)|resume)\b/i.test(message);
+  const skipPreparedProductEvidence = !websiteAssessment && (clarifyRestTest ||
+    (isSessionProcessGuidance(message) && !postRestTestGuidance && !returningRecall));
   const asksAboutDisplay = /\b(?:pod\s*-?\s*[1-6]|(?:am|are) (?:i|we) testing|this (?:pod|exact setup)|which (?:base|mattress) is installed|moved to)\b/i.test(message);
   const referencedPod = asksAboutDisplay && !websiteAssessment
     ? resolveShowroomPodContext(context?.activeJourney?.currentPod?.podId, manifest) : null;
   const explicitPods = websiteAssessment ? [] : mentionedPodDisplays(message, manifest);
-  const returningRecall = /\b(?:pick up|left off|what did i (?:already )?(?:try|test)|resume)\b/i.test(message);
   const recalledTests = returningRecall ? confirmedPodTests(context.activeJourney).map(({ productHandle }) => productHandle) : [];
   const preparedHandles = websiteAssessment ? [] : unique([
     referencedPod?.displayMattressHandle,
     referencedPod?.baseHandle,
     ...explicitPods.flatMap((pod) => [pod.displayMattressHandle, pod.baseHandle]),
     ...recalledTests,
-    referencedPod ? context?.activeJourney?.restTestState?.productHandle : null,
-    ...existingReferenceHandles(context),
+    referencedPod || postRestTestGuidance ? testedProduct : null,
     ...canonicalRecommendationHandles,
+    ...existingReferenceHandles(context),
     ...mentionedApprovedHandles(message, manifest),
   ])
     .filter((handle) => historicalProductRecall || recalledTests.includes(handle) || !rejected.has(handle))
-    .slice(0, skipPreparedProductEvidence && !returningRecall ? 0 : 4);
+    .slice(0, skipPreparedProductEvidence ? 0 : 4);
   const activeSize = preparedSize(message, context);
   const requestsDisplayQuote = referencedPod?.baseHandle && /\b(?:quote|add|price|buy|order)\b/i.test(message)
     && /\b(?:this|exact|pod)\b/i.test(message) && !mentionedApprovedHandles(message, manifest).length;
@@ -1000,7 +1010,7 @@ async function runSnoozerConversationCore({
         productHandles: preparedHandles,
         factClasses: ["product_features", "comfort", "support", "temperature", "partner_fit"],
       }],
-      ...(activeConfiguration ? [["quote_configuration", activeConfiguration]] : activeSize ? [["get_live_commerce", {
+      ...(activeConfiguration ? [["quote_configuration", activeConfiguration]] : activeSize && !isSessionProcessGuidance(message) ? [["get_live_commerce", {
         productHandles: preparedHandles,
         size: activeSize,
         motionKey: null,
