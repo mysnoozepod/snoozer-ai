@@ -1,0 +1,67 @@
+import { spawnSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const frontend = createRequire(new URL("../omnia-journey/package.json", import.meta.url));
+const { transform } = createRequire(frontend.resolve("vite/package.json"))("esbuild");
+const runtimeDirs = ["handlers", "routes", "services", "utils"];
+const runtimePaths = ["index.js", "package.json", "package-lock.json", "data", ...runtimeDirs, "shared", "faqs.json", "knowledge_base.json"];
+
+async function stageLambdaRuntime(destination) {
+  const relativeOutput = relative(root, destination);
+  if (!relativeOutput.startsWith(".." + sep)) throw new Error("Stage Lambda outside the source tree.");
+  await mkdir(destination);
+  for (const item of runtimePaths) {
+    await cp(join(root, item), join(destination, item), { recursive: true });
+  }
+  const shared = join(destination, "shared");
+  const modules = (await readdir(shared)).filter((name) => name.endsWith(".mjs"));
+  // Lambda disables require(ESM). Compile the shared sources only in the runtime package.
+  for (const name of modules) {
+    const source = await readFile(join(shared, name), "utf8");
+    const { code } = await transform(source, { sourcefile: name, format: "cjs", platform: "node", target: "node24" });
+    const compiled = code.replace(/\brequire\((["'])(\.\/[^"']+)\.mjs\1\)/g, "require($1$2.cjs$1)");
+    await writeFile(join(shared, name.replace(/\.mjs$/, ".cjs")), compiled);
+    await rm(join(shared, name));
+  }
+  const entries = ["index.js"];
+  for (const directory of runtimeDirs) {
+    for (const name of await readdir(join(destination, directory), { recursive: true })) {
+      if (name.endsWith(".js")) entries.push(join(directory, name));
+    }
+  }
+  for (const name of entries) {
+    const filename = join(destination, name);
+    const source = await readFile(filename, "utf8");
+    const compiled = source.replace(/\brequire\((["'])((?:\.\.\/)+shared\/[^"']+)\.mjs\1\)/g, "require($1$2.cjs$1)");
+    if (source !== compiled) await writeFile(filename, compiled);
+  }
+}
+
+if (process.argv[2] === "--stage-to") {
+  if (!process.argv[3]) throw new Error("Supply a new runtime staging directory.");
+  await stageLambdaRuntime(resolve(process.argv[3]));
+} else {
+  const scratch = await mkdtemp(join(tmpdir(), "snoozer-lambda-"));
+  try {
+    const stage = join(scratch, "runtime");
+    await stageLambdaRuntime(stage);
+    const smoke = spawnSync(process.execPath, [
+      "--no-experimental-require-module", "--no-experimental-detect-module",
+      "-e", "if (typeof require('./index.js').lambdaHandler !== 'function') process.exitCode = 1;",
+    ], { cwd: stage, env: { ...process.env, NODE_PATH: join(root, "node_modules") }, stdio: "inherit" });
+    if (smoke.error) throw smoke.error;
+    if (smoke.status !== 0) throw new Error("Lambda runtime startup check failed.");
+    const result = spawnSync("tar", [
+      "-a", "--dereference", "-cf", join(root, "snoozer-backend.zip"), "-C", stage, ...runtimePaths, "-C", root, "node_modules",
+    ], { stdio: "inherit" });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw new Error("Lambda packaging failed.");
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}

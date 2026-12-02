@@ -21,6 +21,8 @@ The showroom uses confirmed Active Journey state to guide each stage of a Snooze
 
 Deploy to the existing staging Amplify app and associated API. The backend artifact includes the exact Git revision in `build-release.json` and exposes it from `/health`. The React build exposes the same revision from `window.__SNOOZE_BUILD_INFO`.
 
+Stage the runtime with `node scripts/packageLambda.mjs --stage-to <new-directory>` before combining it with Lambda's Linux dependencies. The packaging script uses the locked frontend build tool to compile the shared catalog and guidance to CommonJS. Smoke the package with `--no-experimental-require-module --no-experimental-detect-module`, matching the Lambda Node.js 24 module settings.
+
 Run `node scripts/runSnoozeSessionDeploymentSmoke.mjs <commit>` after both deployments. The smoke creates a synthetic staging assessment, checks all six pod routes, resumes the journey in a second browser context and asks Snoozer for a next step using acknowledged Rest Test feedback. It leaves shopping carts and orders untouched.
 
 Rollback references are Lambda version 22 and Amplify job 502, whose frontend was built from `22db6e24e26b7c5ebcd158c9bf960439fb5793ba`. Preserve the downloaded Lambda 22 package and a rebuilt React package pinned to that revision before updating the live resources.
