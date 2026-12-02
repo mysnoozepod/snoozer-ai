@@ -25,6 +25,8 @@ require("dotenv").config();
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const releaseFile = path.join(__dirname, "build-release.json");
+const releaseCommit = fs.existsSync(releaseFile) ? JSON.parse(fs.readFileSync(releaseFile, "utf8")).commit : null;
 const hudRoutes = require("./routes/hudRoutes");
 const identityRoutes = require("./routes/identityRoutes");
 const assessmentRoutes = require("./routes/assessmentRoutes");
@@ -2983,6 +2985,7 @@ async function handle(event = {}) {
     return response(event, 200, {
       ok: true,
       service: "omnia-api",
+      ...(releaseCommit ? { commit: releaseCommit } : {}),
       ts: new Date().toISOString(),
     });
   }

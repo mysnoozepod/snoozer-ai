@@ -1,3 +1,4 @@
+import SessionGuide from "@/components/SessionGuide";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BedSingle, Loader2, MessageCircle, ShoppingCart } from "lucide-react";
@@ -315,6 +316,7 @@ export default function SleepEssentials() {
               <div className="text-xs font-black uppercase tracking-[0.2em] text-[#2f57e8]">Sleep Essentials</div>
               <h1 className="mt-1 text-[clamp(1.8rem,3.2vw,2.75rem)] font-black leading-none tracking-tight text-slate-950">Complete your sleep setup.</h1>
               <p className="mt-2 text-sm font-semibold text-slate-600 md:text-base">Browse pillows, bedding, and mattress protection for your sleep setup.</p>
+              <SessionGuide surface="sleep_essentials" className="mt-1" />
             </div>
             <button
               type="button"

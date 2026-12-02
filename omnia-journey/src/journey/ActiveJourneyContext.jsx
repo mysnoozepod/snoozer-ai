@@ -49,9 +49,9 @@ export function ActiveJourneyProvider({ children }) {
 
   React.useEffect(() => { void refresh().catch(() => setReady(true)); }, [refresh]);
 
-  const recordEvent = React.useCallback(async (event) => {
+  const recordEvent = React.useCallback(async (event, options) => {
     try {
-      return await recordActiveJourneyEvent(event, { surface });
+      return await recordActiveJourneyEvent(event, { surface, ...options });
     } catch (error) {
       await refresh().catch(() => null);
       throw error;

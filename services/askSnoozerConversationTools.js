@@ -477,6 +477,7 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
         baseHandle,
         size: args.size,
         motionKey: args.motionKey,
+        confirmedConfiguration: deps.confirmedConfiguration,
         fetchProductsByHandles: (input) => deps.shopify.fetchProductsByHandles({ ...input, signal: deps.signal }),
         manifest: deps.manifest,
       });

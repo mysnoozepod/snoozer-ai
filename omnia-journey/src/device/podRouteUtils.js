@@ -1,5 +1,5 @@
-const POD_ID_PATTERN = /^pod-([1-5])$/;
-const LEGACY_POD_ID_PATTERN = /^[1-5]$/;
+const POD_ID_PATTERN = /^pod-([1-6])$/;
+const LEGACY_POD_ID_PATTERN = /^[1-6]$/;
 const POD_ROUTE_PATTERN = /^\/pod\/([^/?#]+)(?:[/?#]|$)/;
 
 export function normalizePodId(value) {

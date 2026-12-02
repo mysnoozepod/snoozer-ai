@@ -1,3 +1,4 @@
+import SessionGuide from "@/components/SessionGuide";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -366,6 +367,7 @@ export default function WhatToExpect() {
                 <div className="showroom-type-eyebrow">Snoozer’s guide</div>
                 <p className="mt-2 text-[0.94rem] font-semibold leading-6 text-[var(--showroom-color-text-secondary)]">
                   {visibleGuidance}
+                  {" "}<SessionGuide surface="what_to_expect" linkLabel="Test tips" />
                 </p>
                 {currentPageVoiceState.blocked ? (
                   <span className="mt-3 inline-flex rounded-[var(--showroom-radius-pill)] border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">

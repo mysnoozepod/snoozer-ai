@@ -401,6 +401,9 @@ export function buildDefaultSelections({ assessment, pod, supportsSplitMotion, i
   const motionFromAssessment = context.motionType;
   const firmnessFromAssessment = context.firmness;
   const partnerFirmnessFromAssessment = context.partnerFirmness;
+  const savedComfort = isDualComfort && journey.productHandle === pod?.mattressHandle
+    ? { left: normalizeComfortChoice(journey.comfortLeft), right: normalizeComfortChoice(journey.comfortRight) }
+    : {};
 
   const size = sizeFromJourney || sizeFromAssessment || normalizeSizeChoice(pod?.displayedIn?.size) || "Queen";
   const baseType = baseFromJourney || baseFromAssessment || inferBaseTypeFromPod(pod) || "none";
@@ -415,11 +418,14 @@ export function buildDefaultSelections({ assessment, pod, supportsSplitMotion, i
     size,
     baseType,
     motionType,
+    savedComfort,
     dcLeft:
+      savedComfort.left ||
       (isDualComfort && firmnessFromAssessment) ||
       pod?.displayedIn?.dualComfort?.left ||
       "Medium Firm",
     dcRight:
+      savedComfort.right ||
       (isDualComfort && (partnerFirmnessFromAssessment || firmnessFromAssessment)) ||
       pod?.displayedIn?.dualComfort?.right ||
       "Medium Soft",
@@ -473,19 +479,19 @@ function sanitizeSelections(savedBuild, defaults, supportsSplitMotion, isDualCom
     motionType,
     dcLeft:
       isDualComfort
-        ? preserveLegacyCoreSelections
+        ? defaults.savedComfort?.left || normalizeComfortChoice(savedBuild?.confirmedComfort?.left) || (preserveLegacyCoreSelections
           ? normalizeComfortChoice(savedBuild?.dcLeft) || defaults.dcLeft
           : defaults.sources?.comfort === "assessment"
           ? defaults.dcLeft
-          : normalizeComfortChoice(savedBuild?.dcLeft) || defaults.dcLeft
+          : normalizeComfortChoice(savedBuild?.dcLeft) || defaults.dcLeft)
         : "",
     dcRight:
       isDualComfort
-        ? preserveLegacyCoreSelections
+        ? defaults.savedComfort?.right || normalizeComfortChoice(savedBuild?.confirmedComfort?.right) || (preserveLegacyCoreSelections
           ? normalizeComfortChoice(savedBuild?.dcRight) || defaults.dcRight
           : defaults.sources?.comfort === "assessment"
           ? defaults.dcRight
-          : normalizeComfortChoice(savedBuild?.dcRight) || defaults.dcRight
+          : normalizeComfortChoice(savedBuild?.dcRight) || defaults.dcRight)
         : "",
   };
 }
@@ -954,6 +960,10 @@ export default function PodBuilder({
   const [motionType, setMotionType] = useState(initialSelections.motionType);
   const [dcLeft, setDcLeft] = useState(initialSelections.dcLeft);
   const [dcRight, setDcRight] = useState(initialSelections.dcRight);
+  const [confirmedComfort, setConfirmedComfort] = useState(() => ({
+    left: defaults.savedComfort?.left || normalizeComfortChoice(compatibleSavedBuild?.confirmedComfort?.left) || null,
+    right: defaults.savedComfort?.right || normalizeComfortChoice(compatibleSavedBuild?.confirmedComfort?.right) || null,
+  }));
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [cartError, setCartError] = useState("");
   const [confirmationKey, setConfirmationKey] = useState("");
@@ -1012,8 +1022,8 @@ export default function PodBuilder({
       ),
       base: Boolean(savedConfirmed.base || isLayoutSeededStep),
       motion: Boolean(savedConfirmed.motion || isLayoutSeededStep),
-      comfortLeft: Boolean(savedConfirmed.comfortLeft || isLayoutSeededStep),
-      comfortRight: Boolean(savedConfirmed.comfortRight || isLayoutSeededStep),
+      comfortLeft: Boolean(confirmedComfort.left || savedConfirmed.comfortLeft || isLayoutSeededStep),
+      comfortRight: Boolean(confirmedComfort.right || savedConfirmed.comfortRight || isLayoutSeededStep),
     };
   });
 
@@ -1112,6 +1122,7 @@ export default function PodBuilder({
       dcRight,
       stepKey,
       confirmed: confirmedSelections,
+      confirmedComfort,
       shopperKey,
       assessmentSignature,
     });
@@ -1125,6 +1136,7 @@ export default function PodBuilder({
     dcRight,
     stepKey,
     confirmedSelections,
+    confirmedComfort,
     shopperKey,
     assessmentSignature,
   ]);
@@ -1225,7 +1237,9 @@ export default function PodBuilder({
     ]
   );
   const comfortMappingPending = productFor(fixedMattressHandle)?.merchandising.configurationReadiness === "PENDING_VENDOR_CONFIGURATION_MAP";
-  const commerceUnavailableMessage = commerceIssue?.message || (comfortMappingPending ? "Ask the showroom team to verify the side comfort selections before ordering." : "");
+  const commerceUnavailableMessage = comfortMappingPending
+    ? "Ask the showroom team to verify the side comfort selections before ordering."
+    : commerceIssue?.message || "";
 
   useEffect(() => {
     if (!commerceInputsConfirmed || commerceResolutionPending) return;
@@ -1591,6 +1605,8 @@ export default function PodBuilder({
       motionType,
       dcLeft,
       dcRight,
+      comfortLeft: isDualComfort ? confirmedComfort.left : null,
+      comfortRight: isDualComfort ? confirmedComfort.right : null,
       mattressLabel,
       fixedMattressHandle,
       selectedBaseHandle,
@@ -1619,6 +1635,7 @@ export default function PodBuilder({
     motionType,
     dcLeft,
     dcRight,
+    confirmedComfort,
     mattressLabel,
     fixedMattressHandle,
     selectedBaseHandle,
@@ -1644,6 +1661,7 @@ export default function PodBuilder({
       nextMotionType = motionType,
       inputsConfirmed = true,
     } = {}) => {
+      if (comfortMappingPending) return null;
       const nextShowMotion = nextBaseType === "adjustable";
       const nextWantsBase = nextBaseType !== "none";
       const expectedBaseHandle = baseForBuild(nextBaseType, nextMotionType, standardBaseHandle);
@@ -1682,7 +1700,7 @@ export default function PodBuilder({
         size: nextSize,
       });
     },
-    [baseProduct, baseType, fixedMattressHandle, mattressProduct, motionType, size, standardBaseHandle]
+    [baseProduct, baseType, comfortMappingPending, fixedMattressHandle, mattressProduct, motionType, size, standardBaseHandle]
   );
 
   const setGuidedStep = useCallback(
@@ -1696,7 +1714,7 @@ export default function PodBuilder({
 
   const stopForCommerceIssue = useCallback(
     (issue) => {
-      if (!issue) return false;
+      if (!issue || comfortMappingPending) return false;
       if (autoAdvanceTimerRef.current) window.clearTimeout(autoAdvanceTimerRef.current);
       setConfirmationKey("");
       setPendingCommerceAdvance("");
@@ -1704,7 +1722,7 @@ export default function PodBuilder({
       onCue?.(issue.message, "warning");
       return true;
     },
-    [onCue]
+    [comfortMappingPending, onCue]
   );
 
   const goToRecoveryStep = useCallback(
@@ -1786,6 +1804,7 @@ export default function PodBuilder({
     setMotionType(defaults.motionType);
     setDcLeft(defaults.dcLeft);
     setDcRight(defaults.dcRight);
+    setConfirmedComfort({ left: null, right: null });
     setStepKey("size");
     setConfirmationKey("");
     setPendingCommerceAdvance("");
@@ -2138,7 +2157,7 @@ export default function PodBuilder({
           {renderStageControls({
             primaryLabel: `Continue to ${steps.find((step) => step.key === nextAfterMotion)?.label || "Review"}`,
             onPrimary: () => {
-              if (commerceResolutionPending) {
+              if (commerceResolutionPending && !comfortMappingPending) {
                 setPendingCommerceAdvance("motion");
                 return;
               }
@@ -2169,6 +2188,7 @@ export default function PodBuilder({
                     confirming={confirmationKey === `left:${option}`}
                     onClick={() => {
                       setDcLeft(option);
+                      setConfirmedComfort((current) => ({ ...current, left: option }));
                       const shouldAdvance = confirmedSelections.comfortRight && dcRight;
                       setConfirmedSelections((current) => ({
                         ...current,
@@ -2201,6 +2221,7 @@ export default function PodBuilder({
                     confirming={confirmationKey === `right:${option}`}
                     onClick={() => {
                       setDcRight(option);
+                      setConfirmedComfort((current) => ({ ...current, right: option }));
                       const shouldAdvance = confirmedSelections.comfortLeft && dcLeft;
                       setConfirmedSelections((current) => ({
                         ...current,
@@ -2309,7 +2330,9 @@ export default function PodBuilder({
             <div className="min-w-0">
               <div className="text-[0.64rem] font-black uppercase tracking-[0.14em] text-[#315cf6]">Snoozer says</div>
               <p className="mt-0.5 text-[clamp(0.78rem,1vw,0.9rem)] font-bold leading-snug text-slate-800">
-                {commerceResolutionPending
+                {comfortMappingPending
+                  ? "Review your comfort choices with the showroom team to verify the exact configuration."
+                  : commerceResolutionPending
                   ? "I’m checking the exact mattress and base availability for your setup."
                   : commerceIssue
                   ? "One part of this setup isn’t available. I kept your selections so you can change it."
@@ -2321,7 +2344,7 @@ export default function PodBuilder({
           <div className="mt-2 flex items-center justify-between gap-3">
             <h3 className="text-[clamp(1.05rem,1.45vw,1.35rem)] font-black tracking-tight text-slate-950">Your core setup</h3>
             <span className={`rounded-full px-3 py-1 text-[0.66rem] font-black uppercase tracking-[0.12em] ${commerceIssue ? "bg-amber-100 text-amber-900" : "bg-[#edf2ff] text-[#315cf6]"}`}>
-              {commerceResolutionPending ? "Checking" : commerceIssue ? "Needs a change" : "Ready to add"}
+              {comfortMappingPending ? "Verification needed" : commerceResolutionPending ? "Checking" : commerceIssue ? "Needs a change" : "Ready to add"}
             </span>
           </div>
 
@@ -2349,7 +2372,9 @@ export default function PodBuilder({
         </section>
 
         <aside className="flex min-h-0 flex-col justify-center rounded-[20px] border border-[#ccd9ff] bg-[linear-gradient(145deg,#f7f9ff,#ffffff)] p-4 shadow-[0_16px_36px_rgba(49,92,246,0.1)]" data-pod-builder-commerce-summary="true">
-          {commerceResolutionPending ? (
+          {comfortMappingPending ? (
+            <p role="status" className="rounded-[16px] bg-white p-4 text-sm font-semibold text-slate-800">{commerceUnavailableMessage}</p>
+          ) : commerceResolutionPending ? (
             <div role="status" data-pod-commerce-checking="review" className="rounded-[16px] border border-[#cbd9ff] bg-white p-4 text-slate-800">
               <div className="text-[0.7rem] font-black uppercase tracking-[0.14em] text-[#315cf6]">Checking availability</div>
               <p className="mt-2 text-[0.86rem] font-semibold leading-snug">Confirming the exact mattress and base variants for this setup…</p>

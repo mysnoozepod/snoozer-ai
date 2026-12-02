@@ -1,3 +1,4 @@
+import SessionGuide from "@/components/SessionGuide";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "@/lib/api";
@@ -57,9 +58,9 @@ function toPodId(v) {
   const raw = String(v ?? "").trim();
   const normalized = normalizePodId(raw);
   if (normalized) return getPodNumber(normalized);
-  const podMatch = raw.match(/\bpod[-\s]*([1-5])\b/i);
+  const podMatch = raw.match(/\bpod[-\s]*([1-6])\b/i);
   if (podMatch) return podMatch[1];
-  const snoozePodMatch = raw.match(/\bsnoozepod\s*([1-5])\b/i);
+  const snoozePodMatch = raw.match(/\bsnoozepod\s*([1-6])\b/i);
   return snoozePodMatch?.[1] || null;
 }
 
@@ -545,7 +546,7 @@ export default function Cart() {
                   <h1 className="mt-1 text-[1.9rem] font-black tracking-tight text-slate-950 md:text-[2.35rem]">
                     Review your sleep setup.
                   </h1>
-                  <p className="mt-1 text-sm font-semibold text-slate-600">Everything you&apos;ve selected, all in one place.</p>
+                  <SessionGuide surface="cart" hasCartItems={cartItems.length > 0} className="mt-1" />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                 {returnTarget ? (

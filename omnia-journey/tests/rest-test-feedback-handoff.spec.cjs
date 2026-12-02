@@ -15,7 +15,7 @@ const expectedFeedback = {
 };
 const savedMessage = "Feedback saved. Snoozer can use it for your next step.";
 
-async function setup(page, { holdSave = false } = {}) {
+async function setup(page, { holdSave = false, restTest = true } = {}) {
   const records = new Map();
   const activeJourneyService = createActiveJourneyService({
     load: async (id) => records.get(id) || null,
@@ -28,6 +28,7 @@ async function setup(page, { holdSave = false } = {}) {
   });
   const { journey } = await activeJourneyService.resolve({ identity, surface: "pod" });
   const feedbackWrites = [];
+  const configurationWrites = [];
   const askReads = [];
   let acknowledgedRevision = null;
   let release;
@@ -60,6 +61,7 @@ async function setup(page, { holdSave = false } = {}) {
     const body = request.postDataJSON() || {};
     if (endpoint === "/journey/resolve" || endpoint === "/journey/event") {
       const isFeedback = body.event?.type === "rest_test_feedback";
+      if (body.event?.type === "configuration_changed") configurationWrites.push(body);
       if (isFeedback) {
         feedbackWrites.push(body);
         if (holdSave && feedbackWrites.length === 1 && !await firstSaveResult) {
@@ -80,6 +82,7 @@ async function setup(page, { holdSave = false } = {}) {
     return route.fulfill({ headers, json: { ok: true, items: [], sessionId: identity.sessionId } });
   });
   await page.setViewportSize({ width: 1366, height: 768 });
+  if (!restTest) return { configurationWrites, askReads };
   await page.goto("/pod/pod-4?podLayoutState=rest-selection&restTestState=completion");
   await page.getByRole("button", { name: "Overall comfort: 2 out of 5" }).click();
   await page.getByRole("button", { name: "Pressure relief: 1 out of 5" }).click();
@@ -99,6 +102,29 @@ async function setup(page, { holdSave = false } = {}) {
     },
   };
 }
+
+test("Dual Comfort saves each selected side and shows the vendor hold at checkout", async ({ page }) => {
+  const { configurationWrites, askReads } = await setup(page, { restTest: false });
+  await page.goto("/pod/pod-5?podLayoutState=build-comfort");
+  const left = page.locator('[data-pod-comfort-side="left"]');
+  const right = page.locator('[data-pod-comfort-side="right"]');
+  await expect(left).toBeVisible();
+  expect(configurationWrites.find(({ event }) => event.payload.comfortLeft || event.payload.comfortRight)).toBeUndefined();
+  await left.getByRole("button", { name: "Soft", exact: true }).click();
+  await right.getByRole("button", { name: "Firm", exact: true }).click();
+  await expect.poll(() => configurationWrites.at(-1)?.event?.payload).toMatchObject({
+    productHandle: "14-inch-dual-comfort-mattress",
+    comfortLeft: "Soft",
+    comfortRight: "Firm",
+  });
+  await expect(page.getByText("Verification needed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Selected Setup to Cart" })).toHaveCount(0);
+  await page.goto("/checkout/guest");
+  await expect(page.locator('[data-session-guide="configuration_hold"]')).toContainText("left Soft, right Firm");
+  await page.locator('[data-session-guide="configuration_hold"]').getByRole("link", { name: "Ask Snoozer" }).click();
+  await expect(page.getByRole("textbox", { name: "Ask Snoozer" })).toHaveValue(/review my selections/i);
+  expect(askReads).toHaveLength(0);
+});
 
 async function askFromPod(page) {
   await page.locator("[data-pod-footer-nav]").getByRole("button", { name: "Ask Snoozer" }).click();

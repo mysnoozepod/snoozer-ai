@@ -2,11 +2,13 @@ const crypto = require("crypto");
 const { resolveAdaptiveSessionRecommendation } = require("./askSnoozerWorkingMemory");
 const { assessRestTestEvidence } = require("./restTestEvidence");
 const { resolveShowroomPodContext } = require("./showroomManifest");
+const { productFor } = require("../shared/merchandising.mjs");
+const { normalizeComfortChoice } = require("../shared/sessionGuidance.mjs");
 
 const ACTIVE_JOURNEY_VERSION = "1.1.0";
 const ACTIVE_JOURNEY_TTL_MINUTES = 240;
 const VALID_SURFACES = new Set([
-  "welcome", "assessment", "results", "pod", "rest_test", "ask_snoozer",
+  "welcome", "what_to_expect", "assessment", "results", "pod", "rest_test", "ask_snoozer",
   "cart", "checkout", "sleep_essentials", "snoozepod", "unknown",
 ]);
 const CLIENT_EVENT_TYPES = new Set([
@@ -93,6 +95,7 @@ function makeActiveJourney({ recordId, identity = {}, canonicalRecommendation = 
     activeQuote: null,
     comparisonSet: [],
     restTestState: {},
+    podFeedback: {},
     cartReference: {},
     lastTransition: null,
     fieldRevisions: {},
@@ -147,12 +150,13 @@ function eventTouchedFields(event = {}) {
       `productFeedback.${normalizeHandle(p.productHandle) || "unknown"}`,
       p.motionPreference ? "retainedPreferences.motion" : "",
       "restTestState",
+      /^(?:pod-)?[1-6]$/.test(clean(p.podId)) ? `podFeedback.pod-${clean(p.podId).at(-1)}` : "",
       "sessionRecommendation",
     ]);
-    case "product_selected": return ["activeConfiguration.productHandle", "sessionRecommendation", "journeyStage"];
+    case "product_selected": return ["activeConfiguration.productHandle", "activeConfiguration.comfortLeft", "activeConfiguration.comfortRight", "sessionRecommendation", "journeyStage"];
     case "product_rejected": return unique([
       "rejectedProducts",
-      "activeConfiguration.productHandle", "sessionRecommendation", "activeQuote",
+      "activeConfiguration.productHandle", "activeConfiguration.comfortLeft", "activeConfiguration.comfortRight", "sessionRecommendation", "activeQuote",
     ]);
     case "configuration_changed": return unique([
       Object.prototype.hasOwnProperty.call(p, "productHandle") ? "activeConfiguration.productHandle" : "",
@@ -160,8 +164,10 @@ function eventTouchedFields(event = {}) {
       Object.prototype.hasOwnProperty.call(p, "baseDecision") ? "activeConfiguration.baseDecision" : "",
       Object.prototype.hasOwnProperty.call(p, "baseHandle") ? "activeConfiguration.baseHandle" : "",
       Object.prototype.hasOwnProperty.call(p, "motionConfiguration") ? "activeConfiguration.motionConfiguration" : "",
+      Object.hasOwn(p, "comfortLeft") || Object.hasOwn(p, "productHandle") ? "activeConfiguration.comfortLeft" : "",
+      Object.hasOwn(p, "comfortRight") || Object.hasOwn(p, "productHandle") ? "activeConfiguration.comfortRight" : "",
       Object.prototype.hasOwnProperty.call(p, "acceptanceStatus") ? "activeConfiguration.acceptanceStatus" : "",
-      ["productHandle", "size", "baseDecision", "baseHandle", "motionConfiguration"].some((key) => Object.prototype.hasOwnProperty.call(p, key)) ? "activeQuote" : "",
+      ["productHandle", "size", "baseDecision", "baseHandle", "motionConfiguration", "comfortLeft", "comfortRight"].some((key) => Object.hasOwn(p, key)) ? "activeQuote" : "",
       "journeyStage",
     ]);
     case "preference_retained": return [`retainedPreferences.${clean(p.key) || "unknown"}`];
@@ -239,10 +245,12 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
   } else if (event.type === "rest_test_feedback") {
     const preferredPosition = clean(p.preferredPosition).toLowerCase();
     const testedPod = p.podId ? resolveShowroomPodContext(p.podId, manifest) : null;
-    if (testedPod?.mattressProductGid && testedPod.displayMattressHandle !== handle) {
+    if (p.podId && (!testedPod || testedPod.displayMattressHandle !== handle)) {
       throw Object.assign(new Error("The feedback product must match the approved physical display."), { code: "ACTIVE_JOURNEY_POD_INVALID" });
     }
-    const existing = isObject(next.productFeedback[handle]) ? next.productFeedback[handle] : {};
+    const previousPodTest = testedPod ? next.podFeedback?.[testedPod.podId] : null;
+    const existing = previousPodTest?.productHandle === handle ? previousPodTest
+      : isObject(next.productFeedback[handle]) ? next.productFeedback[handle] : {};
     const completedAt = clean(p.completedAt) || null;
     const sameTest = completedAt && completedAt === existing.completedAt && (testedPod?.podId || null) === existing.podId;
     const suppliedObservations = Array.isArray(p.observations) ? p.observations : [p.observation];
@@ -254,7 +262,7 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       observations,
       ratings,
       preferredPosition: REST_TEST_POSITIONS.has(preferredPosition) ? preferredPosition : (sameTest ? existing.preferredPosition : null),
-      favorite: p.favorite === true || existing.favorite === true,
+      favorite: p.favorite === true || existing.favorite === true || next.productFeedback[handle]?.favorite === true,
       podId: testedPod?.podId || null,
       ...(testedPod?.mattressProductGid ? {
         productGid: testedPod.mattressProductGid,
@@ -269,6 +277,9 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       updatedAt: timestamp,
       source: "rest_test",
     };
+    if (testedPod?.podId) {
+      next.podFeedback = { ...next.podFeedback, [testedPod.podId]: { ...feedback, productHandle: handle } };
+    }
     if (p.motionPreference) next.retainedPreferences.motion = { value: clean(p.motionPreference), updatedAt: timestamp, source: "rest_test" };
     next.restTestState = {
       ...feedback,
@@ -277,19 +288,34 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       status: clean(p.status) || "observed",
     };
   } else if (event.type === "product_selected") {
-    next.activeConfiguration = { ...next.activeConfiguration, productHandle: handle, acceptanceStatus: clean(p.acceptanceStatus) || "considering", updatedAt: timestamp };
+    const changed = next.activeConfiguration?.productHandle !== handle;
+    next.activeConfiguration = { ...next.activeConfiguration, ...(changed ? { comfortLeft: null, comfortRight: null } : {}),
+      productHandle: handle, acceptanceStatus: clean(p.acceptanceStatus) || "considering", updatedAt: timestamp };
     next.sessionRecommendation = { productHandle: handle, source: "shopper_selection", updatedAt: timestamp };
     next.journeyStage = "product_selected";
   } else if (event.type === "product_rejected") {
     next.rejectedProducts = (next.rejectedProducts || []).filter((item) => normalizeHandle(item.handle) !== handle).concat({
       handle, reason: clean(p.reason) || "did_not_like", status: "rejected", rejectedAt: timestamp, source: "shopper_decision",
     });
-    if (normalizeHandle(next.activeConfiguration?.productHandle) === handle) next.activeConfiguration = { ...next.activeConfiguration, productHandle: null, acceptanceStatus: "invalidated", invalidationReason: "product_rejected" };
+    if (normalizeHandle(next.activeConfiguration?.productHandle) === handle) next.activeConfiguration = { ...next.activeConfiguration, productHandle: null, comfortLeft: null, comfortRight: null, acceptanceStatus: "invalidated", invalidationReason: "product_rejected" };
     if (normalizeHandle(next.sessionRecommendation?.productHandle) === handle) next.sessionRecommendation = null;
     if (normalizeHandle(next.activeQuote?.productHandle) === handle || (next.activeQuote?.items || []).some((item) => normalizeHandle(item.handle) === handle)) next.activeQuote = { ...next.activeQuote, status: "invalidated", cartReady: false, invalidationReason: "product_rejected", invalidatedAt: timestamp };
   } else if (event.type === "configuration_changed") {
     const config = { ...next.activeConfiguration };
+    const changedProduct = Object.hasOwn(p, "productHandle") && config.productHandle !== handle;
+    if (changedProduct) {
+      config.comfortLeft = null;
+      config.comfortRight = null;
+    }
     if (Object.prototype.hasOwnProperty.call(p, "productHandle")) config.productHandle = handle || null;
+    for (const key of ["comfortLeft", "comfortRight"]) {
+      if (!Object.hasOwn(p, key)) continue;
+      const choice = normalizeComfortChoice(p[key]);
+      if (p[key] != null && (!choice || !productFor(config.productHandle)?.merchandising.dualComfortCapable)) {
+        throw Object.assign(new Error("Choose a supported firmness for a Dual Comfort mattress."), { code: "ACTIVE_JOURNEY_COMFORT_INVALID" });
+      }
+      config[key] = choice;
+    }
     for (const key of ["size", "baseDecision", "motionConfiguration", "acceptanceStatus"]) {
       if (Object.prototype.hasOwnProperty.call(p, key)) config[key] = clean(p[key]) || null;
     }
@@ -298,7 +324,8 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     next.activeConfiguration = config;
     if (
       next.activeQuote &&
-      ["productHandle", "size", "baseDecision", "baseHandle", "motionConfiguration"].some((key) => Object.prototype.hasOwnProperty.call(p, key))
+      ["productHandle", "size", "baseDecision", "baseHandle", "motionConfiguration", "comfortLeft", "comfortRight"]
+        .some((key) => current.activeConfiguration?.[key] !== config[key])
     ) {
       next.activeQuote = { ...next.activeQuote, status: "invalidated", cartReady: false, invalidationReason: "configuration_changed", invalidatedAt: timestamp };
     }
@@ -323,6 +350,13 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
   } else if (event.type === "ask_state_committed") {
     for (const key of ["sessionRecommendation", "rejectedProducts", "productFeedback", "retainedPreferences", "desiredDirection", "activeConfiguration", "activeQuote", "comparisonSet", "currentGoal"]) {
       if (Object.prototype.hasOwnProperty.call(p, key)) next[key] = clone(p[key]);
+    }
+    if (isObject(p.activeConfiguration) && isObject(next.activeConfiguration)) {
+      const sameProduct = current.activeConfiguration?.productHandle === next.activeConfiguration.productHandle;
+      for (const key of ["comfortLeft", "comfortRight"]) {
+        if (sameProduct && Object.hasOwn(current.activeConfiguration || {}, key)) next.activeConfiguration[key] = current.activeConfiguration[key];
+        else delete next.activeConfiguration[key];
+      }
     }
     next.journeyStage = clean(p.journeyStage) || next.journeyStage;
   } else if (event.type === "journey_completed") {

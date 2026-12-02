@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const experiences = require("../services/rewards/experiences");
 const rewardService = require("../services/rewards/service");
 const shopperCart = require("../services/shopperCart");
@@ -268,17 +269,14 @@ async function run() {
       path.join(root, "omnia-journey/src/device/deviceRegistry.manifest.js"),
       "utf8"
     );
-    const helperSource = fs.readFileSync(
-      path.join(root, "omnia-journey/src/lib/sleepEssentials.js"),
-      "utf8"
-    );
     assert.match(main, /path="sleep-essentials"/);
     assert.match(deviceManifest, /"sleep-essentials-01"/);
     assert.match(deviceManifest, /checkoutAuthority:\s*false/);
     const helper = await import(
-      `data:text/javascript;base64,${Buffer.from(helperSource).toString("base64")}`
+      pathToFileURL(path.join(root, "omnia-journey/src/lib/sleepEssentials.js")).href
     );
     assert.equal(helper.getSafeSleepEssentialsReturnPath("/pod/pod-4?stage=build&buildStep=pillows"), "/pod/pod-4?stage=build&buildStep=pillows");
+    assert.equal(helper.getSafeSleepEssentialsReturnPath("/pod/pod-6?stage=build&buildStep=sheets"), "/pod/pod-6?stage=build&buildStep=sheets");
     assert.equal(helper.getSafeSleepEssentialsReturnPath("https://evil.example"), "/results");
     assert.equal(helper.getSafeSleepEssentialsReturnPath("/checkout"), "/results");
   });

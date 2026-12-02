@@ -1,3 +1,4 @@
+import SessionGuide from "@/components/SessionGuide";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -375,9 +376,10 @@ function AssessmentCoachRail({ displayTitle, shouldReduceMotion, voiceBlocked = 
       <h1 className="mt-2 text-[2.25rem] font-black leading-[0.94] tracking-tight text-slate-900 xl:text-[2.55rem]">
         One question at a time.
       </h1>
-      <p className="mt-3 text-[0.98rem] font-semibold leading-6 text-slate-600">
-        Answer what feels most like you.
-      </p>
+      <div className="mt-3 text-[0.98rem] font-semibold leading-6 text-slate-600">
+        <p>Answer what feels most like you.</p>
+        <SessionGuide surface="assessment" linkLabel="Help with firmness" />
+      </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center pb-14 pt-3 lg:pb-16">
         <div className="relative flex max-h-full items-center justify-center">

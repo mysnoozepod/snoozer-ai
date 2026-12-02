@@ -1,3 +1,4 @@
+import { isCanonicalPodRoute, makePodRoute } from "../device/podRouteUtils.js";
 export const SLEEP_ESSENTIAL_CATEGORIES = Object.freeze([
   {
     id: "pillows",
@@ -199,12 +200,12 @@ export function getSleepEssentialsJourneyId(shopperId) {
 }
 
 export function buildPodCustomizeReturnPath(podId, stepKey = "review") {
-  const normalizedPodId = String(podId || "").trim().toLowerCase();
-  if (!/^pod-[1-5]$/.test(normalizedPodId)) return "/results";
+  const podPath = makePodRoute(podId);
+  if (!podPath) return "/results";
   const safeStep = ["essentials", "pillows", "sheets", "protector", "review"].includes(stepKey)
     ? stepKey
     : "review";
-  return `/pod/${normalizedPodId}?stage=build&buildStep=${safeStep}`;
+  return `${podPath}?stage=build&buildStep=${safeStep}`;
 }
 
 export function getSafeSleepEssentialsReturnPath(value, fallback = "/results") {
@@ -213,7 +214,7 @@ export function getSafeSleepEssentialsReturnPath(value, fallback = "/results") {
 
   try {
     const url = new URL(raw, "https://showroom.mysnoozepod.com");
-    if (!/^\/pod\/pod-[1-5]$/.test(url.pathname)) return fallback;
+    if (!isCanonicalPodRoute(url.pathname)) return fallback;
 
     const stage = url.searchParams.get("stage");
     const step = url.searchParams.get("buildStep");

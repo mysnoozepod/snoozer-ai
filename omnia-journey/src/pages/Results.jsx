@@ -1,3 +1,4 @@
+import SessionGuide from "@/components/SessionGuide";
 // src/pages/Results.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -797,6 +798,7 @@ export default function Results() {
                             >
                               {leadReason}
                             </p>
+                            <SessionGuide surface="results" />
                           </div>
                         </div>
                       </div>

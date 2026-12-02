@@ -70,6 +70,7 @@ import { measurePodLayout } from "@/lib/podLayoutMeasurement";
 import { buildMattressNoticeItems, buildMattressSupportItems } from "@/lib/sleepSupport";
 import { buildBoundedPodReviewContext, getPodReviewCoaching } from "@/lib/podReviewCoaching";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
+import { sessionGuidance } from "../../../shared/sessionGuidance.mjs";
 
 import snoozerRestChoiceImg from "@/assets/avatars/snoozer-rest-choice.png";
 import snoozerRestActiveImg from "@/assets/avatars/snoozer-rest-active.png";
@@ -1096,7 +1097,8 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { openRewards } = useSnoozer() || {};
-  const { activeJourney, recordEvent: recordJourneyEvent } = useActiveJourney();
+  const { activeJourney, ready: journeyReady, recordEvent: recordJourneyEvent } = useActiveJourney();
+  const journeyId = activeJourney?.journeyId;
   const deviceState = useDeviceMode();
   const canUseLayoutHarness = canViewAdminDiagnostics(deviceState);
   const shopperId = useMemo(() => {
@@ -1122,6 +1124,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     effectiveLabState && new URLSearchParams(location.search).get("cartBanner") === "1"
   );
   const pid = normalizeCanonicalPodId(effectivePodId) || "pod-1";
+  const guide = sessionGuidance({ surface: "pod", journey: journeyReady ? activeJourney : null, podId: pid });
   const podNumber = getPodNumber(pid) || "1";
   const currentPodRoute = makePodRoute(pid) || "/pod/pod-1";
   const storagePrefix = useMemo(() => `snooze.pod.${pid}`, [pid]);
@@ -1140,6 +1143,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
   const [learnCartError, setLearnCartError] = useState("");
   const reviewCoachKeyRef = useRef("");
   const journeyConfigurationKeyRef = useRef("");
+  const configurationWriteRef = useRef(Promise.resolve());
 
   const [selectedMattressHandle, setSelectedMattressHandle] = useState(undefined);
   const [selectedBaseHandle, setSelectedBaseHandle] = useState(undefined);
@@ -1445,30 +1449,37 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     const motionConfiguration = nextState?.baseType === "adjustable"
       ? String(nextState?.motionType || "standard").trim()
       : "none";
-    const key = [productHandle, size, baseDecision, baseHandle || "", motionConfiguration].join("::");
-    if (!productHandle || !size) return;
+    const { comfortLeft, comfortRight } = nextState;
+    const key = [productHandle, size, baseDecision, baseHandle, motionConfiguration, comfortLeft, comfortRight].join("::");
+    if (!productHandle || !size || !journeyId) return;
     if (!journeyConfigurationKeyRef.current) {
-      journeyConfigurationKeyRef.current = key;
-      return;
+      const saved = getSessionState()?.activeJourney?.activeConfiguration;
+      const savedSides = saved?.productHandle === productHandle ? [saved.comfortLeft || null, saved.comfortRight || null] : [null, null];
+      if (savedSides[0] === comfortLeft && savedSides[1] === comfortRight) {
+        journeyConfigurationKeyRef.current = key;
+        return;
+      }
     }
     if (journeyConfigurationKeyRef.current === key) return;
     journeyConfigurationKeyRef.current = key;
-    void recordJourneyEvent({
-      type: "configuration_changed",
-      payload: {
-        productHandle,
-        size,
-        baseDecision,
-        baseHandle,
-        motionConfiguration,
-        acceptanceStatus: "considering",
-      },
+    configurationWriteRef.current = configurationWriteRef.current.then(async () => {
+      const current = getSessionState()?.activeJourney;
+      if (current?.journeyId !== journeyId) return;
+      await recordJourneyEvent({
+        type: "configuration_changed",
+        payload: {
+          productHandle, size, baseDecision, baseHandle, motionConfiguration,
+          ...(nextState.isDualComfort ? { comfortLeft, comfortRight } : {}),
+          acceptanceStatus: "considering",
+        },
+      }, { expectedJourneyId: journeyId });
     }).catch((error) => {
-      console.warn("[journey] Pod configuration will be reconciled on the next surface.", {
+      if (journeyConfigurationKeyRef.current === key) journeyConfigurationKeyRef.current = "";
+      console.warn("[journey] Pod configuration could not be saved.", {
         code: error?.code || "JOURNEY_WRITE_FAILED",
       });
     });
-  }, [recordJourneyEvent]);
+  }, [journeyId, recordJourneyEvent]);
 
   const podLabel = `SnoozePod ${podNumber}`;
   const title = activePod?.title || podLabel;
@@ -1493,11 +1504,13 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
   );
   const mattressHeroTitle = mattressProduct?.title || activePod?.subtitle || "Mattress";
 
-  const goToUnifiedAskSnoozer = useCallback(() => {
+  const goToUnifiedAskSnoozer = useCallback(async (prefill) => {
     noteUserInteraction?.();
+    await configurationWriteRef.current;
     navigate("/ask-snoozer", {
       state: {
         sourceSurface: "pod",
+        ...(typeof prefill === "string" ? { prefill } : {}),
         podId: pid,
         productHandle: effectiveMattressHandle || activePod?.mattressHandle || null,
         baseHandle: effectiveBaseHandle || activePod?.baseHandle || null,
@@ -2621,7 +2634,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
   }, [activePod?.mattressHandle, addLinesToAuthoritativeCart, cartItems, learnCartBusy, mattressHeroTitle, mattressProduct?.handle, mattressTruth.mattressTitle, removeFromCart, showCartFeedback]);
 
   useEffect(() => {
-    if (openStage !== "build" || buildSelectionState?.stepKey !== "review") return;
+    if (openStage !== "build" || buildSelectionState?.stepKey !== "review" || !buildSelectionState.canAdd) return;
     const key = [pid, buildSelectionState.size, buildSelectionState.baseType, buildSelectionState.motionType].join("::");
     if (!key || reviewCoachKeyRef.current === key) return;
     reviewCoachKeyRef.current = key;
@@ -2754,11 +2767,11 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
           </div>
           <div className="rounded-[28px] border border-indigo-100 bg-white/80 p-5 shadow-sm">
             <p className="text-base font-semibold leading-relaxed text-slate-700">
-              I’ll take this pod context with you and open the unified Ask Snoozer page.
+              {guide?.text}
             </p>
             <button
               type="button"
-              onClick={goToUnifiedAskSnoozer}
+              onClick={() => void goToUnifiedAskSnoozer(guide?.prompt)}
               className="mt-4 rounded-full bg-indigo-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
             >
               Continue in Ask Snoozer
@@ -2795,6 +2808,8 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     navigate,
     showCartFeedback,
     guidedRestTest,
+    guide?.text,
+    guide?.prompt,
     goToPodHome,
     buildStepKey,
     learnNoticeItems,
@@ -2989,7 +3004,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
                 <PodRouteHeroHeader
                   podTitle={title}
                   mattressTitle={mattressDisplayTitle}
-                  helperText=""
+                  helperText={!restStatus && openStage !== "build" ? guide?.text : ""}
                   isRecommended={openStage === "rest" && isRecommended}
                   voiceState={voiceState}
                   badges={[]}

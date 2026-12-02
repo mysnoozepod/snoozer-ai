@@ -1,3 +1,5 @@
+import SessionGuide from "@/components/SessionGuide";
+import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,7 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const shopperId = getShopperId() || "guest";
+  const { recordEvent: recordJourneyEvent } = useActiveJourney();
 
   const total = useMemo(
     () =>
@@ -97,6 +100,12 @@ export default function Checkout() {
         })
         .catch(() => {});
 
+      if (shopperId !== "guest") {
+        await recordJourneyEvent({
+          type: "checkout_handoff",
+          payload: { cartId: prepared.cartId || cartId },
+        }).catch(() => null);
+      }
       window.location.assign(prepared.checkoutUrl);
     } catch (err) {
       console.warn("[cart]", {
@@ -121,6 +130,7 @@ export default function Checkout() {
   return (
     <div className="mx-auto max-w-3xl rounded-2xl bg-white p-6 shadow">
       <h1 className="mb-2 text-2xl font-bold">Review Your Cart</h1>
+      <SessionGuide surface="checkout" hasCartItems={cartItems.length > 0} className="mb-2" />
       <p className="mb-6 text-sm text-gray-600">Total: {formatMoney(total)}</p>
 
       {!checkoutAllowed ? (

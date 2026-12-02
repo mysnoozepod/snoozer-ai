@@ -1,4 +1,5 @@
 const { loadShowroomManifest } = require("./showroomManifest");
+const { savedComfortSelection } = require("../shared/sessionGuidance.mjs");
 const { configurationSize, motionBasesFor, productFor, setupGeometry, geometryForVariant } = require("../shared/merchandising.mjs");
 const {
   COMMERCE_CONFIGURATION_VERSION,
@@ -153,11 +154,13 @@ async function quoteConfiguration({
   size = "",
   motionKey = "none",
   fetchProductsByHandles,
+  confirmedConfiguration,
   manifest = loadShowroomManifest(),
 } = {}) {
   const normalizedMattress = productFor(mattressHandle)?.handle || clean(mattressHandle).toLowerCase();
   const normalizedBase = productFor(baseHandle)?.handle || clean(baseHandle).toLowerCase();
   const normalizedMotion = clean(motionKey || (normalizedBase ? "standard" : "none")).toLowerCase();
+  const comfortSelection = savedComfortSelection(confirmedConfiguration, normalizedMattress);
   const missing = [];
   if (!normalizedMattress) missing.push("product");
   if (!clean(size)) missing.push("size");
@@ -175,6 +178,7 @@ async function quoteConfiguration({
       subtotal: null,
       currencyCode: "USD",
       cartReady: false,
+      ...(comfortSelection ? { comfortSelection } : {}),
       compatibility: { status: "unresolved", reason: "configuration_incomplete" },
     };
   }
@@ -200,6 +204,7 @@ async function quoteConfiguration({
       subtotal: null,
       currencyCode: "USD",
       cartReady: false,
+      ...(comfortSelection ? { comfortSelection } : {}),
       compatibility,
     };
   }
@@ -244,6 +249,7 @@ async function quoteConfiguration({
     items,
     subtotal: ok ? items.reduce((sum, item) => sum + item.price, 0) : null,
     currencyCode: currencies[0] || "USD",
+    ...(comfortSelection ? { comfortSelection } : {}),
     missing: [...unresolvedHandles.map((handle) => `variant:${handle}`), ...(needsComfortMapping ? ["verified_comfort_configuration"] : [])],
     compatibility,
     cartReady: ok && items.every((item) => PRODUCT_VARIANT_GID.test(item.variantId)),

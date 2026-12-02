@@ -1453,6 +1453,7 @@ async function buildQuote({ plan = {}, context = {}, fetchProductsByHandles } = 
     return quoteConfiguration({
       mattressHandle: currentProduct.handle, baseHandle, size,
       motionKey: baseHandle ? intendedMotion : "none", fetchProductsByHandles,
+      confirmedConfiguration: context.activeJourney?.activeConfiguration || deal.activeConfiguration,
     });
   }
   const motionKey = baseHandle === "premium-motion-adjustable-base"

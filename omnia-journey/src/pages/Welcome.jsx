@@ -1,3 +1,4 @@
+import SessionGuide from "@/components/SessionGuide";
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -241,9 +242,7 @@ export default function Welcome() {
                 data-welcome-greeting="true"
               >
                 <div className="text-[1.58rem] font-black leading-tight text-[var(--showroom-color-brand-primary)]">Hi there.</div>
-                <p className="mt-2 text-[0.92rem] leading-6">
-                  I&apos;m Snoozer. I&apos;ll help you find the mattress that fits how you sleep.
-                </p>
+                <SessionGuide surface="welcome" className="mt-2" />
               </div>
 
               <div className="absolute inset-x-8 bottom-3 top-auto rounded-[var(--showroom-radius-pill)] bg-[var(--showroom-color-brand-border)] opacity-40 blur-3xl" />

@@ -138,12 +138,12 @@ export async function recordActiveJourneyEvent(event, { surface, expectedRevisio
     body,
   });
   const data = unwrap(raw) || raw || {};
-  if (event?.type === "rest_test_feedback") {
+  if (event?.type === "rest_test_feedback" || (event?.type === "configuration_changed" && expectedJourneyId)) {
     const identity = activeJourneyIdentityBody();
     const latest = getSessionState()?.activeJourney;
     if ((body.shopperId || body.profileId) !== (identity.shopperId || identity.profileId) ||
         (latest?.journeyId && data.activeJourney?.journeyId && latest.journeyId !== data.activeJourney.journeyId)) {
-      throw new Error("The Snooze Session changed while saving feedback.");
+      throw new Error("The Snooze Session changed while saving.");
     }
     if (latest?.revision > data.activeJourney?.revision) return data;
   }
