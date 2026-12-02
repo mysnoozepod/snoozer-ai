@@ -1,3 +1,4 @@
+import { FEEDBACK_SYNC_EVENT, getPendingRestTestFeedback } from "@/lib/restTestFeedbackSave";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -369,6 +370,21 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
   const saving = saveStatus.state === "saving";
   const saved = saveStatus.state === "saved";
   const failed = saveStatus.state === "failed";
+  const pending = saveStatus.state === "pending";
+  useEffect(() => {
+    const startedAt = controller.state.startedAt;
+    const restore = (status, favorite) => {
+      setSaveStatus({ state: status, favorite });
+      if (status === "saved" && favorite) setFavoriteSaved(true);
+    };
+    const savedLocally = getPendingRestTestFeedback(startedAt);
+    if (savedLocally?.startedAt === startedAt && savedLocally) restore("pending", savedLocally.favorite);
+    const onProgress = ({ detail }) => {
+      if (detail.startedAt === startedAt && detail.status !== "pending") restore(detail.status, detail.favorite);
+    };
+    window.addEventListener(FEEDBACK_SYNC_EVENT, onProgress);
+    return () => window.removeEventListener(FEEDBACK_SYNC_EVENT, onProgress);
+  }, [controller.state.startedAt]);
   const hasRatings = Object.values(controller.state.ratings || {}).some((value) => Number(value) >= 1);
   async function save(favorite) {
     setSaveStatus({ state: "saving", favorite });
@@ -376,8 +392,8 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
       await (favorite ? controller.saveFavorite() : controller.saveFeedback());
       setSaveStatus({ state: "saved", favorite });
       if (favorite) setFavoriteSaved(true);
-    } catch {
-      setSaveStatus({ state: "failed", favorite });
+    } catch (error) {
+      setSaveStatus({ state: error?.pending ? "pending" : "failed", favorite });
     }
   }
 
@@ -419,6 +435,7 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
               if (saved) setSaveStatus({ state: "idle", favorite: false });
             }} testId="rest-best-position" disabled={saving} />
             {saving ? <p role="status" className="text-[0.7rem] font-bold text-slate-700">Saving feedback…</p> : null}
+            {pending ? <p role="status" className="text-[0.7rem] font-bold text-amber-900">Feedback is on this device and waiting to sync.</p> : null}
             {saved ? <p role="status" className="rounded-[11px] bg-emerald-50 px-2.5 py-2 text-[0.7rem] font-bold text-emerald-800">{saveStatus.favorite ? "Feedback and favorite saved." : "Feedback saved."} Snoozer can use it for your next step.</p> : null}
             {failed ? <p role="alert" className="text-[0.7rem] font-bold text-amber-900">Couldn’t save feedback. Your ratings are still here.</p> : null}
             <div className="grid grid-cols-2 gap-1.5">

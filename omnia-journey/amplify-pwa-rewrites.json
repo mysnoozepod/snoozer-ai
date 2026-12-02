@@ -1,0 +1,6 @@
+[
+  { "source": "/sw.js", "target": "/sw.js", "status": "200" },
+  { "source": "/pwa-release.json", "target": "/pwa-release.json", "status": "200" },
+  { "source": "/manifest.webmanifest", "target": "/manifest.webmanifest", "status": "200" },
+  { "source": "/icons/<*>", "target": "/icons/<*>", "status": "200" }
+]

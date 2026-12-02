@@ -135,7 +135,7 @@ export function getDeviceResetRoute(device, policy = getDeviceResetPolicy(device
 }
 
 export function hasBlockingResetReason(policy, activeReasons = []) {
-  const blockers = new Set(policy?.blockerReasons || []);
+  const blockers = new Set([...(policy?.blockerReasons || []), "activeResponse", "cartMutation", "assessmentSubmission", "qrFlow", "rest-test-active"]);
   return (Array.isArray(activeReasons) ? activeReasons : []).some((reason) =>
     blockers.has(reason)
   );

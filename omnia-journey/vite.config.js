@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "path";
 import { execSync } from "child_process";
 import { readFileSync } from "fs";
+import { showroomPwa } from "./scripts/pwa-build.mjs";
 
 function readBuildCommit() {
   try {
@@ -25,12 +26,14 @@ function readFrontendVersion() {
   }
 }
 
+const commit = readBuildCommit();
+
 export default defineConfig({
   base: "/",                    // absolute root for URLs
-  plugins: [react()],
+  plugins: [react(), showroomPwa({ commit, outDir: resolve(__dirname, "dist") })],
   resolve: { alias: { "@": resolve(__dirname, "src") } },
   define: {
-    __SNOOZE_BUILD_COMMIT__: JSON.stringify(readBuildCommit()),
+    __SNOOZE_BUILD_COMMIT__: JSON.stringify(commit),
     __SNOOZE_BUILD_TIMESTAMP__: JSON.stringify(
       process.env.VITE_BUILD_TIMESTAMP || new Date().toISOString()
     ),

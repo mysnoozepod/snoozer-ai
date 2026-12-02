@@ -42,7 +42,7 @@ function SessionBoot({ children }) {
     bootedRef.current = true;
 
     // Best-effort session bootstrap so the backend can correlate requests.
-    api.ensureSession?.().catch(() => {});
+    if (navigator.onLine !== false) api.ensureSession?.().catch(() => {});
   }, []);
 
   return children;
@@ -60,14 +60,6 @@ function NotFound() {
   );
 }
 
-function RouteLoading() {
-  return (
-    <div role="status" aria-live="polite" className="flex min-h-[45vh] items-center justify-center px-6 text-center text-sm font-semibold text-slate-600">
-      Preparing your Snooze Session…
-    </div>
-  );
-}
-
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ErrorBoundary>
@@ -77,7 +69,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
               <ActiveJourneyProvider>
               <ZoneStateProvider>
                 <DeviceResetProvider>
-                <React.Suspense fallback={<RouteLoading />}>
                 <Routes>
                 <Route
                   path="/"
@@ -165,7 +156,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                 <Route path="*" element={<NotFound />} />
                 </Route>
                 </Routes>
-                </React.Suspense>
                 </DeviceResetProvider>
               </ZoneStateProvider>
               </ActiveJourneyProvider>

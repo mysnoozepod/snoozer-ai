@@ -9,7 +9,8 @@ const { conversationToolDefinitions, executeConversationTool, groundedHandlesFro
 const { compactConversationState, existingReferenceHandles, normalizedConversationHistory } = require("./askSnoozerConversationState");
 const { buildCartAction } = require("./askSnoozerConfigurationQuote");
 const historicalShowroom = require("../data/showroom-manifest.v1.json");
-const { sessionGuidance, confirmedPodTests } = require("../shared/sessionGuidance.mjs");
+const { sessionGuidance, confirmedPodTests, savedComfortSelection } = require("../shared/sessionGuidance.mjs");
+const { productFor } = require("../shared/merchandising.mjs");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
 const {
   WEBSITE_ASSESSMENT_INSTRUCTIONS,
@@ -725,6 +726,18 @@ function preparedConfiguration(message = "", context = {}, manifest = {}, handle
     : null;
 }
 
+function savedConfigurationReview(message, journey) {
+  const config = journey?.activeConfiguration;
+  if (!["cart", "checkout"].includes(journey?.currentSurface) &&
+      !["cart", "checkout"].includes(journey?.previousSurface)) return null;
+  if (!/\b(?:quote|ready|order|checkout|check out)\b/i.test(message) || !config?.size) return null;
+  const product = productFor(config.productHandle);
+  if (product?.merchandising.configurationReadiness !== "PENDING_VENDOR_CONFIGURATION_MAP" ||
+      !savedComfortSelection(config, product.handle)) return null;
+  return { mattressHandle: product.handle, baseHandle: config.baseHandle || null,
+    size: config.size, motionKey: config.motionConfiguration || (config.baseHandle ? "standard" : "none") };
+}
+
 function amountKey(value) {
   if (value == null || value === "") return null;
   const amount = Number(value);
@@ -983,8 +996,11 @@ async function runSnoozerConversationCore({
   const referencedPod = asksAboutDisplay && !websiteAssessment
     ? resolveShowroomPodContext(context?.activeJourney?.currentPod?.podId, manifest) : null;
   const explicitPods = websiteAssessment ? [] : mentionedPodDisplays(message, manifest);
+  const savedReview = websiteAssessment ? null : savedConfigurationReview(message, context.activeJourney);
   const recalledTests = returningRecall ? confirmedPodTests(context.activeJourney).map(({ productHandle }) => productHandle) : [];
   const preparedHandles = websiteAssessment ? [] : unique([
+    savedReview?.mattressHandle,
+    savedReview?.baseHandle,
     referencedPod?.displayMattressHandle,
     referencedPod?.baseHandle,
     ...explicitPods.flatMap((pod) => [pod.displayMattressHandle, pod.baseHandle]),
@@ -1002,7 +1018,7 @@ async function runSnoozerConversationCore({
   const activeConfiguration = requestsDisplayQuote ? {
     mattressHandle: referencedPod.displayMattressHandle, baseHandle: referencedPod.baseHandle,
     size: referencedPod.displayedSize, motionKey: { split_head: "half_split", split_king: "full_split", standard: "standard" }[referencedPod.geometry],
-  } : preparedConfiguration(message, context, manifest, preparedHandles);
+  } : savedReview || preparedConfiguration(message, context, manifest, preparedHandles);
   let preparedEvidence = [];
   if (preparedHandles.length) {
     const preparedStartedAt = Date.now();

@@ -1,3 +1,5 @@
+import { useConnection } from "@/pwa/network";
+import { OfflineCoach } from "@/pwa/ShowroomOperations";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowUp, BedDouble, Check, ChevronRight, ExternalLink, Gift, Loader2, RefreshCcw, Scale, Search, ShoppingCart } from "lucide-react";
@@ -133,6 +135,7 @@ export default function AskSnoozer() {
   const navigate = useNavigate();
   const location = useLocation();
   const device = useDeviceMode();
+  const online = useConnection();
   const transcriptRef = useRef(null);
   const textareaRef = useRef(null);
   const handledPrefillLocationRef = useRef("");
@@ -159,11 +162,11 @@ export default function AskSnoozer() {
   const hudOpen = snoozer?.hud?.open;
   const zoneExperience = useShowroomZoneExperience({ sourceSurface: "ask-snoozer" });
 
-  const canSend = !pending && String(draft || "").trim().length > 0;
+  const canSend = online && !pending && String(draft || "").trim().length > 0;
   const authoritativeCartCount = useMemo(() => cartItemCount(cart), [cart]);
   const latestAssistantId = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.id || null, [messages]);
   const latestUserId = useMemo(() => [...messages].reverse().find((message) => message.role === "user")?.id || null, [messages]);
-  const cartMutationAllowed = canMutateCart(device);
+  const cartMutationAllowed = online && canMutateCart(device);
   const devicePodRoute = makePodRoute(device?.podId) || "/pod/pod-1";
   const referrerRoute = location.state && typeof location.state === "object" ? location.state.from || null : null;
 
@@ -241,7 +244,8 @@ export default function AskSnoozer() {
 
   async function sendMessage(rawMessage, { command = null, comparisonProductHandles = [], retryFeedback = false } = {}) {
     const content = String(rawMessage || "").trim();
-    if (!content || pending) return;
+    if (!content || pending || !online) return;
+    textareaRef.current?.blur();
     const turnTiming = createAskSnoozerTurnTiming(createMessageId("ask_timing"));
     const speechSupersession = typeof supersedeConversationalSpeech === "function"
       ? Promise.resolve(supersedeConversationalSpeech()).catch(() => null)
@@ -393,6 +397,7 @@ export default function AskSnoozer() {
                 {shopperId && shopperId !== "guest" ? <div className="flex shrink-0 justify-end px-4 pt-3 md:px-5"><span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Session connected</span></div> : null}
 
                 <div ref={transcriptRef} data-ask-section="transcript" role="region" aria-label="Ask Snoozer answers" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-100 md:px-5">
+                  {!online && <OfflineCoach />}
                   {!messages.length && !pending ? (
                     <div data-ask-empty-state="true" className="flex h-full min-h-[220px] items-center justify-center px-6 text-center">
                       <div className="max-w-sm">

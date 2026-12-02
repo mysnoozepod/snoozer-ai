@@ -50,6 +50,7 @@ import { getSessionState, getShopperId } from "@/state/sessionStore";
 import { canViewAdminDiagnostics } from "@/device/deviceActionGuards";
 import { emitDeviceRestTestActive } from "@/device/deviceActivityTracker";
 import { useDeviceMode } from "@/device/useDeviceMode";
+import { useConnection } from "@/pwa/network";
 import { usePodCart } from "@/hooks/usePodCart";
 import { usePodExperience } from "@/hooks/usePodExperience";
 import { usePodHudGuidance } from "@/hooks/usePodHudGuidance";
@@ -1100,6 +1101,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
   const { activeJourney, ready: journeyReady, recordEvent: recordJourneyEvent } = useActiveJourney();
   const journeyId = activeJourney?.journeyId;
   const deviceState = useDeviceMode();
+  const online = useConnection();
   const canUseLayoutHarness = canViewAdminDiagnostics(deviceState);
   const shopperId = useMemo(() => {
     return getShopperId() || "guest";
@@ -1442,6 +1444,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
 
   const onBuildStateChange = useCallback((nextState) => {
     setBuildSelectionState(nextState);
+    if (!online) return;
     const productHandle = String(nextState?.fixedMattressHandle || "").trim();
     const size = String(nextState?.size || "").trim();
     const baseDecision = nextState?.baseType === "none" ? "mattress_only" : "include_base";
@@ -1479,7 +1482,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
         code: error?.code || "JOURNEY_WRITE_FAILED",
       });
     });
-  }, [journeyId, recordJourneyEvent]);
+  }, [journeyId, online, recordJourneyEvent]);
 
   const podLabel = `SnoozePod ${podNumber}`;
   const title = activePod?.title || podLabel;
@@ -2716,7 +2719,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
       return (
         <PodLearnPanel
           noticeItems={learnNoticeItems}
-          pricingRows={learnPricingRows}
+          pricingRows={online ? learnPricingRows : []}
           recommendation={learnRecommendation}
           selectedSize={learnSelectedSize}
           onSelectSize={(size) => { setLearnSelectedSize(size); setLearnCartError(""); }}
@@ -2804,6 +2807,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     onSelectionHandlesChange,
     onBuildStepChange,
     onBuildStateChange,
+    online,
     activeJourney?.activeConfiguration,
     navigate,
     showCartFeedback,

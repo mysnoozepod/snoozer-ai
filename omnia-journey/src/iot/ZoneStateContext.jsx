@@ -6,6 +6,7 @@ import {
   emitDeviceZonePresence,
 } from "../device/deviceActivityTracker.js";
 import { useDeviceMode } from "../device/useDeviceMode.js";
+import { useConnection } from "../pwa/network.js";
 import {
   resolveAuthorizedZoneIds,
   shouldEnableZoneSocket,
@@ -211,6 +212,7 @@ function ZoneExperienceActivityBridge({ device, state }) {
 
 export function ZoneStateProvider({ children }) {
   const device = useDeviceMode();
+  const online = useConnection();
   const endpoint = getEndpoint();
   const subscribedZoneIds = useMemo(() => resolveAuthorizedZoneIds(device), [device]);
   const zonesKey = subscribedZoneIds.join("|");
@@ -254,15 +256,16 @@ export function ZoneStateProvider({ children }) {
       }
     }
 
-    if (!shouldEnableZoneSocket({ endpoint, device })) {
+    if (!online || !shouldEnableZoneSocket({ endpoint, device })) {
       clearReconnectTimer();
       closeClient();
       setState((current) =>
         createInitialZoneState({
           ...current,
           subscribedZoneIds,
-          connectionStatus: ZONE_CONNECTION_STATUSES.DISABLED,
-          lastError: !endpoint ? "VITE_IOT_WEBSOCKET_URL_NOT_CONFIGURED" : null,
+          connectionStatus: !online ? ZONE_CONNECTION_STATUSES.DISCONNECTED : ZONE_CONNECTION_STATUSES.DISABLED,
+          isStale: true,
+          lastError: !online ? "NETWORK_OFFLINE" : !endpoint ? "VITE_IOT_WEBSOCKET_URL_NOT_CONFIGURED" : null,
         })
       );
       return () => {
@@ -364,7 +367,7 @@ export function ZoneStateProvider({ children }) {
       clearReconnectTimer();
       closeClient();
     };
-  }, [device?.deviceId, device?.status, endpoint, zonesKey]);
+  }, [device?.deviceId, device?.status, endpoint, zonesKey, online]);
 
   useEffect(() => {
     if (!state.lastReceivedAt) return undefined;

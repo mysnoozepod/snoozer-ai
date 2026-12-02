@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import { recordActiveJourneyEvent, resolveActiveJourney } from "@/lib/api";
 import { useSessionStore } from "@/state/sessionStore";
 import { getRoutePodId } from "@/device/podRouteUtils";
+import { useConnection } from "@/pwa/network";
+import { synchronizeRestTestFeedback } from "@/lib/restTestFeedbackSave";
 
 const ActiveJourneyContext = React.createContext({ activeJourney: null, ready: true, refresh: async () => null, recordEvent: async () => null });
 
@@ -19,16 +21,19 @@ export function ActiveJourneyProvider({ children }) {
   const location = useLocation();
   const identityKey = useSessionStore((state) => state.profileId || state.shopperId || state.snoozeCode || "");
   const activeJourney = useSessionStore((state) => state.activeJourney);
-  const [ready, setReady] = React.useState(!identityKey);
+  const [settledKey, setSettledKey] = React.useState("");
+  const online = useConnection();
   const requestRef = React.useRef(0);
   const surface = surfaceFromPath(location.pathname);
   const podId = getRoutePodId(location.pathname);
+  const routeKey = identityKey ? [identityKey, surface, podId].join("|") : "";
+  const cachedRoute = activeJourney?.currentSurface === surface && (!podId || activeJourney.currentPod?.podId === podId);
+  const ready = !identityKey || !online || settledKey === routeKey || cachedRoute;
 
   const refresh = React.useCallback(async () => {
-    if (!identityKey) { setReady(true); return null; }
+    if (!identityKey || !online) return null;
     const requestId = ++requestRef.current;
     const resolutionStartedAt = performance.now();
-    setReady(false);
     try {
       const resolved = await resolveActiveJourney({ surface });
       if (requestId !== requestRef.current) return resolved?.activeJourney || null;
@@ -43,11 +48,25 @@ export function ActiveJourneyProvider({ children }) {
       window.dispatchEvent(new CustomEvent("snooze:active-journey-ready", { detail: { journeyId: journey?.journeyId || null, revision: journey?.revision ?? null, surface, resolutionMs: Math.round((performance.now() - resolutionStartedAt) * 10) / 10 } }));
       return journey;
     } finally {
-      if (requestId === requestRef.current) setReady(true);
+      if (requestId === requestRef.current) setSettledKey(routeKey);
     }
-  }, [identityKey, surface, podId]);
+  }, [identityKey, online, routeKey, surface, podId]);
 
-  React.useEffect(() => { void refresh().catch(() => setReady(true)); }, [refresh]);
+  React.useEffect(() => {
+    let cancelled = false;
+    const recover = () => {
+      void refresh().then((journey) => {
+        if (journey && !cancelled) return synchronizeRestTestFeedback();
+      }).catch(() => {});
+    };
+    recover();
+    window.addEventListener("pageshow", recover);
+    return () => {
+      cancelled = true;
+      requestRef.current += 1;
+      window.removeEventListener("pageshow", recover);
+    };
+  }, [refresh]);
 
   const recordEvent = React.useCallback(async (event, options) => {
     try {
@@ -58,11 +77,11 @@ export function ActiveJourneyProvider({ children }) {
     }
   }, [refresh, surface]);
 
-  const value = React.useMemo(() => ({ activeJourney, ready, refresh, recordEvent, surface }), [activeJourney, ready, refresh, recordEvent, surface]);
   const guarded = Boolean(identityKey) && !ready && ["results", "pod", "ask_snoozer", "cart", "checkout"].includes(surface);
+  const value = React.useMemo(() => ({ activeJourney, ready, guarded, refresh, recordEvent, surface }), [activeJourney, ready, guarded, refresh, recordEvent, surface]);
   return (
     <ActiveJourneyContext.Provider value={value}>
-      {guarded ? <main aria-busy="true" className="min-h-screen bg-[#f7f9ff]" /> : children}
+      {children}
     </ActiveJourneyContext.Provider>
   );
 }

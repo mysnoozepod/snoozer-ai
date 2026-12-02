@@ -301,7 +301,7 @@ export function resolveDeviceConfig(options = {}) {
     });
   }
 
-  writeDeviceConfigCache(record, { storage: options.storage });
+  if (options.cacheManifest !== false) writeDeviceConfigCache(record, { storage: options.storage });
 
   return makeResolution({
     status: DEVICE_STATUSES.READY,

@@ -1,0 +1,17 @@
+customHeaders:
+  - pattern: '/sw.js'
+    headers:
+      - key: Cache-Control
+        value: 'no-cache, no-store, must-revalidate'
+      - key: Service-Worker-Allowed
+        value: '/'
+  - pattern: '/pwa-release.json'
+    headers:
+      - key: Cache-Control
+        value: 'no-cache, no-store, must-revalidate'
+  - pattern: '/manifest.webmanifest'
+    headers:
+      - key: Cache-Control
+        value: 'no-cache'
+      - key: Content-Type
+        value: 'application/manifest+json'

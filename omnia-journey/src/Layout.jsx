@@ -6,6 +6,7 @@ import React, {
   useCallback,
   createContext,
   useContext,
+  Suspense,
 } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
@@ -24,6 +25,10 @@ import {
 import { fetchHudAudio } from "@/lib/snoozer/voice/fetchHudAudio";
 import { useSessionStore } from "@/state/sessionStore";
 import { useStore } from "@/lib/useStore";
+import { useActiveJourney } from "@/journey/ActiveJourneyContext";
+import { useConnection } from "@/pwa/network";
+import ShowroomOperations, { OfflineCoach } from "@/pwa/ShowroomOperations";
+import { STATION_RESET_EVENT } from "@/device/stationVisit";
 import {
   refreshRewardsState,
   useRewardsState,
@@ -49,6 +54,9 @@ function LayoutShell() {
   const pathname = location.pathname || "/";
 
   const shopperId = useSessionStore((state) => state?.shopperId || "");
+  const { guarded } = useActiveJourney();
+  const online = useConnection();
+  const [stationVisit, setStationVisit] = useState(0);
   const syncCartFromShopify = useStore((state) => state.syncCartFromShopify);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -90,6 +98,7 @@ function LayoutShell() {
     onUserInteraction = null,
     noteUserInteraction: queueNoteUserInteraction = null,
     supersedeConversationalSpeech = null,
+    clearAll = null,
   } = voiceQueue;
 
   useHudRouteVoiceGuard({
@@ -110,7 +119,7 @@ function LayoutShell() {
     pathname.startsWith("/sleep-essentials") ||
     pathname.startsWith("/ask-snoozer") ||
     pathname.startsWith("/shop") ||
-    pathname.startsWith("/cart");
+    pathname.startsWith("/cart") || pathname.startsWith("/explore-dev");
   const pageUsesPodViewportShell =
     pathname.startsWith("/pod/") || pathname.startsWith("/dev/pod-lab");
   const pageUsesDownstreamHeader =
@@ -136,14 +145,29 @@ function LayoutShell() {
     Boolean(currentJob?.captions || currentJob?.speech);
 
   useEffect(() => {
-    if (!shopperId) return;
+    if (!shopperId || !online) return;
     void refreshRewardsState();
     void syncCartFromShopify({ sourcePage: `identity:${pathname}` }).catch((error) => {
       console.warn("[cart] Canonical shopper cart restore failed", {
         code: error?.code || "SHOPPER_CART_RESTORE_FAILED",
       });
     });
-  }, [shopperId, pathname, syncCartFromShopify]);
+  }, [shopperId, pathname, online, syncCartFromShopify]);
+
+  useEffect(() => {
+    const silence = () => { if (document.hidden) void clearAll?.(); };
+    const reset = () => {
+      void clearAll?.();
+      setDrawerOpen(false);
+      setStationVisit((value) => value + 1);
+    };
+    document.addEventListener("visibilitychange", silence);
+    window.addEventListener(STATION_RESET_EVENT, reset);
+    return () => {
+      document.removeEventListener("visibilitychange", silence);
+      window.removeEventListener(STATION_RESET_EVENT, reset);
+    };
+  }, [clearAll]);
 
   useEffect(() => {
     try {
@@ -299,6 +323,7 @@ function LayoutShell() {
   return (
     <SnoozerContext.Provider value={snoozerCtx}>
       <div
+        className="showroom-app-shell"
         style={{
           minHeight: "100vh",
           display: "flex",
@@ -320,27 +345,34 @@ function LayoutShell() {
           <RewardsPill shopperId={shopperId} onClick={() => setDrawerOpen(true)} />
         )}
 
+        <ShowroomOperations />
         <main
           style={{
             flex: 1,
             display: isCenteredRoute ? "grid" : "block",
             placeItems: isCenteredRoute ? "center" : "initial",
             padding: pageOwnsSnoozerVisual || isCenteredRoute ? 0 : "16px",
-            height: pageUsesPodViewportShell ? "100dvh" : undefined,
-            maxHeight: pageUsesPodViewportShell ? "100dvh" : undefined,
+            height: pageUsesPodViewportShell ? "calc(100dvh - var(--snooze-operations-height, 0px))" : undefined,
+            maxHeight: pageUsesPodViewportShell ? "calc(100dvh - var(--snooze-operations-height, 0px))" : undefined,
             overflow: pageUsesPodViewportShell ? "hidden" : undefined,
           }}
         >
-          <Outlet />
+          <Suspense fallback={<div className="showroom-route-loading" role="status">Preparing your Snooze Session…</div>}>
+            {guarded ? <div className="showroom-route-loading" role="status">Restoring your Snooze Session…</div>
+              : !online && /^\/(?:cart|checkout|shop|products|sleep-essentials|snoozepod)(?:\/|$)/.test(pathname)
+                ? <OfflineCoach commerce />
+                : <Outlet key={`${pathname === "/welcome" ? "" : shopperId}:${stationVisit}`} />}
+          </Suspense>
         </main>
 
-        {showPersistentHudOverlay && (
+        {(
           <div
             data-testid="persistent-snoozer-hud"
+            hidden={!showPersistentHudOverlay}
             style={{
               position: "fixed",
-              right: 20,
-              bottom: showBars ? 92 : 20,
+              right: "max(20px, env(safe-area-inset-right))",
+              bottom: `calc(${showBars ? 92 : 20}px + env(safe-area-inset-bottom))`,
               zIndex: 50,
               width: "min(360px, calc(100vw - 24px))",
             }}

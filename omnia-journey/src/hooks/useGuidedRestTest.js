@@ -381,6 +381,13 @@ export function useGuidedRestTest({
     audioRef.current?.pause({ fadeMs: 0 });
     dispatch({ type: "PAUSE" });
   }, [state.phase]);
+  useEffect(() => {
+    const pauseInBackground = () => {
+      if (document.hidden && [REST_TEST_PHASES.ACTIVE, REST_TEST_PHASES.POSITIONING].includes(state.phase)) pause();
+    };
+    document.addEventListener("visibilitychange", pauseInBackground);
+    return () => document.removeEventListener("visibilitychange", pauseInBackground);
+  }, [pause, state.phase]);
   const resume = useCallback(() => {
     if (!voiceState?.loading && !voiceState?.playing) audioRef.current?.resume();
     dispatch({ type: "RESUME" });

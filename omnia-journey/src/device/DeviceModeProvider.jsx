@@ -1,6 +1,9 @@
 import React, { createContext, useEffect, useMemo, useState } from "react";
 import DeviceDiagnostics from "./DeviceDiagnostics.jsx";
 import { DEVICE_STATUSES } from "./deviceModes.js";
+import { configureStation } from "./stationBinding.js";
+import { getDeviceResetPolicy } from "./resetPolicies.js";
+import { resetStationVisit, STATION_ACTIVITY_KEY } from "./stationVisit.js";
 import {
   getBrowserDeviceBootstrap,
   resolveDeviceConfig,
@@ -58,12 +61,20 @@ export function DeviceModeProvider({ children }) {
   const [state, setState] = useState(createLoadingState);
 
   useEffect(() => {
-    const bootstrap = getBrowserDeviceBootstrap(import.meta.env || {});
+    const bootstrap = configureStation(getBrowserDeviceBootstrap(import.meta.env || {}));
     const resolved = resolveDeviceConfig({
       ...bootstrap,
-      storage: typeof window !== "undefined" ? window.localStorage : null,
+      cacheManifest: false,
       allowCacheFallback: false,
     });
+    if (resolved.isKnownDevice) {
+      const policy = getDeviceResetPolicy(resolved);
+      try {
+        const lastActivity = Number(window.sessionStorage.getItem(STATION_ACTIVITY_KEY));
+        const limit = policy.timeoutMs || policy.abandonmentMs;
+        if (lastActivity && limit && Date.now() - lastActivity >= limit) resetStationVisit();
+      } catch { /* storage unavailable */ }
+    }
 
     setState(resolved);
   }, []);

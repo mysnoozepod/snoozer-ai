@@ -18,6 +18,7 @@ export const SHOPPER_SCOPED_STORAGE_KEYS = Object.freeze([
   "snooze.askSnoozer.conversationId",
   "snooze.rewardsIdentityLink.v1",
   "snooze.cartOriginPodId",
+  "snooze.restTestEvents.v1",
 ]);
 
 export const SHOPPER_SCOPED_STORAGE_PREFIXES = Object.freeze([
@@ -26,6 +27,7 @@ export const SHOPPER_SCOPED_STORAGE_PREFIXES = Object.freeze([
   "snooze.podBuilder.",
   "snooze.sleepEssentials.",
   "snooze.askSnoozer.",
+  "snooze.restTestFavorite.",
 ]);
 
 export function cleanIdentityValue(value) {

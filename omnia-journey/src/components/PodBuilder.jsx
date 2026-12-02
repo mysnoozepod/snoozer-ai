@@ -1,3 +1,4 @@
+import { useConnection } from "@/pwa/network";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -1200,7 +1201,8 @@ export default function PodBuilder({
   const selectedBaseImage = pickFeaturedImage(baseProduct);
   const mattressCommerceReady = Boolean(mattressMerchId);
   const baseCommerceReady = !wantsBase || Boolean(baseMerchId);
-  const commerceReady = mattressCommerceReady && baseCommerceReady;
+  const online = useConnection();
+  const commerceReady = online && mattressCommerceReady && baseCommerceReady;
   const commerceResolutionPending =
     commerceInputsConfirmed &&
     (
@@ -2189,7 +2191,7 @@ export default function PodBuilder({
                     onClick={() => {
                       setDcLeft(option);
                       setConfirmedComfort((current) => ({ ...current, left: option }));
-                      const shouldAdvance = confirmedSelections.comfortRight && dcRight;
+                      const shouldAdvance = Boolean(confirmedComfort.right);
                       setConfirmedSelections((current) => ({
                         ...current,
                         comfortLeft: true,
@@ -2222,7 +2224,7 @@ export default function PodBuilder({
                     onClick={() => {
                       setDcRight(option);
                       setConfirmedComfort((current) => ({ ...current, right: option }));
-                      const shouldAdvance = confirmedSelections.comfortLeft && dcLeft;
+                      const shouldAdvance = Boolean(confirmedComfort.left);
                       setConfirmedSelections((current) => ({
                         ...current,
                         comfortRight: true,
@@ -2372,7 +2374,9 @@ export default function PodBuilder({
         </section>
 
         <aside className="flex min-h-0 flex-col justify-center rounded-[20px] border border-[#ccd9ff] bg-[linear-gradient(145deg,#f7f9ff,#ffffff)] p-4 shadow-[0_16px_36px_rgba(49,92,246,0.1)]" data-pod-builder-commerce-summary="true">
-          {comfortMappingPending ? (
+          {!online ? (
+            <p role="status" className="rounded-[16px] bg-white p-4 text-sm font-semibold text-slate-800">Your choices are here. Reconnect to verify pricing and availability.</p>
+          ) : comfortMappingPending ? (
             <p role="status" className="rounded-[16px] bg-white p-4 text-sm font-semibold text-slate-800">{commerceUnavailableMessage}</p>
           ) : commerceResolutionPending ? (
             <div role="status" data-pod-commerce-checking="review" className="rounded-[16px] border border-[#cbd9ff] bg-white p-4 text-slate-800">

@@ -659,6 +659,36 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
   });
   assert.equal(nextAfterFeedback.ok, true, JSON.stringify(nextAfterFeedback.telemetry));
 
+  const review = await runSnoozerConversationCore({
+    requestId: "saved-dual-comfort-checkout-review",
+    message: "Before I check out, what did I pick on each side and is it ready to order?",
+    context: { activeJourney: {
+      currentSurface: "ask_snoozer", previousSurface: "checkout",
+      activeConfiguration: { productHandle: "14-inch-dual-comfort-mattress", baseHandle: "flex-lsx-adjustable-base",
+        size: "Split King", motionConfiguration: "full_split", comfortLeft: "Soft", comfortRight: "Firm" },
+    } },
+    shopify: { fetchProductsByHandles: async () => ({ items: [] }) },
+    env: ENV,
+    toolOverrides: { manifest: liveManifest },
+    runtime: async (request) => {
+      const supplied = JSON.parse(request.input[0].content);
+      const quote = supplied.preparedEvidence.find(({ tool }) => tool === "quote_configuration");
+      assert.equal(quote.data.cartReady, false);
+      assert.deepEqual(quote.data.comfortSelection, { left: "Soft", right: "Firm" });
+      return {
+        text: finalResponse({
+          reply: "Your saved choices are Soft left and Firm right. The showroom team still needs to verify the setup before ordering.",
+          productHandles: [], preferences: [], decisions: [],
+          claims: [{ kind: "commerce", sourceTool: "quote_configuration", sourceKey: "14-inch-dual-comfort-mattress" }],
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+        }),
+        output: [], functionCalls: [],
+      };
+    },
+  });
+  assert.equal(review.ok, true, JSON.stringify(review.telemetry));
+  assert.equal(review.actions?.some(({ type }) => type === "add_to_cart") || false, false);
+
   const conflicting = {
     activeJourney: {
       currentPod: { podId: "pod-4", displayMattressHandle: "untrusted-override" },

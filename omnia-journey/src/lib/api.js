@@ -25,6 +25,7 @@
 // - Added getProductsIndexByHandle() for one-pass image lookup in Results/Pod UI
 // - getProductById() now falls back to exact-handle search from listProducts when getProduct misses
 
+import { checkApiConnection } from "@/pwa/network";
 import {
   getCanonicalIdentity,
   getSessionState,
@@ -116,11 +117,20 @@ function activeJourneyIdentityBody(extra = {}) {
 }
 
 export async function resolveActiveJourney({ surface, forceNew = false } = {}) {
+  const requestedIdentity = activeJourneyIdentityBody({ surface, forceNew });
   const raw = await retryableRequest("/journey/resolve", {
     method: "POST",
-    body: activeJourneyIdentityBody({ surface, forceNew }),
+    body: requestedIdentity,
   });
   const data = unwrap(raw) || raw || {};
+  const currentIdentity = activeJourneyIdentityBody();
+  if (requestedIdentity.shopperId !== currentIdentity.shopperId ||
+      requestedIdentity.profileId !== currentIdentity.profileId ||
+      requestedIdentity.snoozeCode !== currentIdentity.snoozeCode) return {};
+  const current = getSessionState()?.activeJourney;
+  if (current?.journeyId && current.journeyId === data.activeJourney?.journeyId && current.revision > data.activeJourney.revision) {
+    return { ...data, activeJourney: current };
+  }
   if (data.activeJourney) setActiveJourney(data.activeJourney, data.metrics);
   return data;
 }
@@ -138,10 +148,10 @@ export async function recordActiveJourneyEvent(event, { surface, expectedRevisio
     body,
   });
   const data = unwrap(raw) || raw || {};
-  if (event?.type === "rest_test_feedback" || (event?.type === "configuration_changed" && expectedJourneyId)) {
+  if (event?.type === "rest_test_feedback" || expectedJourneyId) {
     const identity = activeJourneyIdentityBody();
     const latest = getSessionState()?.activeJourney;
-    if ((body.shopperId || body.profileId) !== (identity.shopperId || identity.profileId) ||
+    if ((body.shopperId || body.profileId || body.snoozeCode) !== (identity.shopperId || identity.profileId || identity.snoozeCode) ||
         (latest?.journeyId && data.activeJourney?.journeyId && latest.journeyId !== data.activeJourney.journeyId)) {
       throw new Error("The Snooze Session changed while saving.");
     }
@@ -471,6 +481,9 @@ async function retryableRequest(path, opts, retries = 1) {
       console.warn("[api] retry backoff →", RETRY_BACKOFF_MS, "ms");
       await new Promise((r) => setTimeout(r, RETRY_BACKOFF_MS));
       return retryableRequest(path, opts, retries - 1);
+    }
+    if (!err?.status && (isAbort || err instanceof TypeError) && typeof window !== "undefined") {
+      await checkApiConnection(buildApiUrl("/health"));
     }
     throw err;
   }

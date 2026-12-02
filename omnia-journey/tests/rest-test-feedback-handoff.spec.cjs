@@ -141,6 +141,26 @@ test("acknowledged feedback reaches Snoozer on the first question", async ({ pag
   await fixture.expectGuidance();
 });
 
+test("an offline Rest Test stays pending through reload and syncs on reconnect", async ({ page, context }) => {
+  const fixture = await setup(page, { restTest: false });
+  await page.goto("/pod/pod-4?podLayoutState=rest-selection&restTestState=completion");
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.getByRole("button", { name: "Overall comfort: 2 out of 5" }).click();
+  await page.getByRole("button", { name: "Pressure relief: 1 out of 5" }).click();
+  await context.setOffline(true);
+  await page.getByTestId("rest-save-feedback").click();
+  await expect(page.getByText("Feedback is on this device and waiting to sync.")).toBeVisible();
+  await expect(page.getByText(savedMessage)).toHaveCount(0);
+  expect(fixture.configurationWrites).toHaveLength(0);
+  await page.evaluate(() => history.replaceState(history.state, "", "/pod/pod-4?podLayoutState=rest-selection"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Feedback is on this device and waiting to sync.")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText(savedMessage)).toBeVisible();
+  await askFromPod(page);
+  expect(fixture.askReads[0].restTest).toMatchObject(expectedFeedback);
+});
+
 test("a question asked during a delayed save waits for the acknowledged revision", async ({ page }) => {
   const fixture = await setup(page, { holdSave: true });
   try {
@@ -165,7 +185,7 @@ test("a failed save keeps the ratings and Ask Snoozer can retry before sending",
   }
   await expect(page.getByText("Your Rest Test feedback couldn’t be saved.", { exact: false })).toBeVisible();
   expect(fixture.askReads).toHaveLength(0);
-  const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem("snooze.pod.restTestFeedbackDraft.v1")));
+  const [draft] = await page.evaluate(() => JSON.parse(sessionStorage.getItem("snooze.feedbackOutbox.v2")));
   expect(draft.feedback).toMatchObject(expectedFeedback);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await fixture.expectGuidance();

@@ -16,6 +16,7 @@ import {
   getDeviceResetSchedule,
 } from "./resetPolicies.js";
 import { useDeviceMode } from "./useDeviceMode.js";
+import { resetStationVisit, STATION_ACTIVITY_KEY } from "./stationVisit.js";
 
 export const DeviceResetContext = createContext({
   status: DEVICE_RESET_STATUSES.DISABLED,
@@ -108,6 +109,11 @@ export function DeviceResetProvider({ children }) {
   }, [location.pathname, location.search, tracker]);
 
   useEffect(() => {
+    if (!device.isKnownDevice) return;
+    try { getSessionStorage()?.setItem(STATION_ACTIVITY_KEY, String(activity.lastActivityAt)); } catch { /* storage unavailable */ }
+  }, [device.isKnownDevice, activity.lastActivityAt]);
+
+  useEffect(() => {
     setStatus(schedule.status);
     setRemainingMs(schedule.remainingMs);
   }, [schedule.remainingMs, schedule.status]);
@@ -157,6 +163,7 @@ export function DeviceResetProvider({ children }) {
       });
 
       if (result?.route) {
+        resetStationVisit();
         navigate(result.route, {
           replace: true,
           state: {

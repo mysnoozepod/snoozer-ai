@@ -767,7 +767,8 @@ for (const viewport of WELCOME_VIEWPORTS) {
 
     await expect(page.getByText("Next Step", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /assessment|recommended pods/i })).toHaveCount(0);
-    await expect(page.getByTestId("persistent-snoozer-hud")).toHaveCount(0);
+    await expect(page.getByTestId("persistent-snoozer-hud")).toHaveCount(1);
+    await expect(page.getByTestId("persistent-snoozer-hud")).toBeHidden();
     await expect(page.getByTestId("persistent-human-assistance")).toBeVisible();
     await expect(page.locator('[data-what-to-expect-guide="true"]')).toContainText(
       "We’ll start with your sleep profile"
