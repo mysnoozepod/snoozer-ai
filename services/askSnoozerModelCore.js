@@ -971,9 +971,10 @@ async function runSnoozerConversationCore({
   const testedProduct = clean(context.activeJourney?.restTestState?.productHandle);
   const postRestTestGuidance = !websiteAssessment && testedProduct && asksForRestTestFollowUp(message);
   const historicalProductRecall = /\b(?:original|originally|assessment)\b.*\b(?:recommend|recommended|recommendation|suggested)\b|\b(?:recommend|recommended|recommendation|suggested)\b.*\b(?:original|originally|assessment)\b/i.test(message);
+  const canonical = context.activeJourney?.canonicalRecommendation || context.canonicalRecommendation;
   const canonicalRecommendationHandles = historicalProductRecall || postRestTestGuidance ? [
-    context?.activeJourney?.canonicalRecommendation?.primaryMattressHandle,
-    context?.canonicalRecommendation?.primaryMattressHandle,
+    canonical?.primaryMattressHandle,
+    ...(postRestTestGuidance ? [canonical?.baseHandle] : [context.canonicalRecommendation?.primaryMattressHandle]),
   ] : [];
   const returningRecall = /\b(?:pick up|left off|what did i (?:already )?(?:try|test)|resume)\b/i.test(message);
   const skipPreparedProductEvidence = !websiteAssessment && (clarifyRestTest ||
@@ -1161,7 +1162,8 @@ async function runSnoozerConversationCore({
           });
           continue;
         }
-        const provenanceErrors = unique(finalValidation.errors).filter((error) => /^claim_source_(?:missing|invalid):/.test(error));
+        const provenanceErrors = unique(finalValidation.errors).filter((error) =>
+          /^claim_source_(?:missing|invalid):/.test(error) || (postRestTestGuidance && /^product_not_(?:grounded|approved):/.test(error)));
         if (
           provenanceErrors.length &&
           toolResults.some(hasUsableNonDiscoveryEvidence) &&
@@ -1175,7 +1177,7 @@ async function runSnoozerConversationCore({
           input.push(...response.output);
           input.push({
             role: "user",
-            content: `Correction required: ${provenanceErrors.join(", ")}. Rebuild the answer using only the authoritative evidence already supplied. Every non-general claim must use the successful source tool and one of these exact allowed source keys: ${sourceHints || "none"}. For product-specific claims, prefer that product's exact handle. Compatibility claims require quote_configuration evidence for the exact mattress, base, size, and motion. Remove or state unknown for any unsupported claim. Do not invent a source key, product fact, compatibility result, price, or availability. Return the strict structured response.`,
+            content: `Correction required: ${provenanceErrors.join(", ")}. Rebuild the answer using only the authoritative evidence already supplied. Every non-general claim must use the successful source tool and one of these exact allowed source keys: ${sourceHints || "none"}. For product-specific claims, prefer that product's exact handle. Compatibility claims require quote_configuration evidence for the exact mattress, base, size, and motion. Remove unsupported products from the reply and structured references. Keep the recorded feedback and the practical next step. Do not invent a source key, product fact, compatibility result, price, or availability. Return the strict structured response.`,
           });
           continue;
         }

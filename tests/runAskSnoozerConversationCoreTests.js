@@ -632,19 +632,19 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
     context: { activeJourney: {
       currentSurface: "ask_snoozer",
       currentPod: { podId: "pod-6" },
-      canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
+      canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress", baseHandle: "flex-l-adjustable-base" },
       restTestState: { currentPod: "pod-6", productHandle: "14-inch-dual-comfort-mattress", status: "completed", ratings: { comfort: 2, pressureRelief: 1 }, favorite: false },
     } },
     runtime: async (request) => {
       const supplied = JSON.parse(request.input[0].content);
       const evidence = supplied.preparedEvidence.find(({ tool }) => tool === "get_product_facts");
-      assert.deepEqual(evidence.data.requestedHandles, ["14-inch-dual-comfort-mattress", "12-inch-memory-foam-mattress"]);
+      assert.deepEqual(evidence.data.requestedHandles, ["14-inch-dual-comfort-mattress", "12-inch-memory-foam-mattress", "flex-l-adjustable-base"]);
       assert.deepEqual(supplied.journey.restTest.ratings, { comfort: 2, pressureRelief: 1 });
       return {
         text: finalResponse({
           reply: "Try the 12-inch Memory Foam Mattress next. Compare pressure relief in the same sleep position.",
           productHandles: [], claims: [], preferences: [], decisions: [],
-          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: "12-inch-memory-foam-mattress", lastDiscussedBaseHandle: null },
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: "12-inch-memory-foam-mattress", lastDiscussedBaseHandle: "flex-l-adjustable-base" },
         }),
         output: [], functionCalls: [],
       };
