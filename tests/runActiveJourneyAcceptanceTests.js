@@ -16,7 +16,7 @@ const service = createActiveJourneyService({
   },
   clock: () => new Date(),
 });
-const products = new Set(["12-all-foam-mattress", "12-dual-comfort-hybrid", "14-hybrid", "premium-motion-adjustable-base"]);
+const products = new Set(["12-inch-memory-foam-mattress", "12-inch-hybrid-mattress", "12-inch-dual-comfort-mattress", "flex-l-adjustable-base"]);
 const browserA = { profileId: "phase3-acceptance-profile", shopperId: "phase3-acceptance-shopper", sessionId: "browser-a" };
 const browserB = { ...browserA, sessionId: "browser-b" };
 
@@ -27,24 +27,24 @@ async function event(state, type, payload, options = {}) {
 (async () => {
   let a = await service.resolve({ identity: browserA, surface: "welcome" });
   const originalJourneyId = a.journey.journeyId;
-  a = await event(a, "assessment_completed", { canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress", topPodId: "4" }, assessmentContext: { size: "Queen", position: "side" } }, { trusted: true });
+  a = await event(a, "assessment_completed", { canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress", topPodId: "1" }, assessmentContext: { size: "Queen", position: "side" } }, { trusted: true });
   a = await event(a, "journey_surface_changed", { surface: "pod" });
-  a = await event(a, "rest_test_feedback", { productHandle: "12-all-foam-mattress", podId: "pod-4", observations: ["too_firm"], motionPreference: "liked", status: "completed" });
+  a = await event(a, "rest_test_feedback", { productHandle: "12-inch-memory-foam-mattress", podId: "pod-1", observations: ["too_firm"], motionPreference: "liked", status: "completed" });
   assert.equal(a.journey.rejectedProducts.length, 0, "Rest Test observations are evidence");
-  a = await event(a, "product_rejected", { productHandle: "12-all-foam-mattress", reason: "shopper_requested_exclusion" });
-  assert(a.journey.rejectedProducts.some((item) => item.handle === "12-all-foam-mattress"));
+  a = await event(a, "product_rejected", { productHandle: "12-inch-memory-foam-mattress", reason: "shopper_requested_exclusion" });
+  assert(a.journey.rejectedProducts.some((item) => item.handle === "12-inch-memory-foam-mattress"));
   assert.equal(a.journey.retainedPreferences.motion.value, "liked");
 
   a = await event(a, "journey_surface_changed", { surface: "ask_snoozer" });
-  a = await event(a, "product_selected", { productHandle: "12-dual-comfort-hybrid", acceptanceStatus: "accepted" });
-  a = await event(a, "configuration_changed", { productHandle: "12-dual-comfort-hybrid", size: "Queen", baseDecision: "keep", baseHandle: "premium-motion-adjustable-base", motionConfiguration: "standard", acceptanceStatus: "accepted" });
-  a = await event(a, "ask_state_committed", { activeQuote: { status: "ready", cartReady: true, productHandle: "12-dual-comfort-hybrid", items: [{ handle: "12-dual-comfort-hybrid", merchandiseId: "gid://shopify/ProductVariant/mattress" }, { handle: "premium-motion-adjustable-base", merchandiseId: "gid://shopify/ProductVariant/base" }], total: 5698 }, journeyStage: "quote_ready" }, { trusted: true });
+  a = await event(a, "product_selected", { productHandle: "12-inch-hybrid-mattress", acceptanceStatus: "accepted" });
+  a = await event(a, "configuration_changed", { productHandle: "12-inch-hybrid-mattress", size: "Queen", baseDecision: "keep", baseHandle: "flex-l-adjustable-base", motionConfiguration: "standard", acceptanceStatus: "accepted" });
+  a = await event(a, "ask_state_committed", { activeQuote: { status: "ready", cartReady: true, productHandle: "12-inch-hybrid-mattress", items: [{ handle: "12-inch-hybrid-mattress", merchandiseId: "gid://shopify/ProductVariant/44128362299453" }, { handle: "flex-l-adjustable-base", merchandiseId: "gid://shopify/ProductVariant/44122467172413" }], total: 5698 }, journeyStage: "quote_ready" }, { trusted: true });
   const browserAStaleRevision = a.journey.revision;
   a = await event(a, "cart_linked", { cartId: "gid://shopify/Cart/phase3-acceptance" });
 
   let b = await service.resolve({ identity: browserB, surface: "welcome" });
   assert.equal(b.journey.journeyId, originalJourneyId, "second browser resumes the same active visit");
-  assert.equal(b.journey.activeConfiguration.productHandle, "12-dual-comfort-hybrid");
+  assert.equal(b.journey.activeConfiguration.productHandle, "12-inch-hybrid-mattress");
   assert.equal(b.journey.activeConfiguration.size, "Queen");
   assert.equal(b.journey.activeQuote.status, "ready");
   assert.equal(b.journey.cartReference.cartId, "gid://shopify/Cart/phase3-acceptance");
@@ -56,9 +56,9 @@ async function event(state, type, payload, options = {}) {
   a = await event(a, "journey_surface_changed", { surface: "cart" });
   assert.equal(a.journey.activeConfiguration.size, "King", "browser A re-read preserves browser B size");
   assert.equal(a.journey.retainedPreferences.motion.value, "liked");
-  assert(a.journey.rejectedProducts.some((item) => item.handle === "12-all-foam-mattress"));
-  assert.equal(a.journey.canonicalRecommendation.primaryMattressHandle, "12-all-foam-mattress", "canonical baseline remains historical truth");
-  assert.equal(a.journey.sessionRecommendation.productHandle, "12-dual-comfort-hybrid", "session choice remains independent");
+  assert(a.journey.rejectedProducts.some((item) => item.handle === "12-inch-memory-foam-mattress"));
+  assert.equal(a.journey.canonicalRecommendation.primaryMattressHandle, "12-inch-memory-foam-mattress", "canonical baseline remains historical truth");
+  assert.equal(a.journey.sessionRecommendation.productHandle, "12-inch-hybrid-mattress", "session choice remains independent");
   assert.equal(a.journey.activeQuote.status, "invalidated", "size changes invalidate stale exact quotes");
 
   const average = latencies.reduce((sum, value) => sum + value, 0) / latencies.length;

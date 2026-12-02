@@ -1,0 +1,442 @@
+{
+  "source": {
+    "auditRevision": "22db6e24e26b7c5ebcd158c9bf960439fb5793ba",
+    "shop": {
+      "name": "mysnoozepod",
+      "myshopifyDomain": "mysnoozepodtest.myshopify.com",
+      "primaryDomain": {
+        "host": "mysnoozepod.com"
+      }
+    },
+    "catalogReadAt": "2026-12-02T17:18:18.006Z",
+    "brandingVerifiedAt": "2026-12-02T17:19:12.724Z",
+    "apiVersions": {
+      "storefront": {
+        "requested": "2026-01",
+        "returned": "2026-01"
+      },
+      "admin": {
+        "requested": "2026-01",
+        "returned": "2026-01"
+      }
+    },
+    "market": {
+      "isoCode": "US",
+      "currency": {
+        "isoCode": "USD"
+      }
+    },
+    "merchandisingApproval": "Owner-provided CODI Mission, Product Intelligence Refresh Phase 2A",
+    "bundleReadback": "2026-11-12T06:21:47.382Z"
+  },
+  "brandingConfirmation": [
+    {
+      "originalTitle": "Flex L Adjustable Base",
+      "brandedTitle": "Essentials Motion Base",
+      "adminTitle": "Essentials Motion Base",
+      "storefrontTitle": "Essentials Motion Base",
+      "productGid": "gid://shopify/Product/8100247142461",
+      "manufacturerModel": "Flex L",
+      "handle": "flex-l-adjustable-base",
+      "onlineStoreUrl": null,
+      "verifiedAt": "2026-12-02T17:19:12.724Z",
+      "variants": [
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467139645",
+          "sku": "BGF026802-BLK",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Twin XL"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467172413",
+          "sku": "BGF026805-BLK",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Queen"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467205181",
+          "sku": "BGF026806-BLK",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "King"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467237949",
+          "sku": "BGF026807-BLK",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Cal King"
+            }
+          ]
+        }
+      ],
+      "adminNonTitleFieldsMatched": true,
+      "storefrontNonTitleFieldsMatched": true,
+      "checkedFields": [
+        "product GID",
+        "handle",
+        "online storefront URL",
+        "status",
+        "options",
+        "publications",
+        "variant GIDs",
+        "SKUs",
+        "prices",
+        "compare-at prices",
+        "inventory policy, quantities, and tracked status",
+        "Storefront availability"
+      ]
+    },
+    {
+      "originalTitle": "Flex LSX Adjustable Base",
+      "brandedTitle": "Premium Motion Base",
+      "adminTitle": "Premium Motion Base",
+      "storefrontTitle": "Premium Motion Base",
+      "productGid": "gid://shopify/Product/8100247175229",
+      "manufacturerModel": "Flex LSX",
+      "handle": "flex-lsx-adjustable-base",
+      "onlineStoreUrl": null,
+      "verifiedAt": "2026-12-02T17:19:12.724Z",
+      "variants": [
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467270717",
+          "sku": "BGF032202",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Twin XL"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467303485",
+          "sku": "BGF032205",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Queen"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467336253",
+          "sku": "BGF032206",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "King"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467369021",
+          "sku": "BGF032207",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Cal King"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467401789",
+          "sku": "BGF032209",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Split Cal King"
+            }
+          ]
+        }
+      ],
+      "adminNonTitleFieldsMatched": true,
+      "storefrontNonTitleFieldsMatched": true,
+      "checkedFields": [
+        "product GID",
+        "handle",
+        "online storefront URL",
+        "status",
+        "options",
+        "publications",
+        "variant GIDs",
+        "SKUs",
+        "prices",
+        "compare-at prices",
+        "inventory policy, quantities, and tracked status",
+        "Storefront availability"
+      ]
+    },
+    {
+      "originalTitle": "Flex SH Adjustable Base",
+      "brandedTitle": "Split Head Motion Base",
+      "adminTitle": "Split Head Motion Base",
+      "storefrontTitle": "Split Head Motion Base",
+      "productGid": "gid://shopify/Product/8100247240765",
+      "manufacturerModel": "Flex SH",
+      "handle": "flex-sh-adjustable-base",
+      "onlineStoreUrl": null,
+      "verifiedAt": "2026-12-02T17:19:12.724Z",
+      "variants": [
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467434557",
+          "sku": "BGF032255",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Split Head Queen"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467467325",
+          "sku": "BGF032265",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Split Head King"
+            }
+          ]
+        },
+        {
+          "variantGid": "gid://shopify/ProductVariant/44122467500093",
+          "sku": "BGF032275",
+          "selectedOptions": [
+            {
+              "name": "Size",
+              "value": "Split Head Cal King"
+            }
+          ]
+        }
+      ],
+      "adminNonTitleFieldsMatched": true,
+      "storefrontNonTitleFieldsMatched": true,
+      "checkedFields": [
+        "product GID",
+        "handle",
+        "online storefront URL",
+        "status",
+        "options",
+        "publications",
+        "variant GIDs",
+        "SKUs",
+        "prices",
+        "compare-at prices",
+        "inventory policy, quantities, and tracked status",
+        "Storefront availability"
+      ]
+    }
+  ],
+  "phase2b": {
+    "plan": [
+      {
+        "stage": 1,
+        "title": "Load one versioned merchandising contract",
+        "files": [
+          "data/showroom-manifest.v1.json",
+          "services/showroomManifest.js → validateShowroomManifest, loadShowroomManifest, resolveShowroomPodContext",
+          "services/knowledgeKeyAliases.js",
+          "data/website-assessment-products.v1.json"
+        ],
+        "dependency": "Review Phase 2A proposed classifications and versioned product/pod references. Approve only provable legacy alias mappings.",
+        "work": "Introduce schema validation and project existing runtime views from product GID, manufacturer aliases, role and display configuration. Retain catalog revision and historical order/test identities.",
+        "tests": [
+          "Check 43 unique Shopify GIDs and 274 unique variant GIDs under their correct parent.",
+          "Resolve Flex L, Flex LSX, Flex SH and each branded label to one GID. Do not assign the old Premium Motion Adjustable Base label automatically."
+        ]
+      },
+      {
+        "stage": 2,
+        "title": "Align catalog retrieval and role-aware ranking inputs",
+        "files": [
+          "services/shopifyApiConfig.js",
+          "services/shopify.js → sfQuery, fetchProductsByHandles",
+          "services/showroomCommerceCatalog.js → approvedCategoryDefinitions, getShowroomCommerceCatalog",
+          "routes/shopifyRoutes.js → handleShopifyRoute",
+          "routes/recommendationRoutes.js"
+        ],
+        "dependency": "Contract validates. Shopify Admin and intended market Storefront channel reconcile.",
+        "work": "Use approved GIDs and current Shopify handles. Expose browsing by role and merchandising approval. Keep authoritative commerce validation in Shopify. Use full variant pagination where required and avoid duplicate model catalog reads.",
+        "tests": [
+          "tests/runShowroomManifestHandleValidation.js",
+          "tests/runShowroomCommerceCatalogTests.js",
+          "tests/runShopifyApiVersionTests.js",
+          "Prove 43/43 discoverable in appropriate lanes and all four mattresses and three bases in approved guided scope."
+        ]
+      },
+      {
+        "stage": 3,
+        "title": "Carry branded names through all shopper surfaces",
+        "files": [
+          "services/askSnoozerWebsiteAssessment.js → getWebsiteProductFacts, websiteProductCard",
+          "data/website-assessment-products.v1.json",
+          "services/askSnoozerRoutes.js → canonicalizeHudHref",
+          "services/askSnoozerProductCardTruth.js",
+          "omnia-journey/src/pages/AskSnoozer.jsx",
+          "omnia-journey/src/pages/Shop.jsx",
+          "omnia-journey/src/pages/ProductDetail.jsx",
+          "omnia-journey/src/components/PodBuilder.jsx"
+        ],
+        "dependency": "Confirmed Shopify Admin/Storefront title readback and aliases. Preserve current routes and publication.",
+        "work": "Read display names from Shopify or controlled matching presentation cache. Refresh cache in candidate environment. Retain manufacturer aliases for retrieval and service references; align UI, HUD speech, quote and copy.",
+        "tests": [
+          "tests/runSnoozerSurfaceParityTests.js",
+          "tests/runShopifyAssessmentCanonicalTests.js",
+          "Old handle URLs resolve same IDs. Website cards, showroom voice and quotes use branded names."
+        ]
+      },
+      {
+        "stage": 4,
+        "title": "Replace generic geometry rules with exact validation",
+        "files": [
+          "data/commerce-configuration-rules.v1.json",
+          "services/commerceConfigurationResolver.js → requestedOptionForConfiguration, resolveApprovedVariant",
+          "services/askSnoozerConfigurationQuote.js → resolveConfigurationCompatibility, quoteConfiguration, buildCartAction",
+          "services/askSnoozerConversationOrchestrator.js → buildQuote, buildCartAction",
+          "omnia-journey/src/lib/cart/variantResolution.mjs",
+          "omnia-journey/src/hooks/usePodCart.js"
+        ],
+        "dependency": "Use owner model rules immediately in the candidate contract. Vendor must approve unresolved packed/component/comfort mappings before those quotes can be complete.",
+        "work": "Preserve strict validation and replace Queen/King (2pc) heuristics. Match verified product, mattress variant, base variant or approved bundle BOM, geometry, bed size and exact options. Check live Shopify context again at confirmed add.",
+        "tests": [
+          "tests/runAskSnoozerConfigurationQuoteTests.js",
+          "tests/runPodBuilderCanonicalTests.js",
+          "Exercise contract-generated variant pairings and exceptions. Verify no silent substitute, no duplicate cart, and exact quantities."
+        ]
+      },
+      {
+        "stage": 5,
+        "title": "Load six display assignments and validate routes",
+        "files": [
+          "data/showroom-manifest.v1.json",
+          "data/showroom-device-registry.v1.json",
+          "data/iot-device-registry.v1.json",
+          "services/iot/showroomDeviceRegistry.js",
+          "omnia-journey/src/device/deviceRegistry.manifest.js",
+          "omnia-journey/src/device/podRouteUtils.js",
+          "omnia-journey/src/pages/Pod.jsx",
+          "S3 global/pod-map.json and pods/pod-*.md"
+        ],
+        "dependency": "Owner-approved pod scheme exists. Verify installed variant identifiers and device assignments; Pod 5 remains display with unresolved commerce and Pod 6 needs verified route/device configuration.",
+        "work": "Use one verified pod lookup in frontend and session backend. Carry display configuration into model context separately from sellable quote mapping. Replace old imagery; include safe fallback for the base lacking media.",
+        "tests": [
+          "tests/runDeviceModeTests.js",
+          "tests/runActiveJourneyAcceptanceTests.js",
+          "Walk Pods 1–6. Pod 4 is Split Head King, Pod 5 displays Premium/Split King, Pod 6 has no installed base or motion action."
+        ]
+      },
+      {
+        "stage": 6,
+        "title": "Make adaptive recommendations use the correct assortment",
+        "files": [
+          "services/recommendationResolver.js → choosePrimaryMattress, chooseBaseHandle, scorePods",
+          "services/recommendations.js → buildDeterministicHandles",
+          "services/askSnoozerConversationTools.js → discoverProducts",
+          "services/askSnoozerWorkingMemory.js → resolveAdaptiveSessionRecommendation",
+          "services/activeJourney.js → applyEvent, hydrateAskContextFromActiveJourney",
+          "omnia-journey/src/lib/utils/recommendations.js",
+          "omnia-journey/src/lib/restTestFeedbackSave.js"
+        ],
+        "dependency": "Current verified display identities and evidence-backed suitability attributes.",
+        "work": "Distinguish observations, rating evaluations, favorites and explicit rejections. Keep revision-backed feedback handoff and current pod verification. Compare fit tradeoffs and preserve shopper consent and selection history.",
+        "tests": [
+          "tests/runAskSnoozerAdaptiveDecisionExecutionTests.js",
+          "tests/runAskSnoozerShopperFeedbackAuthorityTests.js",
+          "tests/runActiveJourneyTests.js",
+          "Run existing immediate/delayed/failed Rest Test saves, contradictory feedback, no favorite, explicit rejection, compare next and switched pod scenarios."
+        ]
+      },
+      {
+        "stage": 7,
+        "title": "Publish verified product education and Academy cases",
+        "files": [
+          "services/askSnoozerAdvisorFactPack.js → loadTrustedAdvisorFactPack",
+          "data/knowledgeManifest.json",
+          "services/knowledgeManifest.js",
+          "services/s3TextLoader.js",
+          "routes/askSnoozerRoutes.js → handleAskSnoozerRoutes",
+          "services/askSnoozerModelCore.js",
+          "services/askSnoozerModelPlanner.js",
+          "S3 advisor/mysnoozepod-selling-methodology-v1.json and products/",
+          "tests/fixtures/snoozer-academy.v1.json"
+        ],
+        "dependency": "Source model/spec evidence and approved controlled knowledge keys. Fixture catalog revision matches candidate environment.",
+        "work": "Index claims by product GID and owner/vendor source. Filter unverified marketing claims and obsolete product identifiers. Update prompt wording about head tilt, Split Head, Split King and Dual Comfort.",
+        "tests": [
+          "tests/runSnoozerAcademyE2E.js",
+          "tests/runAskSnoozerTrustedAdvisorTests.js",
+          "Test each base comparison, geometry misconception, Pod 5 explanation without quote, and safe behavior on missing facts."
+        ]
+      },
+      {
+        "stage": 8,
+        "title": "Align bedding, accessories, furniture and rewards",
+        "files": [
+          "data/sleep-essentials-catalog.v1.json",
+          "services/sleepEssentialsCatalog.js → selectApprovedAssortment, getSleepEssentialsCatalog",
+          "omnia-journey/src/pages/SleepEssentials.jsx",
+          "omnia-journey/src/lib/sleepEssentials.js",
+          "data/rewards-product-classifications.staging.v1.json",
+          "services/rewards/classificationLoader.js → classifyCart"
+        ],
+        "dependency": "Approve complementary class, fit and offer enrollment. Furniture starts commerce-only until relevant compatibility is proven.",
+        "work": "Use catalog-wide browsing and approved add-on associations. Preserve per-product selected fit/loft/color fields and keep rewards independent of product ranking or blanket eligibility.",
+        "tests": [
+          "tests/runSleepEssentialsTests.js",
+          "omnia-journey/tests/runSleepEssentialsGuidedFlowTests.mjs",
+          "tests/runRewardsConfigurationTests.js",
+          "Confirm previously failing pillow sizing, option ambiguity and affordance for independent furniture browsing."
+        ]
+      },
+      {
+        "stage": 9,
+        "title": "Run integrated regressions and real-model acceptance",
+        "files": [
+          "tests/runAskSnoozerConversationCoreTests.js",
+          "tests/runAskSnoozerConversationCoreRouteTests.js",
+          "tests/runAskSnoozerTypedActionsTests.js",
+          "tests/runAskSnoozerRealisticEvaluations.js",
+          "scripts/runActiveJourneyLiveAcceptance.js",
+          "scripts/runAskSnoozerPhase2LiveAcceptance.js",
+          "tests/runSnoozerAcademyE2E.js"
+        ],
+        "dependency": "Candidate environment integrated, test Shopify storefront confirmed, explicit test identities isolated and provider capacity stable.",
+        "work": "Run local schema/table cases and regression first, then controlled real-model five feedback scenarios and commerce truth comparisons. Separate rate-limit/transport failures from reasoning failures and record citations, tool outcomes and P50/P95. Controlled single-shopper acceptance before multi-device/physical walkthrough.",
+        "tests": [
+          "Poor, mixed, positive/no favorite, contradictory and changed-pod feedback.",
+          "Capabilities, approved names, citation accuracy, explicit confirmation, delayed save, retry, staged app/browser + device testing."
+        ]
+      },
+      {
+        "stage": 10,
+        "title": "Prepare coordinated release and rollback",
+        "files": [
+          "index.js",
+          "omnia-journey/amplify.yml",
+          "AWS Lambda snoozer-backend + API Gateway u6zcsiqgj0",
+          "Amplify staging frontend and its current release manifest",
+          "versioned Shopify catalog, S3 fact packs and showroom configuration pointers"
+        ],
+        "dependency": "Owner gates for per-market promotion, publish readiness, verified price, fulfillment and exact pairing. Engineering link to pinned deploy artifacts and verified physical readiness.",
+        "work": "Confirm serving artifact at rollout time. Canary frontend, backend and contract/knowledge revision together. Roll back to pre-Phase-2B known-good app/config pointers while retaining approved Shopify titles, independently stored real cart IDs and existing visits.",
+        "tests": [
+          "Record previous artifact hash, S3 pointers, app build and semantic/latency baseline.",
+          "Rehearse rollback with an existing visit/rest-test revision and cart handoff. Inspect stale-handle misses, quote blocks, unsupported pairings, provider errors and latency."
+        ]
+      }
+    ],
+    "rollback": "Pin application artifact hashes and contract/S3 revision pointers before promotion. Restore previous frontend, backend and contract/data readers together on regression. Preserve approved Shopify titles/handles and actual shopper orders, carts, and visit data.",
+    "guardrails": "No deployment is authorized during Phase 2A. Retain Slice 2 revision-backed save, feedback semantics, bounded tools and confirmation contract."
+  }
+}

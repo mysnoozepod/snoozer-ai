@@ -1,7 +1,7 @@
 {
-  "fixtureVersion": "1.0.0",
+  "fixtureVersion": "2.0.0",
   "name": "Ask Snoozer trusted-advisor commercial conversation",
-  "description": "Permanent multi-turn reproduction captured before the trusted-advisor orchestration fix.",
+  "description": "Commercial continuity regression using approved product and variant identities with synthetic prices.",
   "shopper": {
     "shopperId": "1234",
     "sessionId": "trusted-advisor-fixture-session",
@@ -13,36 +13,60 @@
       "sleepPartner": "No",
       "baseType": "No Base",
       "temperature": "Hot",
-      "painPoints": ["Shoulders", "Hips"]
+      "painPoints": [
+        "Shoulders",
+        "Hips"
+      ]
     },
     "canonicalRecommendation": {
-      "podId": "4",
-      "mattressHandle": "12-all-foam-mattress"
+      "podId": "1",
+      "mattressHandle": "12-inch-memory-foam-mattress"
     }
   },
   "commerceFixture": {
     "currencyCode": "USD",
     "products": {
-      "12-all-foam-mattress": {
-        "title": "12-inch All Foam Mattress",
+      "12-inch-memory-foam-mattress": {
+        "title": "12-inch Memory Foam Mattress",
         "variants": {
-          "Queen": { "id": "gid://shopify/ProductVariant/fixture-foam-queen", "price": 1049 },
-          "King": { "id": "gid://shopify/ProductVariant/fixture-foam-king", "price": 1399 }
-        }
+          "Queen": {
+            "id": "gid://shopify/ProductVariant/44128361971773",
+            "price": 1049
+          },
+          "King": {
+            "id": "gid://shopify/ProductVariant/44128362037309",
+            "price": 1399
+          }
+        },
+        "productGid": "gid://shopify/Product/8100282794045"
       },
-      "14-hybrid": {
-        "title": "14-inch Hybrid Mattress",
+      "12-inch-hybrid-mattress": {
+        "title": "12-inch Hybrid Mattress",
         "variants": {
-          "Queen": { "id": "gid://shopify/ProductVariant/fixture-hybrid-queen", "price": 2399 },
-          "King": { "id": "gid://shopify/ProductVariant/fixture-hybrid-king", "price": 3199 }
-        }
+          "Queen": {
+            "id": "gid://shopify/ProductVariant/44128362299453",
+            "price": 2399
+          },
+          "King": {
+            "id": "gid://shopify/ProductVariant/44128362364989",
+            "price": 3199
+          }
+        },
+        "productGid": "gid://shopify/Product/8100282826813"
       },
-      "premium-motion-adjustable-base": {
-        "title": "Premium Motion Adjustable Base",
+      "flex-l-adjustable-base": {
+        "title": "Essentials Motion Base",
         "variants": {
-          "Queen (2pc)": { "id": "gid://shopify/ProductVariant/fixture-base-queen", "price": 1899 },
-          "King (2pc)": { "id": "gid://shopify/ProductVariant/fixture-base-king", "price": 2299 }
-        }
+          "Queen": {
+            "id": "gid://shopify/ProductVariant/44122467172413",
+            "price": 1899
+          },
+          "King": {
+            "id": "gid://shopify/ProductVariant/44122467205181",
+            "price": 2299
+          }
+        },
+        "productGid": "gid://shopify/Product/8100247142461"
       }
     }
   },
@@ -51,8 +75,11 @@
       "id": "recommendation",
       "message": "Based on my sleep profile, what mattress would you have me try first, and why?",
       "expects": {
-        "contains": ["SnoozePod 4", "12-inch All Foam"],
-        "canonicalHandle": "12-all-foam-mattress",
+        "contains": [
+          "SnoozePod 1",
+          "12-inch Memory Foam"
+        ],
+        "canonicalHandle": "12-inch-memory-foam-mattress",
         "stage": "narrowing"
       }
     },
@@ -60,17 +87,27 @@
       "id": "experience",
       "message": "Tell me more about that mattress. What am I actually going to notice when I lie on it?",
       "expects": {
-        "contains": ["shoulder", "hip"],
-        "activeProductHandle": "12-all-foam-mattress",
+        "contains": [
+          "shoulder",
+          "hip"
+        ],
+        "activeProductHandle": "12-inch-memory-foam-mattress",
         "completeSentence": true
       }
     },
     {
       "id": "comparison",
-      "message": "How does it compare to the 14-inch Hybrid?",
+      "message": "How does it compare to the 12-inch Hybrid?",
       "expects": {
-        "contains": ["12-inch All Foam", "14-inch Hybrid", "pressure"],
-        "comparisonHandles": ["12-all-foam-mattress", "14-hybrid"],
+        "contains": [
+          "12-inch Memory Foam",
+          "12-inch Hybrid",
+          "pressure"
+        ],
+        "comparisonHandles": [
+          "12-inch-memory-foam-mattress",
+          "12-inch-hybrid-mattress"
+        ],
         "stage": "comparing",
         "completeSentence": true
       }
@@ -79,18 +116,33 @@
       "id": "advisor-choice",
       "message": "Which one would you choose for me if shoulder and hip pressure is my biggest issue?",
       "expects": {
-        "contains": ["12-inch All Foam", "shoulder", "hip"],
-        "doesNotContain": ["back pain", "diagnose"],
-        "canonicalHandle": "12-all-foam-mattress"
+        "contains": [
+          "12-inch Memory Foam",
+          "shoulder",
+          "hip"
+        ],
+        "doesNotContain": [
+          "back pain",
+          "diagnose"
+        ],
+        "canonicalHandle": "12-inch-memory-foam-mattress"
       }
     },
     {
       "id": "canonical-king-price",
       "message": "Okay, what would the King version of your recommendation cost?",
       "expects": {
-        "contains": ["12-inch All Foam", "$1,399.00"],
-        "doesNotContain": ["14-inch Hybrid", "$3,199.00"],
-        "quoteHandles": ["12-all-foam-mattress"],
+        "contains": [
+          "12-inch Memory Foam",
+          "$1,399.00"
+        ],
+        "doesNotContain": [
+          "12-inch Hybrid",
+          "$3,199.00"
+        ],
+        "quoteHandles": [
+          "12-inch-memory-foam-mattress"
+        ],
         "size": "King",
         "cartReady": true
       }
@@ -99,8 +151,15 @@
       "id": "bundle-price",
       "message": "And what would it cost with Standard Motion?",
       "expects": {
-        "contains": ["12-inch All Foam", "Premium Motion Adjustable Base", "$3,698.00"],
-        "quoteHandles": ["12-all-foam-mattress", "premium-motion-adjustable-base"],
+        "contains": [
+          "12-inch Memory Foam",
+          "Essentials Motion Base",
+          "$3,698.00"
+        ],
+        "quoteHandles": [
+          "12-inch-memory-foam-mattress",
+          "flex-l-adjustable-base"
+        ],
         "size": "King",
         "motionKey": "standard",
         "cartReady": true
@@ -110,7 +169,10 @@
       "id": "motion-education",
       "message": "What does Standard Motion actually do, and why would I want it?",
       "expects": {
-        "contains": ["head", "foot"],
+        "contains": [
+          "head",
+          "foot"
+        ],
         "topic": "motion",
         "completeSentence": true
       }
@@ -119,8 +181,14 @@
       "id": "value-objection",
       "message": "Do I really need the adjustable base, or would you tell me to save the money?",
       "expects": {
-        "contains": ["save"],
-        "doesNotContain": ["showroom canon", "current verified", "verified adjustable option"],
+        "contains": [
+          "save"
+        ],
+        "doesNotContain": [
+          "showroom canon",
+          "current verified",
+          "verified adjustable option"
+        ],
         "stage": "evaluating_value"
       }
     },
@@ -128,8 +196,12 @@
       "id": "compatibility",
       "message": "If I add the mattress and base, does that setup make sense together?",
       "expects": {
-        "contains": ["compatible"],
-        "doesNotContain": ["threshold delivery"],
+        "contains": [
+          "compatible"
+        ],
+        "doesNotContain": [
+          "threshold delivery"
+        ],
         "compatibilityStatus": "compatible"
       }
     },
@@ -137,9 +209,14 @@
       "id": "canonical-recall",
       "message": "Remind me what you originally recommended for me.",
       "expects": {
-        "contains": ["SnoozePod 4", "12-inch All Foam"],
-        "doesNotContain": ["14-inch Hybrid"],
-        "canonicalHandle": "12-all-foam-mattress"
+        "contains": [
+          "SnoozePod 1",
+          "12-inch Memory Foam"
+        ],
+        "doesNotContain": [
+          "12-inch Hybrid"
+        ],
+        "canonicalHandle": "12-inch-memory-foam-mattress"
       }
     }
   ],

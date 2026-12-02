@@ -239,6 +239,9 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
   } else if (event.type === "rest_test_feedback") {
     const preferredPosition = clean(p.preferredPosition).toLowerCase();
     const testedPod = p.podId ? resolveShowroomPodContext(p.podId, manifest) : null;
+    if (testedPod?.mattressProductGid && testedPod.displayMattressHandle !== handle) {
+      throw Object.assign(new Error("The feedback product must match the approved physical display."), { code: "ACTIVE_JOURNEY_POD_INVALID" });
+    }
     const existing = isObject(next.productFeedback[handle]) ? next.productFeedback[handle] : {};
     const completedAt = clean(p.completedAt) || null;
     const sameTest = completedAt && completedAt === existing.completedAt && (testedPod?.podId || null) === existing.podId;
@@ -253,6 +256,11 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       preferredPosition: REST_TEST_POSITIONS.has(preferredPosition) ? preferredPosition : (sameTest ? existing.preferredPosition : null),
       favorite: p.favorite === true || existing.favorite === true,
       podId: testedPod?.podId || null,
+      ...(testedPod?.mattressProductGid ? {
+        productGid: testedPod.mattressProductGid,
+        variantGid: testedPod.mattressVariantGid,
+        displayedSize: testedPod.displayedSize,
+      } : {}),
       completedAt,
     };
     next.productFeedback[handle] = {

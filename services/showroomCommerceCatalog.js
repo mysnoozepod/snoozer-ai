@@ -1,7 +1,7 @@
 "use strict";
 
-const showroomManifest = require("../data/showroom-manifest.v1.json");
-const sleepEssentialsManifest = require("../data/sleep-essentials-catalog.v1.json");
+const { loadShowroomManifest } = require("./showroomManifest");
+const { productFor, essentialsCategory } = require("../shared/merchandising.mjs");
 const shopify = require("./shopify");
 
 const ESSENTIAL_CATEGORY_MAP = Object.freeze({
@@ -15,8 +15,7 @@ function clean(value) {
 }
 
 function approvedCategoryDefinitions(options = {}) {
-  const core = options.showroomManifest || showroomManifest;
-  const essentials = options.sleepEssentialsManifest || sleepEssentialsManifest;
+  const core = options.showroomManifest || loadShowroomManifest();
   const activeCore = Array.isArray(core?.products)
     ? core.products.filter((product) => product?.active === true && clean(product?.handle))
     : [];
@@ -34,15 +33,24 @@ function approvedCategoryDefinitions(options = {}) {
       description: "Compare the approved foundations and adjustable bases.",
       products: activeCore.filter((product) => product.catalogType === "base"),
     },
+    {
+      id: "furniture",
+      label: "Furniture",
+      description: "Browse furniture by its verified product options.",
+      products: activeCore.filter((product) => product.catalogType === "furniture"),
+    },
   ];
 
-  for (const category of Array.isArray(essentials?.categories) ? essentials.categories : []) {
-    const mapped = ESSENTIAL_CATEGORY_MAP[category?.id];
-    if (!mapped) continue;
+  for (const [id, mapped] of Object.entries(ESSENTIAL_CATEGORY_MAP)) {
+    const category = options.sleepEssentialsManifest?.categories?.find((entry) => entry.id === id);
     categories.push({
       ...mapped,
-      description: clean(category.description),
-      products: (category.handles || []).map((handle) => ({ handle: clean(handle) })).filter((item) => item.handle),
+      description: clean(category?.description),
+      products: category ? category.handles.map((handle) => ({ handle: clean(handle) })).filter((item) => item.handle) :
+        activeCore.filter((entry) => {
+          const product = productFor(entry.handle);
+          return product && essentialsCategory(product) === id;
+        }),
     });
   }
 
@@ -50,7 +58,9 @@ function approvedCategoryDefinitions(options = {}) {
 }
 
 async function getShowroomCommerceCatalog(_input = {}, options = {}) {
-  const categories = approvedCategoryDefinitions(options);
+  const core = options.showroomManifest || loadShowroomManifest();
+  const categories = approvedCategoryDefinitions({ ...options, showroomManifest: core })
+    .filter((category) => !options.categoryIds?.length || options.categoryIds.includes(category.id));
   const orderedHandles = [];
   const categoryByHandle = new Map();
   const metadataByHandle = new Map();
@@ -77,6 +87,7 @@ async function getShowroomCommerceCatalog(_input = {}, options = {}) {
       if (!product) return null;
       const category = categoryByHandle.get(handle);
       const curated = metadataByHandle.get(handle) || {};
+      if (curated.productGid && product.id !== curated.productGid) return null;
       return {
         ...product,
         commerceCategoryId: category.id,
@@ -89,7 +100,7 @@ async function getShowroomCommerceCatalog(_input = {}, options = {}) {
 
   const availableHandles = new Set(products.map((product) => product.handle));
   return {
-    catalogVersion: `${clean(showroomManifest.version) || "showroom"}+${clean(sleepEssentialsManifest.catalogVersion) || "essentials"}`,
+    catalogVersion: clean(core.version) || "showroom",
     source: "shopify",
     categories: categories.map((category) => ({
       id: category.id,

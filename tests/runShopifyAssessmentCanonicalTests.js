@@ -29,28 +29,28 @@ function createRoot() {
 function createProductMap(HANDLES) {
   return {
     [HANDLES.mattresses.dualComfort]: {
-      title: '12" Dual Comfort Hybrid',
-      url: "/products/12-dual-comfort-hybrid",
+      title: '12" Dual Comfort Mattress',
+      url: "/products/12-inch-dual-comfort-mattress",
       image: "",
     },
     [HANDLES.mattresses.hybrid14]: {
-      title: '14" Hybrid',
-      url: "/products/14-hybrid",
+      title: '12" Hybrid Mattress',
+      url: "/products/12-inch-hybrid-mattress",
       image: "",
     },
     [HANDLES.mattresses.allFoam12]: {
-      title: '12" All Foam Mattress',
-      url: "/products/12-all-foam-mattress",
+      title: '12" Memory Foam Mattress',
+      url: "/products/12-inch-memory-foam-mattress",
       image: "",
     },
-    [HANDLES.mattresses.allFoam10]: {
-      title: '10" All Foam Mattress',
-      url: "/products/10-all-foam-mattress",
+    [HANDLES.mattresses.dual14]: {
+      title: '14" Dual Comfort Mattress',
+      url: "/products/14-inch-dual-comfort-mattress",
       image: "",
     },
     [HANDLES.bases.adjustable]: {
-      title: "Premium Motion Adjustable Base",
-      url: "/products/premium-motion-adjustable-base",
+      title: "Essentials Motion Base",
+      url: "/products/flex-l-adjustable-base",
       image: "",
     },
     [HANDLES.bases.platform]: {
@@ -70,7 +70,7 @@ function createRoutes() {
   return {
     mattresses: "/collections/mattresses",
     booking: "/pages/booking-a-snooze-session",
-    adjustableBase: "/products/premium-motion-adjustable-base",
+    adjustableBase: "/products/flex-l-adjustable-base",
     basesCollection: "/collections/bases",
     pillows: "/collections/pillows",
     bedding: "/collections/bedding",
@@ -165,16 +165,16 @@ async function testCanonicalAssessmentFlow() {
     HANDLES.mattresses.allFoam12,
     "canonical result should lead with the matched mattress"
   );
-  assert(/SnoozePod 4/i.test(String(resolved.result.summary || "")), "canonical summary should name the first pod");
-  assert(/12(?:"|-inch) All Foam/i.test(String(resolved.result.summary || "")), "canonical summary should name the matched mattress");
+  assert(/SnoozePod 1/i.test(String(resolved.result.summary || "")), "canonical summary should name the first pod");
+  assert(/12(?:"|-inch) Memory Foam/i.test(String(resolved.result.summary || "")), "canonical summary should name the matched mattress");
   assert.strictEqual(
     canonical.recommendation.primaryMattressTitle,
-    '12" All Foam Mattress',
+    '12" Memory Foam Mattress',
     "canonical snapshot should retain the shopper-facing mattress name"
   );
   assert.strictEqual(
     canonical.recommendation.primaryMattressShopifyPath,
-    "/products/12-all-foam-mattress",
+    "/products/12-inch-memory-foam-mattress",
     "canonical snapshot should retain the Shopify product relationship"
   );
   assert(/Mattress Only|No Base/i.test(String(resolved.result.summary || "")), "canonical summary should preserve explicit no-base intent");

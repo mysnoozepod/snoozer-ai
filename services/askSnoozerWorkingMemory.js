@@ -1,3 +1,4 @@
+const { configurationSize, productFor, merchandising, motionBasesFor } = require("../shared/merchandising.mjs");
 const { loadShowroomManifest } = require("./showroomManifest");
 const { assessRestTestEvidence, normalizeFeedbackObservation } = require("./restTestEvidence");
 const {
@@ -92,6 +93,16 @@ function normalizePodId(value = "") {
 function resolveExplicitProductHandle(query = "") {
   const text = normalizeAskSnoozerText(query);
   if (!text) return "";
+  const exact = productFor(query);
+  if (exact) return exact.handle;
+  const cleanName = (name) => normalizeAskSnoozerText(name)
+    .replace(/[^a-z0-9]+/g, " ").replace(/\binch(?:es)?\b/g, " ").replace(/\s+/g, " ").trim();
+  const names = merchandising.products.flatMap((product) =>
+    [product.title, product.title.replace(/\s+Mattress$/i, ""), ...product.manufacturer.aliases]
+      .map((name) => ({ name: cleanName(name), handle: product.handle })));
+  names.sort((left, right) => right.name.length - left.name.length);
+  const named = names.find(({ name }) => (" " + cleanName(query) + " ").includes(" " + name + " "));
+  if (named) return named.handle;
 
   const raw = clean(query).toLowerCase();
   const productMap = getProductMap();
@@ -123,28 +134,19 @@ function resolveExplicitBaseSelection(query = "") {
   const text = normalizeAskSnoozerText(query);
   if (!text) return {};
 
-  if (/\b(?:full split motion|full split)\b/.test(text)) {
-    return { baseHandle: "premium-motion-adjustable-base", motionKey: "full_split" };
-  }
-  if (/\b(?:half split motion|half split)\b/.test(text)) {
-    return { baseHandle: "premium-motion-adjustable-base", motionKey: "half_split" };
-  }
-  if (/\b(?:standard motion|standard)\b/.test(text)) {
-    return { baseHandle: "premium-motion-adjustable-base", motionKey: "standard" };
-  }
-  if (/\b(?:platform base|platform)\b/.test(text)) {
-    return { baseHandle: "platform-base", motionKey: "none" };
-  }
-  if (/\b(?:storage base|storage)\b/.test(text)) {
-    return { baseHandle: "storage-base", motionKey: "none" };
-  }
   if (/\b(?:no base|mattress[- ]only)\b/.test(text)) {
     return { baseHandle: null, motionKey: "none", explicitNoBase: true };
   }
-  if (/\b(?:adjustable base|motion base|premium motion)\b/.test(text)) {
-    return { baseHandle: "premium-motion-adjustable-base" };
+  const motionKey = /\b(?:split head|half split)\b/.test(text) ? "half_split"
+    : /\b(?:split king|full split)\b/.test(text) ? "full_split"
+    : /\bstandard motion\b/.test(text) ? "standard" : "";
+  const product = productFor(resolveExplicitProductHandle(query));
+  if (product?.category === "adjustable_base") return { baseHandle: product.handle, ...(motionKey ? { motionKey } : {}) };
+  if (motionKey === "half_split") return { baseHandle: motionBasesFor("split_head")[0].handle, motionKey };
+  if (motionKey === "standard" && /\bwith standard motion\b/.test(text)) {
+    return { baseHandle: motionBasesFor("standard")[0].handle, motionKey };
   }
-  return {};
+  return motionKey ? { motionKey } : {};
 }
 
 function resolveExplicitFirmness(query = "") {
@@ -456,9 +458,11 @@ function resolveAdaptiveSessionRecommendation(deal = {}) {
       exclusionReason = "live_unavailable";
     }
     const pods = podsByProduct.get(handle) || [];
-    const eligibleSizes = uniqueStrings(pods.flatMap((pod) => pod?.eligibility?.sizes || []));
-    if (!exclusionReason && size && eligibleSizes.length && !eligibleSizes.includes(size)) exclusionReason = "size_incompatible";
-    if (!exclusionReason && ["half_split", "full_split"].includes(motionKey) && product?.attributes?.supportsSplitMotion !== true) {
+    const curated = productFor(handle);
+    const eligibleSizes = curated?.variants.map((variant) => variant.size) || uniqueStrings(pods.flatMap((pod) => pod?.eligibility?.sizes || []));
+    const requestedSize = curated ? configurationSize(size, motionKey) : size;
+    if (!exclusionReason && size && eligibleSizes.length && !eligibleSizes.includes(requestedSize)) exclusionReason = "size_incompatible";
+    if (!exclusionReason && !curated && ["half_split", "full_split"].includes(motionKey) && product?.attributes?.supportsSplitMotion !== true) {
       exclusionReason = "motion_incompatible";
     }
     if (exclusionReason) {
@@ -480,11 +484,11 @@ function resolveAdaptiveSessionRecommendation(deal = {}) {
       if (supportsRequestedMotion) addReason("retains_motion_preference", product?.attributes?.supportsSplitMotion ? 5 : 2, "shopper_preference");
     }
     if (desired?.temperature === "cooler" && product?.attributes?.cooling === true) addReason("cooling_direction", 4, "product_fact");
-    if (desired?.response === "more_responsive" && /hybrid/.test(handle)) addReason("responsive_hybrid_direction", 4, "product_fact");
+    if (desired?.response === "more_responsive" && (product.family === "hybrid" || (!curated && /hybrid/.test(handle)))) addReason("responsive_hybrid_direction", 4, "product_fact");
     if (desired?.feel === "softer" && product?.attributes?.dualComfort === true) addReason("softer_side_available", 5, "showroom_configuration");
-    if (desired?.feel === "firmer" && (/hybrid/.test(handle) || product?.attributes?.dualComfort === true)) addReason("firmer_support_option", 3, "showroom_configuration");
-    if (desired?.motionTransfer === "less_motion" && /all-foam/.test(handle)) addReason("lower_motion_transfer_direction", 3, "product_family");
-    if (/hybrid/.test(handle)) addReason("hybrid_alternative", 1, "product_family");
+    if (desired?.feel === "firmer" && ((product.family === "hybrid" || (!curated && /hybrid/.test(handle))) || product?.attributes?.dualComfort === true)) addReason("firmer_support_option", 3, "showroom_configuration");
+    if (desired?.motionTransfer === "less_motion" && (product.family === "foam" || (!curated && /all-foam/.test(handle)))) addReason("lower_motion_transfer_direction", 3, "product_family");
+    if ((product.family === "hybrid" || (!curated && /hybrid/.test(handle)))) addReason("hybrid_alternative", 1, "product_family");
     if (product?.attributes?.preferredForPartnerSleep === true) addReason("partner_friendly", 2, "product_fact");
     const fit = assessRestTestEvidence(feedback[handle]);
     if (!fit.conflict) {

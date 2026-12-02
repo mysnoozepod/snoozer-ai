@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { GetObjectCommand, S3Client } = require("@aws-sdk/client-s3");
 const { validateProductClassification } = require("../rewardsDomain/offers");
+const { productFor } = require("../../shared/merchandising.mjs");
 
 let cache = null;
 
@@ -95,7 +96,10 @@ function classifyCart(cart, document) {
   return flattenCartLines(cart).map((line) => {
     const merchandise = line.merchandise || {};
     const handle = String(merchandise.product?.handle || "").trim().toLowerCase();
-    const classification = byHandle.get(handle) || null;
+    const verified = productFor(merchandise.product?.id);
+    const configured = byHandle.get(verified?.handle || handle);
+    const classification = configured && (!configured.shopifyProductGid ||
+      configured.shopifyProductGid === merchandise.product?.id) ? configured : null;
     return {
       lineId: line.id,
       quantity: Number(line.quantity || 0),
@@ -104,6 +108,7 @@ function classifyCart(cart, document) {
       handle,
       title: merchandise.product?.title || merchandise.title || "",
       price: merchandise.price || null,
+      merchandisingCategory: verified?.category || null,
       classification,
     };
   });

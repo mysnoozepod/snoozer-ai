@@ -8,6 +8,10 @@ const {
 function clean(value) { return String(value || "").trim(); }
 
 function explicitFixtureHandle(query = "") {
+  const { resolveExplicitProductHandle } = require("../services/askSnoozerWorkingMemory");
+  const resolved = resolveExplicitProductHandle(query);
+  const approved = require("../shared/merchandising.mjs").productFor(resolved);
+  if (approved) return approved.handle;
   const text = clean(query).toLowerCase();
   if (/12[- ]inch all foam|12 inch all foam/.test(text)) return "12-all-foam-mattress";
   if (/10[- ]inch all foam|10 inch all foam/.test(text)) return "10-all-foam-mattress";

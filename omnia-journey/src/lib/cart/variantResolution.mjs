@@ -1,4 +1,5 @@
 import configurationContract from "../../../../data/commerce-configuration-rules.v1.json" with { type: "json" };
+import { resolveMerchandisingVariant } from "../../../../shared/merchandising.mjs";
 
 function text(value) {
   return String(value ?? "").trim();
@@ -60,6 +61,8 @@ export function resolveApprovedVariant({
   motionType = "standard",
   requestedOption = "",
 } = {}) {
+  const curated = resolveMerchandisingVariant(product, category, setupSize || requestedOption, motionType);
+  if (curated) return curated;
   const requested = requestedOptionForConfiguration({
     category,
     setupSize,

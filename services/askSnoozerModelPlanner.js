@@ -157,6 +157,8 @@ function inferUtteranceModality(query = "") {
   return "asserted";
 }
 
+const { productFor } = require("../shared/merchandising.mjs");
+
 function catalogProducts() {
   return (loadShowroomManifest()?.products || [])
     .filter((product) => product?.active !== false)
@@ -172,13 +174,8 @@ function catalogProducts() {
 function resolveCatalogHandle(value = "") {
   const wanted = normalizeAskSnoozerText(clean(value).replace(/[-_]+/g, " "));
   if (!wanted) return "";
-  const showroomAliases = new Map([
-    ["all foam", "12-all-foam-mattress"],
-    ["dual comfort", "12-dual-comfort-hybrid"],
-    ["dual comfort hybrid", "12-dual-comfort-hybrid"],
-    ["14 hybrid", "14-hybrid"],
-  ]);
-  if (showroomAliases.has(wanted)) return showroomAliases.get(wanted);
+  const verifiedProduct = productFor(value);
+  if (verifiedProduct) return verifiedProduct.handle;
   const comparable = (text) => normalizeAskSnoozerText(text)
     .replace(/(\d+)\s*(?:inch|inches|in)\b/g, "$1")
     .replace(/\bmattress\b/g, "")

@@ -1,6 +1,15 @@
 "use strict";
 
-const manifest = require("../data/sleep-essentials-catalog.v1.json");
+const categoryCopy = require("../data/sleep-essentials-catalog.v1.json");
+const { merchandising, essentialsCategory, productFor } = require("../shared/merchandising.mjs");
+const manifest = {
+  ...categoryCopy,
+  catalogVersion: merchandising.revision,
+  categories: categoryCopy.categories.map((category) => ({
+    ...category,
+    handles: merchandising.products.filter((product) => essentialsCategory(product) === category.id).map((product) => product.handle),
+  })),
+};
 const shopify = require("./shopify");
 
 const CATEGORY_IDS = Object.freeze(["pillows", "sheets_bedding", "protectors"]);
@@ -54,7 +63,9 @@ async function getSleepEssentialsCatalog(input = {}, options = {}) {
     handles,
     lite: false,
   });
-  const byHandle = new Map((result.items || []).map((product) => [product.handle, product]));
+  const byHandle = new Map((result.items || [])
+    .filter((product) => options.manifest || productFor(product.handle)?.productGid === product.id)
+    .map((product) => [product.handle, product]));
   const approvedCategories = selectApprovedAssortment(document, new Set(byHandle.keys()));
   const categories = requested
     ? approvedCategories.filter((category) => category.id === requested)

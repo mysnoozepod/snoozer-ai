@@ -27,19 +27,10 @@
     DEFAULT_SHOPPER_KEY,
   ];
 
-  const HANDLES = {
-    mattresses: {
-      dualComfort: "12-dual-comfort-hybrid",
-      hybrid14: "14-hybrid",
-      allFoam12: "12-all-foam-mattress",
-      allFoam10: "10-all-foam-mattress",
-    },
-    bases: {
-      adjustable: "premium-motion-adjustable-base",
-      storage: "storage-base",
-      platform: "platform-base",
-    },
-  };
+  // BEGIN generated merchandising projection
+  const MERCHANDISING = {"revision":"2026-12-02.phase-2a","handles":{"mattresses":{"dualComfort":"12-inch-dual-comfort-mattress","hybrid14":"12-inch-hybrid-mattress","allFoam12":"12-inch-memory-foam-mattress","dual14":"14-inch-dual-comfort-mattress"},"bases":{"adjustable":"flex-l-adjustable-base","premium":"flex-lsx-adjustable-base","splitHead":"flex-sh-adjustable-base"}},"mattressTitles":{"12-inch-dual-comfort-mattress":"12\" Dual Comfort Mattress","12-inch-hybrid-mattress":"12\" Hybrid Mattress","12-inch-memory-foam-mattress":"12\" Memory Foam Mattress","14-inch-dual-comfort-mattress":"14\" Dual Comfort Mattress"},"pods":[{"podId":1,"mattressHandle":"12-inch-memory-foam-mattress","baseHandle":"flex-l-adjustable-base","baseType":"adjustable","motionType":"standard","hasAdjustableBase":true,"displayMattress":"12\" Memory Foam Mattress","displayedIn":{"size":"Queen","baseLabel":"Essentials Motion Base","motion":"Standard Motion"}},{"podId":2,"mattressHandle":"12-inch-hybrid-mattress","baseHandle":"flex-l-adjustable-base","baseType":"adjustable","motionType":"standard","hasAdjustableBase":true,"displayMattress":"12\" Hybrid Mattress","displayedIn":{"size":"King","baseLabel":"Essentials Motion Base","motion":"Standard Motion"}},{"podId":3,"mattressHandle":"12-inch-dual-comfort-mattress","baseHandle":"flex-sh-adjustable-base","baseType":"adjustable","motionType":"half_split","hasAdjustableBase":true,"displayMattress":"12\" Dual Comfort Mattress","displayedIn":{"size":"Split Head Queen","baseLabel":"Split Head Motion Base","motion":"Split Head Motion"}},{"podId":4,"mattressHandle":"12-inch-dual-comfort-mattress","baseHandle":"flex-sh-adjustable-base","baseType":"adjustable","motionType":"half_split","hasAdjustableBase":true,"displayMattress":"12\" Dual Comfort Mattress","displayedIn":{"size":"Split Head King","baseLabel":"Split Head Motion Base","motion":"Split Head Motion"}},{"podId":5,"mattressHandle":"14-inch-dual-comfort-mattress","baseHandle":"flex-lsx-adjustable-base","baseType":"adjustable","motionType":"full_split","hasAdjustableBase":true,"displayMattress":"14\" Dual Comfort Mattress","displayedIn":{"size":"Split King","baseLabel":"Premium Motion Base","motion":"Split King Motion"}},{"podId":6,"mattressHandle":"14-inch-dual-comfort-mattress","baseHandle":null,"baseType":"none","motionType":"none","hasAdjustableBase":false,"displayMattress":"14\" Dual Comfort Mattress","displayedIn":{"size":"King","baseLabel":"Mattress only","motion":"No Motion"}}]};
+  // END generated merchandising projection
+  const HANDLES = MERCHANDISING.handles;
 
   const SIZE_OPTIONS = ["Twin", "Full", "Queen", "King"];
   const BASE_OPTIONS = ["Mattress Only", "Platform Base", "Adjustable Base"];
@@ -53,13 +44,13 @@
   };
 
   const PRODUCT_BLURBS = {
-    "14-hybrid": "Good if you want more lift, airflow, and a sturdier feel.",
-    "12-dual-comfort-hybrid": "Best when two sleepers want different comfort feels without splitting the mattress.",
-    "12-all-foam-mattress": "Good if you want deeper contour and calmer motion.",
-    "10-all-foam-mattress": "A simpler all-foam route if you want to keep the setup straightforward.",
-    "premium-motion-adjustable-base": "Useful when elevation matters and you want to compare motion on purpose.",
-    "platform-base": "Keeps the setup simple if you do not want motion.",
-    "storage-base": "A non-motion base route with storage built in.",
+    [HANDLES.mattresses.hybrid14]: "Compare the feel of a plush hybrid construction.",
+    [HANDLES.mattresses.dualComfort]: "Try separate firmness choices for each sleeper.",
+    [HANDLES.mattresses.dual14]: "Try the 14-inch Dual Comfort mattress with separate feel choices.",
+    [HANDLES.mattresses.allFoam12]: "Try the plush memory foam feel and note how pressure changes.",
+    [HANDLES.bases.adjustable]: "Adjustable positioning for supported standard and Split King configurations.",
+    [HANDLES.bases.premium]: "Adjustable positioning with massage for supported standard and Split King configurations.",
+    [HANDLES.bases.splitHead]: "The required motion base for Split Head mattresses. Includes massage and head tilt.",
   };
 
   const FALLBACK_QUESTIONS = [
@@ -224,7 +215,7 @@
     }
 
     if (scenario === "couple_conflict") {
-      return 'Got it - I would not force one mattress feel to solve two different bodies. I would compare 12" Dual Comfort Hybrid first.';
+      return 'Got it - I would not force one mattress feel to solve two different bodies. I would compare 12" Dual Comfort Mattress first.';
     }
     if (scenario === "no_base") {
       return "If you chose mattress only, keep the mattress match clean and leave the base out for now.";
@@ -807,7 +798,7 @@
     if (normalized === lower(HANDLES.mattresses.dualComfort) || (normalized.indexOf("dual") !== -1 && normalized.indexOf("comfort") !== -1)) return "dual12";
     if (normalized === lower(HANDLES.mattresses.hybrid14) || (normalized.indexOf("hybrid") !== -1 && normalized.indexOf("14") !== -1)) return "hybrid14";
     if (normalized === lower(HANDLES.mattresses.allFoam12) || (normalized.indexOf("foam") !== -1 && normalized.indexOf("12") !== -1)) return "foam12";
-    if (normalized === lower(HANDLES.mattresses.allFoam10) || (normalized.indexOf("foam") !== -1 && normalized.indexOf("10") !== -1)) return "foam10";
+    if (normalized === lower(HANDLES.mattresses.dual14) || (normalized.indexOf("foam") !== -1 && normalized.indexOf("10") !== -1)) return "foam10";
     return "";
   }
 
@@ -815,17 +806,12 @@
     const type = mattressTypeFromHandle(handle);
     if (type === "dual12") return "dual";
     if (type === "hybrid14") return "hybrid";
-    if (type === "foam12" || type === "foam10") return "foam";
+    if (type === "foam12") return "foam";
     return "unknown";
   }
 
   function mattressLabelFromHandle(handle) {
-    const normalized = lower(handle);
-    if (normalized === lower(HANDLES.mattresses.dualComfort)) return '12" Dual Comfort Hybrid';
-    if (normalized === lower(HANDLES.mattresses.hybrid14)) return '14" Hybrid';
-    if (normalized === lower(HANDLES.mattresses.allFoam12)) return '12" All Foam';
-    if (normalized === lower(HANDLES.mattresses.allFoam10)) return '10" All Foam';
-    return "Mattress";
+    return MERCHANDISING.mattressTitles[lower(handle)] || "Mattress";
   }
 
   function allowedMotionTypesForSize(size) {
@@ -837,8 +823,8 @@
 
   function motionTypeFromDisplay(motion) {
     const normalized = lower(motion);
-    if (normalized.indexOf("full split") !== -1) return "full_split";
-    if (normalized.indexOf("half split") !== -1) return "half_split";
+    if (/full split|split king/.test(normalized)) return "full_split";
+    if (/half split|split head/.test(normalized)) return "half_split";
     return "standard";
   }
 
@@ -850,7 +836,7 @@
     const size = lower(config && config.size);
     const motionMode = lower(config && config.motionMode);
     const warnings = [];
-    let forcedMattressHandle = null;
+    const forcedMattressHandle = null;
 
     const isHalfSplit = motionMode.indexOf("half split") !== -1;
     const isFullSplit = motionMode.indexOf("full split") !== -1;
@@ -864,9 +850,7 @@
       warnings.push("Half Split Motion only opens up in Queen or King.");
     }
 
-    if (isAnySplit) {
-      forcedMattressHandle = HANDLES.mattresses.dualComfort;
-    }
+
 
     return {
       motionOk: warnings.length === 0,
@@ -888,78 +872,7 @@
   }
 
   function buildShowroomPods() {
-    return [
-      {
-        podId: 1,
-        mattressHandle: HANDLES.mattresses.dualComfort,
-        baseHandle: HANDLES.bases.adjustable,
-        baseType: "adjustable",
-        motionType: "half_split",
-        hasAdjustableBase: true,
-        displayMattress: '12" Dual Comfort Hybrid',
-        displayedIn: {
-          size: "King",
-          baseLabel: "Adjustable Base",
-          motion: "Half Split Motion",
-        },
-      },
-      {
-        podId: 2,
-        mattressHandle: HANDLES.mattresses.dualComfort,
-        baseHandle: HANDLES.bases.adjustable,
-        baseType: "adjustable",
-        motionType: "full_split",
-        hasAdjustableBase: true,
-        displayMattress: '12" Dual Comfort Hybrid',
-        displayedIn: {
-          size: "King",
-          baseLabel: "Adjustable Base",
-          motion: "Full Split Motion",
-        },
-      },
-      {
-        podId: 3,
-        mattressHandle: HANDLES.mattresses.hybrid14,
-        baseHandle: HANDLES.bases.adjustable,
-        baseType: "adjustable",
-        motionType: "standard",
-        hasAdjustableBase: true,
-        displayMattress: '14" Hybrid',
-        displayedIn: {
-          size: "King",
-          baseLabel: "Adjustable Base",
-          motion: "Standard Motion",
-        },
-      },
-      {
-        podId: 4,
-        mattressHandle: HANDLES.mattresses.allFoam12,
-        baseHandle: HANDLES.bases.storage,
-        baseType: "storage",
-        motionType: "standard",
-        hasAdjustableBase: false,
-        displayMattress: '12" All Foam',
-        displayedIn: {
-          size: "Queen",
-          baseLabel: "Storage Base",
-          motion: NO_MOTION_LABEL,
-        },
-      },
-      {
-        podId: 5,
-        mattressHandle: HANDLES.mattresses.allFoam10,
-        baseHandle: HANDLES.bases.platform,
-        baseType: "platform",
-        motionType: "standard",
-        hasAdjustableBase: false,
-        displayMattress: '10" All Foam',
-        displayedIn: {
-          size: "Queen",
-          baseLabel: "Platform Base",
-          motion: NO_MOTION_LABEL,
-        },
-      },
-    ];
+    return MERCHANDISING.pods;
   }
 
   function fixtureSupportsPartnerNeed(pod) {
@@ -1255,21 +1168,21 @@
   function mattressDirectionText(handle) {
     if (handle === HANDLES.mattresses.dualComfort) {
       return buildVoiceReply("couple_conflict", {
-        primaryTitle: '12" Dual Comfort Hybrid',
+        primaryTitle: '12" Dual Comfort Mattress',
       });
     }
     if (handle === HANDLES.mattresses.hybrid14) {
       return buildVoiceReply("firm_support", {
-        primaryTitle: '14" Hybrid',
+        primaryTitle: '12" Hybrid Mattress',
       });
     }
     if (handle === HANDLES.mattresses.allFoam12) {
       return buildVoiceReply("side_sleeping", {
-        primaryTitle: '12" All Foam Mattress',
+        primaryTitle: '12" Memory Foam Mattress',
       });
     }
-    if (handle === HANDLES.mattresses.allFoam10) {
-      return 'Got it - 10" All Foam is the simpler all-foam route if you want to keep the setup straightforward.';
+    if (handle === HANDLES.mattresses.dual14) {
+      return 'Got it - 14" Dual Comfort lets each sleeper compare their own feel.';
     }
     return "Start with the mattress that matches how you sleep first, then tune the rest of the setup around it.";
   }
@@ -1282,6 +1195,8 @@
     const motionMode = getResolvedRecommendationMotionMode(answers, recommendation);
     const snores = isYes(answers.snore) || isYes(answers.partnerSnore);
 
+    if (lower(motionMode).includes("half split")) return HANDLES.bases.splitHead;
+    if (lower(motionMode).includes("full split")) return "";
     if (baseType === "Adjustable Base" || motionMode || snores) return HANDLES.bases.adjustable;
     if (baseType === "Platform Base") return HANDLES.bases.platform;
     if (baseType === "Storage Base") return HANDLES.bases.storage;

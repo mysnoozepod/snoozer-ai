@@ -370,7 +370,7 @@ export default function Shop() {
             <div>
               <div className="text-xs font-black uppercase tracking-[0.22em] text-[#2f57e8]">MySnoozePod Shop</div>
               <h1 className="mt-2 max-w-2xl text-[clamp(2rem,4vw,3.2rem)] font-black leading-[0.95] tracking-tight text-slate-950">Find what fits your best sleep.</h1>
-              <p className="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-600 md:text-base">Browse the mattresses, bases, pillows, bedding, and protectors approved for this showroom.</p>
+              <p className="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-600 md:text-base">Browse the mattresses, bases, pillows, bedding, protectors, and furniture approved for this showroom.</p>
               {origin.path !== "/results" || location.state?.commerceOrigin ? (
                 <button type="button" onClick={() => navigate(origin.path)} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[#c8d5ff] bg-white px-4 text-sm font-black text-[#2f57e8] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9db2ff]">
                   <ArrowLeft className="h-4 w-4" /> {origin.label}

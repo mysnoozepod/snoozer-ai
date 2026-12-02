@@ -1,4 +1,5 @@
 const contract = require("../data/commerce-configuration-rules.v1.json");
+const { resolveMerchandisingVariant } = require("../shared/merchandising.mjs");
 
 function text(value) {
   return String(value == null ? "" : value).trim();
@@ -58,6 +59,8 @@ function requestedOptionForConfiguration({ category, setupSize, motionType, requ
 }
 
 function resolveApprovedVariant({ product, category, setupSize, motionType = "standard", requestedOption = "" } = {}) {
+  const curated = resolveMerchandisingVariant(product, category, setupSize || requestedOption, motionType);
+  if (curated) return curated;
   const requested = requestedOptionForConfiguration({ category, setupSize, motionType, requestedOption });
   const variants = variantsFor(product);
   const availableOptions = [...new Set(variants.flatMap(optionLabels))];

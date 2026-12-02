@@ -1,4 +1,6 @@
 const { loadShowroomManifest } = require("./showroomManifest");
+const { quoteConfiguration } = require("./askSnoozerConfigurationQuote");
+const { productFor, setupGeometry, configurationSize, motionBasesFor } = require("../shared/merchandising.mjs");
 const {
   normalizeAskSnoozerText,
   parseAskSnoozerSizeLabel,
@@ -1436,10 +1438,23 @@ async function buildQuote({ plan = {}, context = {}, fetchProductsByHandles } = 
     (requestedFacts.has("price") && /\b(?:with|plus|add|and)\b.*\b(?:motion|base)\b/.test(normalizeAskSnoozerText(plan.query))) ||
     (plan.taskType === "cart_add" && /\b(?:full setup|mattress and base|both)\b/.test(queryText)) ||
     preserveActiveQuoteScope;
-  const explicitNoBase = plan?.knownFacts?.baseHandle === null && plan?.knownFacts?.motionKey === "none";
+  const explicitlyIncludesBase = /\b(?:with|include|plus)\b.*\b(?:motion|adjustable|base)\b/i.test(queryText);
+  const explicitNoBase = explicitMattressOnly ||
+    (plan?.knownFacts?.baseHandle === null && plan?.knownFacts?.motionKey === "none" && !explicitlyIncludesBase);
+  const currentProduct = productFor(productHandle);
+  const savedMotion = clean(plan?.knownFacts?.motionKey || activeQuote?.motionKey || deal.activeMotionKey || goal.motionKey || "standard");
+  const intendedMotion = explicitlyIncludesBase && savedMotion === "none" ? "standard" : savedMotion;
+  const geometry = setupGeometry(configurationSize(size, intendedMotion));
+  const modelDefault = currentProduct ? motionBasesFor(geometry)[0]?.handle : "premium-motion-adjustable-base";
   const baseHandle = wantsBundle && !explicitNoBase
-    ? clean(plan?.knownFacts?.baseHandle || activeQuote?.baseHandle || deal.activeBaseHandle || goal.baseHandle || "premium-motion-adjustable-base")
+    ? clean(plan?.knownFacts?.baseHandle || activeQuote?.baseHandle || deal.activeBaseHandle || goal.baseHandle || modelDefault)
     : "";
+  if (currentProduct?.category === "mattress") {
+    return quoteConfiguration({
+      mattressHandle: currentProduct.handle, baseHandle, size,
+      motionKey: baseHandle ? intendedMotion : "none", fetchProductsByHandles,
+    });
+  }
   const motionKey = baseHandle === "premium-motion-adjustable-base"
     ? clean(plan?.knownFacts?.motionKey || activeQuote?.motionKey || deal.activeMotionKey || goal.motionKey || "standard")
     : "none";
@@ -1862,12 +1877,25 @@ function shopperFriendlyResponse({ query = "", plan = {}, context = {}, quote = 
       }
       return `Based on what you have told me, I would save the money unless you liked sleeping or relaxing with your head or feet elevated. The adjustable base adds positioning, not a better mattress fit, so it is optional rather than necessary for your shoulder and hip pressure.`;
     case "configuration_value":
+      if (quote?.ok && (plan.requestedFacts || []).includes("price") && quote.items.length === 1) {
+        return `The ${quote.items[0].title} in ${quote.size} is ${formatMoney(quote.items[0].price, quote.currencyCode)} before taxes or delivery. That quote covers the mattress only.`;
+      }
       return /\b(?:okay|ok|go with|choose|want|make it|mattress[- ]only)\b/.test(text)
         ? `Mattress-only—got it. You are keeping the ${activeTitle}${savedSize ? ` in ${savedSize}` : ""} and removing the motion base from this configuration. The next price should include only the mattress.`
         : `Skipping the motion base leaves you with the same mattress comfort and support; you are only giving up head-and-foot elevation. If elevation did not create a clear benefit for you, I would choose mattress-only and save the money. Your mattress, size, and other preferences stay the same.`;
     case "compatibility":
       if (quote?.compatibility?.status === "incompatible") {
+        if (productFor(quote.productHandle)) {
+          const required = quote.compatibility.requiredBaseHandle &&
+            productFor(quote.compatibility.requiredBaseHandle);
+          return required
+            ? `That configuration requires the ${required.title}. I can check the exact size for you.`
+            : "The selected mattress and motion base use different configurations. Split Head needs the Split Head Motion Base. Standard and Split King use the Essentials or Premium families when the exact variants are verified.";
+        }
         return `${recoveryPrefix}That split-motion setup does not pair with ${activeTitle}. Split motion needs the dual-comfort mattress configuration. Standard Motion is the compatible adjustable option for this mattress.`;
+      }
+      if (productFor(quote?.productHandle) && !quote?.ok) {
+        return "I still need to verify the exact components or comfort selections for this setup before I can confirm it for purchase.";
       }
       return `Yes. The ${activeTitle} and ${titleFor(quote?.baseHandle || "premium-motion-adjustable-base")} are compatible in ${quote?.size || plan?.knownFacts?.size || "the selected"} size with ${quote?.motionKey === "standard" ? "Standard Motion" : "the selected configuration"}. The setup makes sense if you value elevation; otherwise the mattress-only option is the better value.`;
     case "preference_capture":

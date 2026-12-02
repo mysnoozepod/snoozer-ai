@@ -153,6 +153,7 @@ async function main() {
   );
 
   const builder = read("omnia-journey/src/components/PodBuilder.jsx");
+  const sleepEssentials = read("omnia-journey/src/lib/sleepEssentials.js");
   const mainSource = read("omnia-journey/src/main.jsx");
   const checkout = read("omnia-journey/src/pages/Checkout.jsx");
   const store = read("omnia-journey/src/lib/useStore.js");
@@ -162,7 +163,7 @@ async function main() {
   assert(builder.includes('key: "_Setup Size"'), "cart lines must privately preserve setup intent separately");
   assert(!builder.includes('key: "Variant Option"'), "resolved variant metadata must not be public checkout copy");
   assert(!builder.includes('key: "Setup Size"'), "setup intent metadata must not be public checkout copy");
-  assert(builder.includes('key: "Pillow Size"'), "pillow sizing must remain shopper-visible");
+  assert(sleepEssentials.includes('return "Pillow Size"'), "Sleep Essentials must expose the shopper-visible pillow sizing label");
   assert(!mainSource.includes("<CartProvider"), "the legacy CartProvider must not be mounted");
   assert(checkout.includes("prepareCheckoutCart"), "checkout must use the lossless cart handoff");
   assert(!checkout.includes("discountCode"), "checkout must not turn typed discounts into notes");

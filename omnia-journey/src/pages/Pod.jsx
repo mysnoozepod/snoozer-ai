@@ -41,6 +41,7 @@ import HumanAssistanceControl from "@/components/HumanAssistanceControl";
 import {
   BASE_OPTIONS_UI,
   generateShowroomRecommendations,
+  withVerifiedPodFixtures,
   getBaseHandleForType,
   SIZE_OPTIONS,
 } from "@/lib/utils/recommendations";
@@ -162,7 +163,8 @@ function stripLegacyPodImageFields(pod) {
 }
 
 function sanitizeRecommendationsPayload(payload) {
-  if (!payload || typeof payload !== "object") return payload;
+  payload = withVerifiedPodFixtures(payload);
+  if (!payload) return null;
 
   const pods = Array.isArray(payload?.pods)
     ? payload.pods.map((p) => stripLegacyPodImageFields(p))
@@ -1300,7 +1302,6 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
 
     const found =
       recs.pods.find((p) => normalizeCanonicalPodId(p.podId ?? p.id) === pid) ||
-      recs.pods[0] ||
       null;
 
     const sanitizedFound = found ? stripLegacyPodImageFields(found) : null;
@@ -1542,7 +1543,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
       accessCode: session.accessCode || session.snoozeCode || null,
       profileId: session.profileId || null,
       podId: pid,
-      mattressId: effectiveMattressHandle || activePod?.mattressHandle || null,
+      mattressId: activePod?.mattressHandle || null,
     };
   }, [activePod?.mattressHandle, effectiveMattressHandle, pid, shopperId]);
 

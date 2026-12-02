@@ -36,10 +36,10 @@ function product(handle, title) {
 }
 
 const catalog = [
-  product("12-all-foam-mattress", "12-inch All Foam Mattress"),
-  product("10-all-foam-mattress", "10-inch All Foam Mattress"),
-  product("12-dual-comfort-hybrid", "12-inch Dual Comfort Hybrid"),
-  product("14-hybrid", "14-inch Hybrid Mattress"),
+  product("12-inch-memory-foam-mattress", "12-inch Memory Foam Mattress"),
+  product("14-inch-dual-comfort-mattress", "10-inch All Foam Mattress"),
+  product("12-inch-dual-comfort-mattress", "12-inch Dual Comfort Mattress"),
+  product("12-inch-hybrid-mattress", "12-inch Hybrid Mattress"),
 ];
 
 async function fetchProductsByHandles({ handles = [] } = {}) {
@@ -76,8 +76,8 @@ function initialContext({ quote = true } = {}) {
   return {
     canonicalRecommendation: {
       topPodId: "4",
-      primaryMattressHandle: "12-all-foam-mattress",
-      primaryMattressTitle: '12" All Foam Mattress',
+      primaryMattressHandle: "12-inch-memory-foam-mattress",
+      primaryMattressTitle: '12" Memory Foam Mattress',
       normalizedAssessment: { sleepPosition: "side", size: "King" },
     },
     assessment: { answers: { sleepPosition: "side", size: "King" } },
@@ -86,7 +86,7 @@ function initialContext({ quote = true } = {}) {
       turnIndex: 0,
       activeDeal: {
         stage: "narrowing",
-        activeProductHandle: "12-all-foam-mattress",
+        activeProductHandle: "12-inch-memory-foam-mattress",
         activeSize: "King",
         activeMotionKey: "standard",
         activeQuote: quote
@@ -94,9 +94,9 @@ function initialContext({ quote = true } = {}) {
               ok: true,
               status: "ready",
               cartReady: true,
-              productHandle: "12-all-foam-mattress",
+              productHandle: "12-inch-memory-foam-mattress",
               size: "King",
-              items: [{ handle: "12-all-foam-mattress", title: "12-inch All Foam Mattress" }],
+              items: [{ handle: "12-inch-memory-foam-mattress", title: "12-inch Memory Foam Mattress" }],
             }
           : null,
       },
@@ -149,48 +149,48 @@ async function main() {
   let context = initialContext();
   const start = new Date("2026-09-11T16:00:00.000Z");
 
-  const first = await runTurn(context, "The 12-inch All Foam was too firm, but I like the motion features.", start);
+  const first = await runTurn(context, "The 12-inch Memory Foam was too firm, but I like the motion features.", start);
   context = first.context;
   assert.equal(first.plan.taskType, "shopper_feedback");
   assert.deepEqual(first.plan.interpretedActs.map((act) => act.type), [
     "reject_product", "product_feedback", "retain_preference", "product_feedback",
   ]);
-  assert(rejectedHandles(context).includes("12-all-foam-mattress"));
-  assert.equal(activeDeal(context).productFeedback["12-all-foam-mattress"].feel, "too_firm");
+  assert(rejectedHandles(context).includes("12-inch-memory-foam-mattress"));
+  assert.equal(activeDeal(context).productFeedback["12-inch-memory-foam-mattress"].feel, "too_firm");
   assert.equal(activeDeal(context).retainedPreferences.motion.value, "liked");
   assert.equal(activeDeal(context).activeSize, "King");
   assert.equal(activeDeal(context).activeQuote.status, "invalidated");
   assert.equal(activeDeal(context).activeQuote.cartReady, false);
   assert.equal(activeDeal(context).pendingCommitment.type, "find_alternative");
-  assert.equal(context.canonicalRecommendation.primaryMattressHandle, "12-all-foam-mattress");
+  assert.equal(context.canonicalRecommendation.primaryMattressHandle, "12-inch-memory-foam-mattress");
   assertRejectedNotRendered(context, first.outcome);
 
   const second = await runTurn(context, "It was just too firm.", new Date(start.getTime() + 60_000));
   context = second.context;
   assert.equal(second.plan.taskType, "shopper_feedback");
   assert(!/leans softer|actually.*soft/i.test(second.outcome.reply));
-  assert(rejectedHandles(context).includes("12-all-foam-mattress"));
+  assert(rejectedHandles(context).includes("12-inch-memory-foam-mattress"));
 
   const third = await runTurn(context, "I want softer.", new Date(start.getTime() + 120_000));
   context = third.context;
   assert.equal(third.plan.taskType, "alternative_resolution");
   assert.equal(activeDeal(context).desiredDirection.feel, "softer");
   assert.equal(activeDeal(context).retainedPreferences.motion.value, "liked");
-  assert.equal(activeDeal(context).sessionRecommendation.productHandle, "12-dual-comfort-hybrid");
+  assert.equal(activeDeal(context).sessionRecommendation.productHandle, "12-inch-dual-comfort-mattress");
   assertRejectedNotRendered(context, third.outcome);
   assert(!/ultra-plush|topper/i.test(third.outcome.reply));
 
   const fourth = await runTurn(context, "I didn't like that one.", new Date(start.getTime() + 180_000));
   context = fourth.context;
   assert.equal(fourth.plan.taskType, "shopper_feedback");
-  assert(rejectedHandles(context).includes("12-dual-comfort-hybrid"));
+  assert(rejectedHandles(context).includes("12-inch-dual-comfort-mattress"));
   assert.equal(activeDeal(context).pendingCommitment.type, "find_alternative");
 
   const fifth = await runTurn(context, "Yes.", new Date(start.getTime() + 240_000));
   context = fifth.context;
   assert.equal(fifth.plan.taskType, "alternative_resolution");
   assert(fifth.plan.interpretedActs.some((act) => act.type === "accept_commitment"));
-  assert.equal(activeDeal(context).sessionRecommendation.productHandle, "14-hybrid");
+  assert.equal(activeDeal(context).sessionRecommendation.productHandle, "14-inch-dual-comfort-mattress");
   assert.equal(activeDeal(context).desiredDirection.feel, "softer");
   assert.equal(activeDeal(context).retainedPreferences.motion.value, "liked");
   assertRejectedNotRendered(context, fifth.outcome);
@@ -245,9 +245,9 @@ async function main() {
   const tenth = await runTurn(context, "Recommend me any other mattress but the All Foam.", new Date(start.getTime() + 540_000));
   context = tenth.context;
   assert.equal(tenth.plan.taskType, "alternative_resolution");
-  assert.equal(activeDeal(context).sessionRecommendation.productHandle, "14-hybrid");
-  assert(!tenth.outcome.products.some((item) => item.handle === "12-all-foam-mattress"));
-  assert(!tenth.outcome.actions.some((item) => item?.payload?.handle === "12-all-foam-mattress"));
+  assert.equal(activeDeal(context).sessionRecommendation.productHandle, "14-inch-dual-comfort-mattress");
+  assert(!tenth.outcome.products.some((item) => item.handle === "12-inch-memory-foam-mattress"));
+  assert(!tenth.outcome.actions.some((item) => item?.payload?.handle === "12-inch-memory-foam-mattress"));
   assert(!/recommend(?:ed|ation)?(?: is|:)?.*all foam/i.test(tenth.outcome.reply));
   assertRejectedNotRendered(context, tenth.outcome);
 
@@ -278,7 +278,7 @@ async function main() {
     stateDelta: quality.stateDelta,
   }, null, 2));
 
-  const badProduct = product("12-all-foam-mattress", "12-inch All Foam Mattress");
+  const badProduct = product("12-inch-memory-foam-mattress", "12-inch Memory Foam Mattress");
   const badGate = validateResponseConsistency({
     reply: "Here is the product you asked me not to recommend.",
     products: [badProduct],
@@ -287,16 +287,16 @@ async function main() {
     factPack: tenth.outcome.factPack,
   });
   assert.equal(badGate.ok, false);
-  assert(badGate.violations.includes("rejected_product_card:12-all-foam-mattress"));
+  assert(badGate.violations.includes("rejected_product_card:12-inch-memory-foam-mattress"));
   const badProseGate = validateResponseConsistency({
-    reply: "I recommend the 12-inch All Foam Mattress as your best option.",
+    reply: "I recommend the 12-inch Memory Foam Mattress as your best option.",
     products: [],
     actions: [],
     plan: tenth.plan,
     factPack: tenth.outcome.factPack,
   });
   assert.equal(badProseGate.ok, false);
-  assert(badProseGate.violations.includes("rejected_product_recommendation:12-all-foam-mattress"));
+  assert(badProseGate.violations.includes("rejected_product_recommendation:12-inch-memory-foam-mattress"));
   const badQuality = buildAskSnoozerQualityTrace({
     traceId: "feedback-quality-bad",
     sessionId: "feedback-quality-bad",
@@ -316,8 +316,8 @@ async function main() {
   reconsiderContext = (await runTurn(reconsiderContext, "The All Foam was too firm.", start)).context;
   const reconsidered = await runTurn(reconsiderContext, "Actually, show me the All Foam again.", new Date(start.getTime() + 60_000));
   assert.equal(reconsidered.plan.taskType, "reconsider_product");
-  assert.equal(activeDeal(reconsidered.context).activeProductHandle, "12-all-foam-mattress");
-  assert(!rejectedHandles(reconsidered.context).includes("12-all-foam-mattress"));
+  assert.equal(activeDeal(reconsidered.context).activeProductHandle, "12-inch-memory-foam-mattress");
+  assert(!rejectedHandles(reconsidered.context).includes("12-inch-memory-foam-mattress"));
 
   let expiryContext = initialContext({ quote: false });
   expiryContext = (await runTurn(expiryContext, "The All Foam was too firm.", start)).context;

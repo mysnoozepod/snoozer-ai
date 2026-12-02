@@ -1,3 +1,4 @@
+const { motionBasesFor } = require("../shared/merchandising.mjs");
 const HUD_SAFE_PAGE_ROUTES = Object.freeze({
   assessment: "/pages/snooze-assessment",
   booking: "/pages/booking-a-snooze-session",
@@ -8,7 +9,7 @@ const HUD_SAFE_COLLECTION_ROUTES = Object.freeze({
 });
 
 const HUD_SAFE_PRODUCT_ROUTES = Object.freeze({
-  adjustableBase: "/products/premium-motion-adjustable-base",
+  ...Object.fromEntries([...motionBasesFor("standard"), ...motionBasesFor("split_head")].map(({ handle }) => [handle, `/products/${handle}`])),
 });
 
 const HUD_HREF_ALIASES = Object.freeze({

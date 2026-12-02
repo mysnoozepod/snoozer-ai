@@ -65,7 +65,7 @@ async function run() {
 
   const manifest = manifestModule.DEVICE_REGISTRY_MANIFEST;
 
-  assert.equal(Object.keys(manifest).length, 9, "locked manifest should contain nine devices");
+  assert.equal(Object.keys(manifest).length, 10, "locked manifest should contain ten configured devices");
   assert.equal(manifest["checkout-01"].checkoutAuthority, true);
   assert.equal(manifest["pod-3-ipad-01"].defaultRoute, "/pod/pod-3");
   assert.equal(manifest["sleep-essentials-01"].zoneId, "sleep-essentials-zone");

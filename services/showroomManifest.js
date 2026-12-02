@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { revision, showroomProducts, showroomPods, motionBasesFor } = require("../shared/merchandising.mjs");
 
 const SHOWROOM_MANIFEST_PATH = path.join(__dirname, "..", "data", "showroom-manifest.v1.json");
 
@@ -73,7 +74,7 @@ function validateShowroomManifest(manifest) {
     assert(typeof pod.podId === "string" && pod.podId.trim(), "each pod.podId is required");
     assert(typeof pod.name === "string" && pod.name.trim(), `pod ${pod.podId} needs name`);
     assert(typeof pod.mattressHandle === "string" && productHandles.has(pod.mattressHandle), `pod ${pod.podId} has unknown mattressHandle`);
-    assert(typeof pod.baseHandle === "string" && productHandles.has(pod.baseHandle), `pod ${pod.podId} has unknown baseHandle`);
+    assert(pod.baseHandle === null || productHandles.has(pod.baseHandle), `pod ${pod.podId} has unknown baseHandle`);
     assert(typeof pod.baseTypeKey === "string" && pod.baseTypeKey.trim(), `pod ${pod.podId} needs baseTypeKey`);
     assert(typeof pod.defaultSize === "string" && pod.defaultSize.trim(), `pod ${pod.podId} needs defaultSize`);
     assert(typeof pod.defaultMotionKey === "string" && pod.defaultMotionKey.trim(), `pod ${pod.podId} needs defaultMotionKey`);
@@ -118,7 +119,40 @@ function loadShowroomManifest(options = {}) {
     throw createManifestError("manifest is not valid JSON", error);
   }
 
-  const manifest = validateShowroomManifest(parsed);
+  const foam = showroomProducts.find((p) => p.family === "foam");
+  const dual = showroomProducts.find((p) => p.family === "dual");
+  const hybrid = showroomProducts.find((p) => p.family === "hybrid");
+  const manifest = validateShowroomManifest({
+    ...parsed,
+    version: revision,
+    products: showroomProducts,
+    pods: showroomPods,
+    assessmentSchema: {
+      ...parsed.assessmentSchema,
+      sizes: [...parsed.assessmentSchema.sizes, "Cal King"],
+      motionModes: parsed.assessmentSchema.motionModes.map((mode) => ({
+        ...mode,
+        requiresDualComfort: false,
+        allowedSizes: mode.key === "full_split" ? ["King"] : mode.key === "half_split"
+          ? ["Queen", "King", "Cal King"] : [...mode.allowedSizes, "Cal King"],
+      })),
+    },
+    recommendationRules: {
+      ...parsed.recommendationRules,
+      primaryMattressRules: [
+        { when: { firmness: ["firm"] }, pickHandle: dual.handle, reasonKey: "adjustable_comfort_choices" },
+        { when: { position: ["side"] }, pickHandle: foam.handle, reasonKey: "compare_foam_feel" },
+        { defaultHandle: hybrid.handle, reasonKey: "compare_hybrid_feel" },
+      ],
+      baseRules: [
+        { when: { motionKey: ["half_split"] }, pickHandle: motionBasesFor("split_head")[0].handle },
+        { when: { motionKey: ["standard"] }, pickHandle: motionBasesFor("standard")[0].handle },
+        { when: { baseType: ["adjustable"] }, pickHandle: motionBasesFor("standard")[0].handle },
+      ],
+      podScoreBoosts: parsed.recommendationRules.podScoreBoosts.filter((rule) =>
+        !["split_requires_dual", "firmness_firm_match", "back_or_stomach_support", "side_sleeper_pressure_relief"].includes(rule.reasonKey)),
+    },
+  });
   cache = { mtimeMs: stat.mtimeMs, manifest };
   return manifest;
 }
@@ -127,7 +161,16 @@ function resolveShowroomPodContext(value, manifest = loadShowroomManifest()) {
   const id = String(value ?? "").trim().toLowerCase().replace(/^pod-/, "");
   if (!/^\d+$/.test(id)) return null;
   const pod = manifest?.pods?.find((entry) => entry.active !== false && String(entry.podId) === id);
-  return pod ? { podId: `pod-${id}`, name: pod.name, displayMattressHandle: pod.mattressHandle } : null;
+  if (!pod) return null;
+  return {
+    podId: `pod-${id}`, name: pod.name, displayMattressHandle: pod.mattressHandle,
+    ...(pod.geometry ? {
+      mattressProductGid: pod.mattressProductGid, mattressVariantGid: pod.mattressVariantGid,
+      mattressTitle: pod.mattressTitle, baseHandle: pod.baseHandle, baseProductGid: pod.baseProductGid, baseVariantGid: pod.baseVariantGid,
+      baseTitle: pod.displayedIn.baseLabel, displayedSize: pod.displayedIn.size, geometry: pod.geometry,
+      firmnessLabels: pod.displayedIn.firmnessLabels, hasAdjustableBase: pod.hasAdjustableBase, quoteReadiness: pod.quoteReadiness,
+    } : {}),
+  };
 }
 
 module.exports = {

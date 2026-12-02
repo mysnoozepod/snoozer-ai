@@ -80,6 +80,7 @@ export const DEVICE_REGISTRY_MANIFEST = Object.freeze({
   "pod-3-ipad-01": makePodDevice(3),
   "pod-4-ipad-01": makePodDevice(4),
   "pod-5-ipad-01": makePodDevice(5),
+  "pod-6-ipad-01": makePodDevice(6),
 
   "ask-snoozer-01": {
     deviceId: "ask-snoozer-01",

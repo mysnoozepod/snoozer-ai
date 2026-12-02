@@ -15,6 +15,7 @@
 //   - ASSESSMENT_TABLE         DynamoDB table where /assessment saves shopper answers
 //   - RECS_LIMIT               number of handles to return (default 4)
 
+const { showroomProducts } = require("../shared/merchandising.mjs");
 const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
 const { DynamoDBDocumentClient, GetCommand } = require("@aws-sdk/lib-dynamodb");
 
@@ -26,20 +27,7 @@ const ddbDoc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }
   marshallOptions: { removeUndefinedValues: true },
 });
 
-// Canonical handles (single source of truth for deterministic mapping)
-const HANDLES = {
-  mattresses: {
-    dualComfort: "12-dual-comfort-hybrid",
-    hybrid14: "14-hybrid",
-    allFoam12: "12-all-foam-mattress",
-    allFoam10: "10-all-foam-mattress",
-  },
-  bases: {
-    adjustable: "premium-motion-adjustable-base",
-    storage: "storage-base",
-    platform: "platform-base",
-  },
-};
+const mattresses = showroomProducts.filter((product) => product.catalogType === "mattress");
 
 function log(event, data) {
   try {
@@ -120,74 +108,15 @@ function buildHints(sig) {
   return hints.slice(0, 6);
 }
 
-/**
- * Deterministic mattress handle choice:
- * - Back/stomach or back pain -> Hybrid14 (support)
- * - Side -> AllFoam12 (pressure relief)
- * - Else -> Hybrid14 default
- *
- * Cooling/motion does NOT change the handle here (that belongs in pod/base guidance),
- * but it can affect ordering (Dual Comfort appears earlier for motion/cooling shoppers).
- */
-function pickPrimaryMattress(sig) {
-  if (sig.pos.includes("stomach")) return HANDLES.mattresses.hybrid14;
-  if (sig.pos.includes("back")) return HANDLES.mattresses.hybrid14;
-  if (sig.hasBackPain) return HANDLES.mattresses.hybrid14;
-  if (sig.pos.includes("side")) return HANDLES.mattresses.allFoam12;
-  return HANDLES.mattresses.hybrid14;
-}
-
-function buildDeterministicHandles(sig) {
-  const primary = pickPrimaryMattress(sig);
-
-  // Secondary logic:
-  // - If motion control matters, Dual Comfort is a strong second option.
-  // - If cooling matters, Dual Comfort often markets cooling better than all-foam.
-  // - Otherwise, provide the opposite feel family as a comparison.
-  const candidates = [];
-
-  // Always start with primary
-  candidates.push(primary);
-
-  // Motion/cooling bias
-  if (sig.wantsMotionControl || sig.hot) candidates.push(HANDLES.mattresses.dualComfort);
-
-  // Comparison mattress
-  if (primary === HANDLES.mattresses.hybrid14) {
-    candidates.push(HANDLES.mattresses.allFoam12);
-    candidates.push(HANDLES.mattresses.allFoam10);
-  } else {
-    candidates.push(HANDLES.mattresses.hybrid14);
-    candidates.push(HANDLES.mattresses.dualComfort);
-  }
-
-  // Dedupe while keeping order
-  const out = [];
-  const seen = new Set();
-  for (const h of candidates) {
-    if (!h || seen.has(h)) continue;
-    seen.add(h);
-    out.push(h);
-  }
-
-  return out;
+function buildDeterministicHandles(signals) {
+  const preferredFamily = signals.pos.includes("side") ? "foam" : "hybrid";
+  const preferred = mattresses.filter((item) => item.family === preferredFamily);
+  const alternatives = mattresses.filter((item) => item.family !== preferredFamily);
+  return [...preferred, ...alternatives].map((item) => item.handle);
 }
 
 function asProduct(handle, rank) {
-  // Keep this intentionally lightweight: handle + title only.
-  // No prices, no images, no Shopify fetch. That belongs elsewhere.
-  const title =
-    handle === HANDLES.mattresses.dualComfort
-      ? '12" Dual Comfort Hybrid'
-      : handle === HANDLES.mattresses.hybrid14
-      ? '14" Hybrid'
-      : handle === HANDLES.mattresses.allFoam12
-      ? '12" All Foam Mattress'
-      : handle === HANDLES.mattresses.allFoam10
-      ? '10" All Foam Mattress'
-      : handle;
-
-  return { handle, title, rank };
+  return { handle, title: mattresses.find((item) => item.handle === handle)?.title || handle, rank };
 }
 
 /**

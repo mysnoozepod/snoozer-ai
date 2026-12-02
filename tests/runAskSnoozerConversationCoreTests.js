@@ -628,7 +628,7 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
   const conflicting = {
     activeJourney: {
       currentPod: { podId: "pod-4", displayMattressHandle: "untrusted-override" },
-      restTestState: { currentPod: "pod-4", productHandle: "12-all-foam-mattress", ratings: { comfort: 5, pressureRelief: 5 }, observations: ["uncomfortable"] },
+      restTestState: { currentPod: "pod-4", productHandle: "12-inch-dual-comfort-mattress", ratings: { comfort: 5, pressureRelief: 5 }, observations: ["uncomfortable"] },
     },
   };
   const clarified = await runSnoozerConversationCore({
@@ -636,7 +636,7 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
     runtime: async (request) => {
       const supplied = JSON.parse(request.input[0].content);
       assert.equal(supplied.journey.restTest.requiresClarification, true);
-      assert.equal(supplied.journey.currentPod.displayMattressHandle, "12-all-foam-mattress");
+      assert.equal(supplied.journey.currentPod.displayMattressHandle, "12-inch-dual-comfort-mattress");
       assert.match(request.instructions, /exactly one focused question/);
       return {
         text: finalResponse({

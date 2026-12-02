@@ -1,4 +1,5 @@
 const { loadShowroomManifest } = require("./showroomManifest");
+const { configurationSize, productFor, motionBasesFor, setupGeometry } = require("../shared/merchandising.mjs");
 
 function createResolverError(code, message, statusCode = 400) {
   const error = new Error(message);
@@ -214,11 +215,11 @@ function normalizeAssessment(inputAssessment, manifest) {
 
   if (motionKey === "full_split" && size !== "King") {
     warnings.push("Full Split Motion is only available in King setups.");
-    motionKey = size === "Queen" ? "half_split" : "standard";
+    motionKey = "none";
   }
 
-  if (motionKey === "half_split" && size !== "Queen" && size !== "King") {
-    warnings.push("Half Split Motion is only available in Queen or King sizes.");
+  if (motionKey === "half_split" && !["Queen", "King", "Cal King"].includes(size)) {
+    warnings.push("Split Head Motion is available for Queen, King and Cal King configurations.");
     motionKey = "standard";
   }
 
@@ -313,27 +314,37 @@ function matchesPod(podContext, match = {}, state) {
 
 function choosePrimaryMattress(normalizedAssessment, manifest) {
   const rules = manifest.recommendationRules.primaryMattressRules || [];
+  const size = configurationSize(normalizedAssessment.size, normalizedAssessment.motionKey);
+  const fits = (handle) => productFor(handle)?.variants.some((variant) => variant.size === size);
   for (const rule of rules) {
-    if (rule.defaultHandle) {
+    if (rule.defaultHandle && fits(rule.defaultHandle)) {
       return { handle: rule.defaultHandle, reasonKey: rule.reasonKey || "default_support" };
     }
 
-    if (matchesWhen(rule.when, normalizedAssessment)) {
+    if (rule.pickHandle && fits(rule.pickHandle) && matchesWhen(rule.when, normalizedAssessment)) {
       return { handle: rule.pickHandle, reasonKey: rule.reasonKey || "rule_match" };
     }
   }
 
-  throw createResolverError("E_RULES_PRIMARY", "unable to choose primary mattress", 500);
+  const candidates = manifest.products.filter((product) => product.catalogType === "mattress");
+  const match = candidates.find((product) => fits(product.handle));
+  return { handle: (match || candidates[0]).handle, reasonKey: match ? "exact_size_candidate" : "verify_configuration" };
 }
 
 function chooseBaseHandle(normalizedAssessment, manifest) {
+  if (normalizedAssessment.motionKey === "full_split") {
+    return { handle: null, reasonKey: "exact_split_king_component_mapping_unverified" };
+  }
+  const size = configurationSize(normalizedAssessment.size, normalizedAssessment.motionKey);
+  const allowed = motionBasesFor(setupGeometry(size));
   const rules = manifest.recommendationRules.baseRules || [];
   for (const rule of rules) {
-    if (matchesWhen(rule.when, normalizedAssessment)) {
+    if (allowed.some(({ handle }) => handle === rule.pickHandle) &&
+      productFor(rule.pickHandle)?.variants.some((variant) => variant.size === size) && matchesWhen(rule.when, normalizedAssessment)) {
       return { handle: rule.pickHandle || null, reasonKey: rule.reasonKey || "rule_match" };
     }
   }
-  return { handle: null, reasonKey: "requested_no_base" };
+  return { handle: null, reasonKey: normalizedAssessment.baseType === "adjustable" ? "exact_base_size_unavailable" : "requested_no_base" };
 }
 
 function scorePods(normalizedAssessment, manifest, productMap, derivedState) {
@@ -343,7 +354,8 @@ function scorePods(normalizedAssessment, manifest, productMap, derivedState) {
     .filter((pod) => pod.active !== false)
     .map((pod) => {
       const podContext = getPodContext(pod, productMap);
-      let score = 0;
+      const requestedGeometry = normalizedAssessment.motionKey;
+      let score = requestedGeometry !== "none" && podContext.motionKey === requestedGeometry ? 160 : 0;
       const reasonKeys = [];
 
       for (const rule of rules) {
@@ -434,6 +446,10 @@ async function resolveRecommendation(input = {}) {
     defaultSize: pod.defaultSize,
     defaultMotionKey: pod.defaultMotionKey,
     displayedIn: pod.displayedIn,
+    geometry: pod.geometry,
+    mattressVariantGid: pod.mattressVariantGid,
+    baseVariantGid: pod.baseVariantGid,
+    quoteReadiness: pod.quoteReadiness,
     tags: pod.tags,
     hasAdjustableBase: podContext.hasAdjustableBase,
   }));

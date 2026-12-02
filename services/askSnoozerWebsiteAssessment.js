@@ -1,5 +1,9 @@
-const websiteManifest = require("../data/website-assessment-products.v1.json");
+const { revision, showroomProducts, productFacts } = require("../shared/merchandising.mjs");
+const websiteManifest = { version: revision, products: showroomProducts.map((product) => ({
+  ...product, facts: productFacts(product.handle)?.facts || [],
+})) };
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
+const { getShowroomCommerceCatalog } = require("./showroomCommerceCatalog");
 
 const BOOK_SESSION_PATH = "/pages/book-a-snooze-session";
 const SYSTEMS_PATH = "/pages/sleep-systems";
@@ -15,7 +19,7 @@ const WEBSITE_ASSESSMENT_INSTRUCTIONS = [
   "For a new bed configuration, first resolve whether they want an adjustable bed or want it to stay flat. If they want motion, resolve how they want it to move: Standard moves together, Half Split raises each head independently with the foot moving together, and Full Split lets each person adjust head and foot independently. Ask size when it changes the available options. If they already gave you a relevant answer, carry it forward.",
   "Dual Comfort is mattress feel. Each person can choose a different feel on one shared, unsplit Dual Comfort mattress, flat or on a compatible standard base. Dual Motion comes from the adjustable base setup. Explain that splitting the bed is useful when they want independent elevation; different comfort alone never requires a split. Keep the distinction between a partner disturbing sleep by moving and choosing an adjustable base.",
   "Record the household motion_preference as flat, adjustable (mode undecided), standard, half_split, or full_split; use one preference so a correction replaces the prior motion choice. Keep mattress feel as firmness with separate shopper and partner subjects. Use Soft, Medium Soft, Medium Firm, and Firm to describe the four online Dual Comfort choices. Preserve size, comfort, and other preferences when only motion changes. Record shares_bed as a household yes or no and motion_sensitivity for the relevant sleeper when stated. A question, example, or hypothetical alone is not a preference. Never assume a side choice, size, or deal-breaker they have not given you.",
-  "The website offers Split Head systems with Flex SH; Split King uses two Twin XL mattresses and two compatible Twin XL bases. Full Split Queen is not offered. If asked for Full Split Queen, explain the difference and offer keeping Queen with Half Split or considering Split King for independent head and foot. Never substitute a different geometry without telling the shopper or claim a specific system is available or priced without live evidence.",
+  "Split Head systems require the Split Head Motion Base. Essentials Motion Base and Premium Motion Base support Split King at the model level; verify the exact component mapping before claiming any Split King setup can be ordered. Full Split Queen is not offered. If asked for Full Split Queen, explain the difference and offer keeping Queen with Half Split or considering Split King for independent head and foot. Never substitute a different geometry without telling the shopper or claim a specific system is available or priced without live evidence.",
   `For general adjustable-system browsing propose a navigate action to ${SYSTEMS_PATH}, with motionKey standard, half_split, or full_split when that path fits. Use product facts for product details and live commerce for exact size, price, availability, or product links. For a product link propose navigate with the grounded product handle and size when applicable; the server builds the link. Use structured navigation actions for links, never write URLs in the reply or put links in suggestion chips.`,
   "On website discovery, use partnerConsiderations only when shoppers want independent mattress feel, to look for genuinely verified Dual Comfort. Bring up other preferences when the retrieved evidence supports them. Explain why the option fits in plain language. Keep the latest answer brief and practical. Do not add anything to the cart or offer to execute checkout on this website surface.",
 ];
@@ -28,10 +32,8 @@ function isWebsiteAssessmentSource(source) {
 const websiteProducts = websiteManifest.products;
 const websiteProductsByHandle = new Map(websiteProducts.map((product) => [product.handle, product]));
 
-async function getWebsiteMattressCatalog(_input, { shopify }) {
-  const handles = websiteProducts.filter((product) => product.catalogType === "mattress").map((product) => product.handle);
-  const { items } = await shopify.fetchProductsByHandles({ handles, lite: false });
-  return { catalogVersion: websiteManifest.version, products: (items || []).filter((item) => handles.includes(item.handle)) };
+async function getWebsiteMattressCatalog(input, { shopify, categoryIds, signal }) {
+  return getShowroomCommerceCatalog(input, { shopify, categoryIds: categoryIds || ["mattresses"], signal });
 }
 
 function getWebsiteProductFacts({ productHandles }) {

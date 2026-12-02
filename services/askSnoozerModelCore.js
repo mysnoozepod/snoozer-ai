@@ -8,6 +8,7 @@ const { snoozerConversationModelSchema, validateConversationResponse } = require
 const { conversationToolDefinitions, executeConversationTool, groundedHandlesFromToolResult, WEBSITE_TOOL_NAMES } = require("./askSnoozerConversationTools");
 const { compactConversationState, existingReferenceHandles, normalizedConversationHistory } = require("./askSnoozerConversationState");
 const { buildCartAction } = require("./askSnoozerConfigurationQuote");
+const historicalShowroom = require("../data/showroom-manifest.v1.json");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
 const {
   WEBSITE_ASSESSMENT_INSTRUCTIONS,
@@ -197,6 +198,7 @@ function recentRestTestFeedback(activeJourney) {
 function journeyReferenceHandles(journey = {}) {
   return unique([
     journey.currentPod?.displayMattressHandle,
+    journey.currentPod?.baseHandle,
     journey.restTest?.productHandle,
     ...(journey.priorRestTests || []).map((test) => test.productHandle),
   ]);
@@ -219,6 +221,12 @@ function buildConversationEnvelope({
     .filter((item) => item?.active !== false)
     .map((item) => ({ handle: item.handle, title: item.title, category: item.catalogType }));
   const currentProduct = websiteAssessment && approvedProducts.find((item) => item.handle === clean(websiteProductHandle));
+  const recorded = new Set(journeyReferenceHandles({
+    restTest: activeJourney.restTestState,
+    priorRestTests: recentRestTestFeedback(activeJourney),
+  }));
+  const historicalProducts = historicalShowroom.products.filter((product) => recorded.has(product.handle))
+    .map(({ handle, title }) => ({ handle, title }));
   return {
     version: CONVERSATION_CORE_VERSION,
     shopperMessage: clean(message).slice(0, 1800),
@@ -240,6 +248,7 @@ function buildConversationEnvelope({
       }),
     },
     approvedProducts,
+    ...(historicalProducts.length ? { historicalProducts } : {}),
     ...(currentProduct ? { websitePage: { productHandle: currentProduct.handle } } : {}),
     preparedEvidence,
   };
@@ -260,7 +269,10 @@ function buildCoreInstructions(websiteAssessment) {
       "Conversation tools are read-only evidence sources. They never add to cart, check out, change a profile, or operate showroom hardware. Actions in the response are proposals that require server validation and shopper confirmation; never claim a proposed action already happened.",
     ]),
     "Use conversationState to resolve grounded references such as those two, the first one, the other mattress, the cheaper option, and that setup.",
-    "When recommendations are requested and candidates do not exist, call discover_products. Missing handles require discovery, not failure.",
+    "When recommendations are requested and candidates do not exist, call discover_products using the appropriate productCategory. Rank only mattresses for suitability. Missing handles require discovery.",
+    "Use verified currentPod size, geometry, firmness labels and branded base to describe a physical test. Pod 5 is a display with unverified exact components; do not promise its price or cartability. Pod 6 is mattress only.",
+    "Separate comfort feel and base movement. Split Head requires the Split Head Motion Base. Standard and Split King use the Essentials or Premium families subject to exact verified options. Head tilt is separate from head elevation. Use branded names and check live commerce before quoting.",
+    "Use a modular Dual Comfort label to explain verified separate feel choices. Specific interchangeable parts, coil or foam layers, material performance, and vendor fulfillment require explicit evidence in the current fact tool. A product name or a modular label alone does not verify those details.",
     "discover_products already returns approved candidates, verified product facts when available, and live commerce cards for the requested size. Do not repeat those reads unless a required fact is actually missing.",
     "Treat discover_products curatedAttributes, matchReasons, and commerce fields as verified grounding. An optional product-document limitation restricts unsupported details; it does not erase an otherwise approved, eligible product.",
     "If discover_products returns products, do not claim that no eligible or verified products were found. Recommend from the verified fields that are present and clearly leave missing details unknown.",
@@ -936,7 +948,13 @@ async function runSnoozerConversationCore({
     context?.canonicalRecommendation?.primaryMattressHandle,
   ] : [];
   const skipPreparedProductEvidence = !websiteAssessment && (clarifyRestTest || isSessionProcessGuidance(message));
+  const asksAboutDisplay = /\b(?:pod\s*-?\s*[1-6]|(?:am|are) (?:i|we) testing|this (?:pod|exact setup)|which (?:base|mattress) is installed|moved to)\b/i.test(message);
+  const referencedPod = asksAboutDisplay && !websiteAssessment
+    ? resolveShowroomPodContext(context?.activeJourney?.currentPod?.podId, manifest) : null;
   const preparedHandles = websiteAssessment ? [] : unique([
+    referencedPod?.displayMattressHandle,
+    referencedPod?.baseHandle,
+    referencedPod ? context?.activeJourney?.restTestState?.productHandle : null,
     ...existingReferenceHandles(context),
     ...canonicalRecommendationHandles,
     ...mentionedApprovedHandles(message, manifest),
@@ -944,7 +962,12 @@ async function runSnoozerConversationCore({
     .filter((handle) => historicalProductRecall || !rejected.has(handle))
     .slice(0, skipPreparedProductEvidence ? 0 : 4);
   const activeSize = preparedSize(message, context);
-  const activeConfiguration = preparedConfiguration(message, context, manifest, preparedHandles);
+  const requestsDisplayQuote = referencedPod?.baseHandle && /\b(?:quote|add|price|buy|order)\b/i.test(message)
+    && /\b(?:this|exact|pod)\b/i.test(message) && !mentionedApprovedHandles(message, manifest).length;
+  const activeConfiguration = requestsDisplayQuote ? {
+    mattressHandle: referencedPod.displayMattressHandle, baseHandle: referencedPod.baseHandle,
+    size: referencedPod.displayedSize, motionKey: { split_head: "half_split", split_king: "full_split", standard: "standard" }[referencedPod.geometry],
+  } : preparedConfiguration(message, context, manifest, preparedHandles);
   let preparedEvidence = [];
   if (preparedHandles.length) {
     const preparedStartedAt = Date.now();
@@ -970,6 +993,8 @@ async function runSnoozerConversationCore({
   const preModelMs = Date.now() - startedAt;
   const envelope = buildConversationEnvelope({ message, context, history, manifest, preparedEvidence, websiteAssessment, websiteProductHandle });
   const journeyHandles = journeyReferenceHandles(envelope.journey);
+  const validationManifest = envelope.historicalProducts?.length
+    ? { ...manifest, products: [...manifest.products, ...envelope.historicalProducts] } : manifest;
   const input = [{ role: "user", content: JSON.stringify(envelope) }];
   const modelCalls = [];
   let toolRounds = 0;
@@ -1040,7 +1065,7 @@ async function runSnoozerConversationCore({
         rejectedProductHandles: compactConversationState(context).rejectedProductHandles,
         successfulTools: toolResults.filter((result) => result.ok).map((result) => result.name),
         successfulToolResults: toolResults.filter((result) => result.ok),
-        manifest,
+        manifest: validationManifest,
         websiteAssessment,
       };
       finalValidation = validateConversationResponse(response.text, validationOptions);
@@ -1164,7 +1189,7 @@ async function runSnoozerConversationCore({
         status: validated.fallback.used ? "fallback" : "answered",
         ...validated,
         products: productResult.products,
-        actions: websiteAssessment
+        actions: requestsDisplayQuote && referencedPod.quoteReadiness === "blocked_missing_exact_variants" ? [] : websiteAssessment
           ? websiteNavigationActions(validated.actionProposals, toolResults)
           : validatedActions(validated, toolResults, message),
         ...(websiteAssessment ? { chips: validated.chips.filter((chip) => chip.type === "prompt" && !chip.target) } : {}),

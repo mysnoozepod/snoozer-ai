@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/useStore";
 import { getShopperId } from "@/state/sessionStore";
+import { motionBasesFor, productFor } from "../../../shared/merchandising.mjs";
 import { resolveApprovedVariant } from "@/lib/cart/variantResolution.mjs";
 import {
   classifyCoreCartState,
@@ -180,13 +181,21 @@ function safeVariantId(variant) {
   return id;
 }
 
-function motionAvailabilityForSelection(size, isDualComfort) {
+const splitHeadBase = motionBasesFor("split_head")[0];
+const standardBases = motionBasesFor("standard");
+
+function baseForBuild(baseType, motionType, chosen) {
+  if (baseType !== "adjustable") return getBaseHandleForType(baseType);
+  return motionType === "half_split" ? splitHeadBase.handle : chosen;
+}
+
+function motionAvailabilityForSelection(size) {
   const isQueen = size === "Queen";
   const isKing = size === "King";
 
   return {
     standard: true,
-    half_split: Boolean(isDualComfort && (isQueen || isKing)),
+    half_split: isQueen || isKing || size === "Cal King",
     full_split: Boolean(isKing),
   };
 }
@@ -208,6 +217,7 @@ function isSplitMotion(motionType) {
 }
 
 export function inferBaseTypeFromPod(pod) {
+  if (pod?.baseTypeKey) return pod.baseTypeKey;
   const handle = lower(pod?.baseHandle);
   const label = lower(pod?.displayedIn?.baseLabel);
   const motion = lower(pod?.displayedIn?.motion);
@@ -226,6 +236,7 @@ export function inferBaseTypeFromPod(pod) {
 }
 
 export function inferMotionTypeFromPod(pod) {
+  if (["half_split", "full_split", "standard"].includes(pod?.defaultMotionKey)) return pod.defaultMotionKey;
   const motion = lower(pod?.displayedIn?.motion);
   if (motion.includes("full split")) return "full_split";
   if (motion.includes("half split")) return "half_split";
@@ -283,7 +294,7 @@ function readAssessmentValue(assessment, ...keys) {
 }
 
 function normalizeSizeChoice(value) {
-  const raw = String(value || "").trim();
+  const raw = String(value || "").trim().replace(/^Split (?:Head )?/i, "");
   return SIZE_OPTIONS.includes(raw) ? raw : "";
 }
 
@@ -654,7 +665,7 @@ function subtitleForMotion(option) {
     case "standard":
       return "One-piece movement";
     case "half_split":
-      return "Split head, shared foot";
+      return `Split head, shared foot · requires ${splitHeadBase.title}`;
     case "full_split":
       return "Independent sides";
     default:
@@ -667,7 +678,7 @@ function titleForMotion(option) {
     case "standard":
       return "Standard Motion";
     case "half_split":
-      return "Half Split";
+      return "Split Head";
     case "full_split":
       return "Full Split / Split King";
     default:
@@ -677,7 +688,7 @@ function titleForMotion(option) {
 
 function disabledReasonForMotion(option, size, isDualComfort) {
   if (option === "half_split") {
-    return "Dual Comfort Queen or King only.";
+    return "Split Head is available for Queen, King or Cal King setups.";
   }
   if (option === "full_split") {
     return "King only.";
@@ -1075,9 +1086,13 @@ export default function PodBuilder({
     onBuildStepChange?.(stepKey);
   }, [requestedNormalizedStepKey, stepKey, onBuildStepChange]);
 
+  const [standardBaseHandle, setStandardBaseHandle] = useState(() => {
+    const saved = compatibleSavedBuild?.standardBaseHandle || activeJourneyConfiguration?.baseHandle || pod?.baseHandle;
+    return standardBases.some((base) => base.handle === saved) ? saved : standardBases[0].handle;
+  });
   const selectedBaseHandle = useMemo(
-    () => (baseType === "none" ? null : getBaseHandleForType(baseType) || null),
-    [baseType]
+    () => baseForBuild(baseType, motionType, standardBaseHandle),
+    [baseType, motionType, standardBaseHandle]
   );
 
   useEffect(() => {
@@ -1092,6 +1107,7 @@ export default function PodBuilder({
       size,
       baseType,
       motionType,
+      standardBaseHandle,
       dcLeft,
       dcRight,
       stepKey,
@@ -1104,6 +1120,7 @@ export default function PodBuilder({
     size,
     baseType,
     motionType,
+    standardBaseHandle,
     dcLeft,
     dcRight,
     stepKey,
@@ -1156,7 +1173,7 @@ export default function PodBuilder({
     commerceInputsConfirmed && comfortConfirmed;
 
   const selectedBaseLabel =
-    baseType === "none" ? "Mattress Only" : labelFor(BASE_OPTIONS_UI, baseType, "Mattress Only");
+    baseType === "none" ? "Mattress Only" : productFor(selectedBaseHandle)?.title || labelFor(BASE_OPTIONS_UI, baseType, "Motion Base");
   const selectedMotionLabel = titleForMotion(motionType);
   const mattressLabel = mattressProduct?.title || pod?.displayMattress || pod?.subtitle || "Mattress";
   const podLabel = useMemo(() => podLabelFor(pod), [pod]);
@@ -1207,7 +1224,8 @@ export default function PodBuilder({
       wantsBase,
     ]
   );
-  const commerceUnavailableMessage = commerceIssue?.message || "";
+  const comfortMappingPending = productFor(fixedMattressHandle)?.merchandising.configurationReadiness === "PENDING_VENDOR_CONFIGURATION_MAP";
+  const commerceUnavailableMessage = commerceIssue?.message || (comfortMappingPending ? "Ask the showroom team to verify the side comfort selections before ordering." : "");
 
   useEffect(() => {
     if (!commerceInputsConfirmed || commerceResolutionPending) return;
@@ -1239,10 +1257,10 @@ export default function PodBuilder({
   ]);
   const canAdd =
     requiredSelectionsConfirmed &&
-    commerceReady &&
+    commerceReady && !comfortMappingPending &&
     (!isDualComfort || Boolean(dcLeft && dcRight));
   const desiredCartSpecs = useMemo(() => {
-    if (!mattressMerchId) return [];
+    if (!mattressMerchId || comfortMappingPending) return [];
     const podIdValue = String(pod?.podId ?? pod?.id ?? "").trim();
     const specs = [
       {
@@ -1628,7 +1646,7 @@ export default function PodBuilder({
     } = {}) => {
       const nextShowMotion = nextBaseType === "adjustable";
       const nextWantsBase = nextBaseType !== "none";
-      const expectedBaseHandle = nextWantsBase ? getBaseHandleForType(nextBaseType) || null : null;
+      const expectedBaseHandle = baseForBuild(nextBaseType, nextMotionType, standardBaseHandle);
       const mattressProductReady =
         Boolean(mattressProduct) &&
         String(mattressProduct?.handle || "").trim() === String(fixedMattressHandle || "").trim();
@@ -1664,7 +1682,7 @@ export default function PodBuilder({
         size: nextSize,
       });
     },
-    [baseProduct, baseType, fixedMattressHandle, mattressProduct, motionType, size]
+    [baseProduct, baseType, fixedMattressHandle, mattressProduct, motionType, size, standardBaseHandle]
   );
 
   const setGuidedStep = useCallback(
@@ -2053,6 +2071,15 @@ export default function PodBuilder({
     if (stepKey === "motion") {
       return (
         <div className="flex h-full min-h-0 flex-col">
+          {motionType !== "half_split" ? (
+            <label className="mb-3 flex items-center gap-2 text-sm font-bold">
+              Motion base
+              <select value={standardBaseHandle} onChange={(event) => setStandardBaseHandle(event.target.value)}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2">
+                {standardBases.map((base) => <option key={base.handle} value={base.handle}>{base.title}</option>)}
+              </select>
+            </label>
+          ) : null}
           <div className="grid gap-2.5 lg:grid-cols-3">
             {MOTION_TYPES_UI.map((option) => {
               const allowed = Boolean(motionAvailability[option.value]);

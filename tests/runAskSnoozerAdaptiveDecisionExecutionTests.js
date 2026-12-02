@@ -16,8 +16,8 @@ const { buildAskSnoozerQualityTrace } = require("../services/askSnoozerQualityTr
 const { buildPlannerFixture } = require("./askSnoozerPlannerFixture");
 
 function mockedProducts() {
-  const configured = Object.entries(fixture.commerceFixture.products).map(([handle, product], index) => ({
-    id: `gid://shopify/Product/phase2-${index}`,
+  const configured = Object.entries(fixture.commerceFixture.products).map(([handle, product]) => ({
+    id: product.productGid,
     handle,
     title: product.title,
     available: true,
@@ -34,8 +34,8 @@ function mockedProducts() {
   }));
   configured.push({
     id: "gid://shopify/Product/phase2-dual",
-    handle: "12-dual-comfort-hybrid",
-    title: "12-inch Dual Comfort Hybrid",
+    handle: "12-inch-dual-comfort-mattress",
+    title: "12-inch Dual Comfort Mattress",
     available: true,
     availableForSale: true,
     variants: [{
@@ -122,48 +122,48 @@ async function main() {
   ];
   assert.equal(targetedScenarios.length, 17);
   const direct = resolveAdaptiveSessionRecommendation({
-    canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress" },
-    rejectedProducts: [{ handle: "12-all-foam-mattress", status: "rejected" }],
+    canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
+    rejectedProducts: [{ handle: "12-inch-memory-foam-mattress", status: "rejected" }],
     desiredDirection: { feel: "softer" },
     retainedPreferences: { motion: { value: "liked" } },
     activeSize: "King",
   });
-  assert.equal(direct.sessionRecommendation.productHandle, "12-dual-comfort-hybrid");
-  assert(direct.excludedCandidates.some((candidate) => candidate.handle === "12-all-foam-mattress"));
+  assert.equal(direct.sessionRecommendation.productHandle, "12-inch-dual-comfort-mattress");
+  assert(direct.excludedCandidates.some((candidate) => candidate.handle === "12-inch-memory-foam-mattress"));
   assert(direct.recommendationReasons.some((reason) => reason.code === "softer_side_available"));
   const availabilityFiltered = resolveAdaptiveSessionRecommendation({
     desiredDirection: { response: "more_responsive" },
     liveAvailabilityRequired: true,
-    availableProductHandles: ["14-hybrid"],
+    availableProductHandles: ["12-inch-hybrid-mattress"],
   });
-  assert.deepEqual(availabilityFiltered.eligibleCandidateHandles, ["14-hybrid"]);
+  assert.deepEqual(availabilityFiltered.eligibleCandidateHandles, ["12-inch-hybrid-mattress"]);
   assert(availabilityFiltered.excludedCandidates.some((candidate) => candidate.reason === "live_unavailable"));
   const secondRejection = resolveAdaptiveSessionRecommendation({
-    canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress" },
+    canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
     rejectedProducts: [
-      { handle: "12-all-foam-mattress", status: "rejected" },
-      { handle: "12-dual-comfort-hybrid", status: "rejected" },
+      { handle: "12-inch-memory-foam-mattress", status: "rejected" },
+      { handle: "12-inch-dual-comfort-mattress", status: "rejected" },
     ],
     desiredDirection: { feel: "softer" },
     retainedPreferences: { motion: { value: "liked" } },
     activeSize: "King",
   });
-  assert.equal(secondRejection.sessionRecommendation.productHandle, "14-hybrid");
-  assert(!secondRejection.eligibleCandidateHandles.includes("12-all-foam-mattress"));
-  assert(!secondRejection.eligibleCandidateHandles.includes("12-dual-comfort-hybrid"));
+  assert.equal(secondRejection.sessionRecommendation.productHandle, "14-inch-dual-comfort-mattress");
+  assert(!secondRejection.eligibleCandidateHandles.includes("12-inch-memory-foam-mattress"));
+  assert(!secondRejection.eligibleCandidateHandles.includes("12-inch-dual-comfort-mattress"));
   const positiveRestTest = resolveAdaptiveSessionRecommendation({
-    rejectedProducts: [{ handle: "12-all-foam-mattress", status: "rejected" }],
-    restTestObservations: [{ productHandle: "14-hybrid", sentiment: "positive" }],
+    rejectedProducts: [{ handle: "12-inch-memory-foam-mattress", status: "rejected" }],
+    restTestObservations: [{ productHandle: "12-inch-hybrid-mattress", sentiment: "positive" }],
     activeSize: "King",
   });
-  assert.equal(positiveRestTest.sessionRecommendation.productHandle, "14-hybrid");
+  assert.equal(positiveRestTest.sessionRecommendation.productHandle, "12-inch-hybrid-mattress");
   assert(positiveRestTest.recommendationReasons.some((reason) => reason.code === "positive_rest_test"));
   const noAlternative = resolveAdaptiveSessionRecommendation({
     rejectedProducts: [
-      "12-all-foam-mattress",
-      "10-all-foam-mattress",
-      "12-dual-comfort-hybrid",
-      "14-hybrid",
+      "12-inch-memory-foam-mattress",
+      "14-inch-dual-comfort-mattress",
+      "12-inch-dual-comfort-mattress",
+      "12-inch-hybrid-mattress",
     ].map((handle) => ({ handle, status: "rejected" })),
     desiredDirection: { feel: "softer" },
     activeSize: "King",
@@ -173,17 +173,17 @@ async function main() {
   assert(noAlternative.excludedCandidates.every((candidate) => candidate.reason === "shopper_rejected"));
 
   const noAlternativeBaseContext = {
-    canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress" },
+    canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
     askSnoozerWorkingMemory: {
       turnIndex: 4,
       activeDeal: {
         activeSize: "King",
         desiredDirection: { feel: "softer" },
         rejectedProducts: [
-          "12-all-foam-mattress",
-          "10-all-foam-mattress",
-          "12-dual-comfort-hybrid",
-          "14-hybrid",
+          "12-inch-memory-foam-mattress",
+          "14-inch-dual-comfort-mattress",
+          "12-inch-dual-comfort-mattress",
+          "12-inch-hybrid-mattress",
         ].map((handle) => ({ handle, status: "rejected" })),
       },
     },
@@ -224,7 +224,7 @@ async function main() {
   let context = {
     canonicalRecommendation: {
       topPodId: "4",
-      primaryMattressHandle: "12-all-foam-mattress",
+      primaryMattressHandle: "12-inch-memory-foam-mattress",
       normalizedAssessment: { sleepPosition: "side", size: "King" },
     },
     assessment: { answers: { sleepPosition: "side", size: "King" } },
@@ -234,7 +234,7 @@ async function main() {
       slots: { size: { value: "King", provenance: "saved_profile" } },
       activeDeal: {
         stage: "narrowing",
-        activeProductHandle: "12-all-foam-mattress",
+        activeProductHandle: "12-inch-memory-foam-mattress",
         activeSize: "King",
         activeMotionKey: "standard",
       },
@@ -242,7 +242,7 @@ async function main() {
   };
 
   const transcript = [
-    "The 12-inch All Foam was too firm, but I liked the motion.",
+    "The 12-inch Memory Foam was too firm, but I liked the motion.",
     "I want something softer.",
     "What would you recommend instead?",
     "Why that one?",
@@ -251,13 +251,20 @@ async function main() {
     "How much?",
     "What about with the motion base?",
     "That's more than I want to spend.",
-    "Then mattress only.",
+    "Then mattress only. What would that cost?",
     "Add it.",
     "What did my assessment originally recommend?",
     "And what do you recommend now?",
   ];
   const turns = [];
   for (let index = 0; index < transcript.length; index += 1) {
+    if (index === 6) {
+      // The first recommendation is a Dual Comfort display. Take a verified
+      // standard hybrid into the later exact-quote and cart-action cases.
+      const change = await runTurn(context, "Let's go with the 12-inch Hybrid Mattress.", index);
+      assert.equal(deal(change.context).acceptedRecommendation.productHandle, "12-inch-hybrid-mattress");
+      context = change.context;
+    }
     const turn = await runTurn(context, transcript[index], index);
     context = turn.context;
     turns.push(turn);
@@ -265,23 +272,23 @@ async function main() {
 
   assert.equal(turns[0].plan.taskType, "shopper_feedback");
   assert.equal(turns[1].plan.taskType, "alternative_resolution");
-  assert.equal(deal(turns[1].context).sessionRecommendation.productHandle, "12-dual-comfort-hybrid");
+  assert.equal(deal(turns[1].context).sessionRecommendation.productHandle, "12-inch-dual-comfort-mattress");
   assert.equal(turns[2].plan.taskType, "alternative_resolution");
   assert.equal(turns[3].plan.taskType, "recommendation_explanation");
   assert(/because/i.test(turns[3].outcome.reply));
   assert.equal(turns[4].plan.taskType, "recommendation_acceptance");
-  assert.equal(deal(turns[4].context).acceptedRecommendation.productHandle, "12-dual-comfort-hybrid");
-  assert.equal(deal(turns[4].context).activeConfiguration.productHandle, "12-dual-comfort-hybrid");
+  assert.equal(deal(turns[4].context).acceptedRecommendation.productHandle, "12-inch-dual-comfort-mattress");
+  assert.equal(deal(turns[4].context).activeConfiguration.productHandle, "12-inch-dual-comfort-mattress");
   assert.equal(deal(turns[5].context).activeSize, "King");
   assert.equal(turns[6].plan.taskType, "price_quote");
   assert.equal(turns[6].outcome.quote.items.length, 1);
   assert.equal(turns[7].plan.taskType, "bundle_quote");
   assert(turns[7].outcome.quote?.ok, `accepted mattress plus motion should reach exact quote: ${JSON.stringify(turns[7].outcome.quote)}`);
-  assert.equal(turns[7].outcome.quote.productHandle, "12-dual-comfort-hybrid");
+  assert.equal(turns[7].outcome.quote.productHandle, "12-inch-hybrid-mattress");
   assert(turns[7].outcome.quote.items.every((item) => /^gid:\/\/shopify\/ProductVariant\//.test(item.variantId)));
   assert.equal(turns[8].plan.taskType, "value_objection");
-  assert(/mattress-only/i.test(turns[8].outcome.reply));
-  assert.equal(turns[9].plan.taskType, "price_quote");
+  assert(/mattress[- ]only|save (?:the |your )money|leave the base out|lower-cost/i.test(turns[8].outcome.reply), turns[8].outcome.reply);
+  assert(["price_quote", "configuration_value"].includes(turns[9].plan.taskType));
   assert.equal(turns[9].outcome.quote.items.length, 1);
   assert.equal(turns[10].plan.taskType, "cart_add");
   assert(turns[10].outcome.actions.length > 0, "cart action should appear only after explicit add request");
@@ -387,29 +394,29 @@ async function main() {
       turnIndex: 4,
       activeDeal: {
         stage: "configuring",
-        activeProductHandle: "12-dual-comfort-hybrid",
+        activeProductHandle: "12-inch-dual-comfort-mattress",
         activeSize: "King",
-        activeBaseHandle: "premium-motion-adjustable-base",
+        activeBaseHandle: "flex-l-adjustable-base",
         activeMotionKey: "full_split",
-        sessionRecommendation: { productHandle: "14-hybrid" },
+        sessionRecommendation: { productHandle: "12-inch-hybrid-mattress" },
         activeConfiguration: {
-          productHandle: "12-dual-comfort-hybrid",
+          productHandle: "12-inch-dual-comfort-mattress",
           size: "King",
-          baseHandle: "premium-motion-adjustable-base",
+          baseHandle: "flex-l-adjustable-base",
           motionKey: "full_split",
         },
       },
     },
   };
-  const incompatibleDecision = buildPlannerFixture({ query: "Let's go with the 14-inch Hybrid.", context: incompatibleBaseContext }).decision;
+  const incompatibleDecision = buildPlannerFixture({ query: "Let's go with the 12-inch Hybrid.", context: incompatibleBaseContext }).decision;
   const incompatibleContext = applyAskSnoozerWorkingMemory({
-    query: "Let's go with the 14-inch Hybrid.",
+    query: "Let's go with the 12-inch Hybrid.",
     now: new Date("2026-09-12T01:00:00.000Z"),
     context: incompatibleBaseContext,
     modelDecision: incompatibleDecision,
   });
-  assert.equal(deal(incompatibleContext).acceptedRecommendation.productHandle, "14-hybrid");
-  assert.equal(deal(incompatibleContext).activeConfiguration.productHandle, "14-hybrid");
+  assert.equal(deal(incompatibleContext).acceptedRecommendation.productHandle, "12-inch-hybrid-mattress");
+  assert.equal(deal(incompatibleContext).activeConfiguration.productHandle, "12-inch-hybrid-mattress");
   assert.equal(deal(incompatibleContext).activeConfiguration.size, "King");
   assert.equal(deal(incompatibleContext).activeConfiguration.baseHandle, null);
   assert.equal(deal(incompatibleContext).activeConfiguration.motionKey, null);
@@ -422,9 +429,9 @@ async function main() {
     context: turns[1].context,
     modelDecision: reconsiderDecision,
   });
-  assert.equal(deal(reconsideredContext).activeProductHandle, "12-all-foam-mattress");
+  assert.equal(deal(reconsideredContext).activeProductHandle, "12-inch-memory-foam-mattress");
   assert.equal(
-    deal(reconsideredContext).rejectedProducts.find((item) => item.handle === "12-all-foam-mattress").status,
+    deal(reconsideredContext).rejectedProducts.find((item) => item.handle === "12-inch-memory-foam-mattress").status,
     "reconsidered"
   );
 

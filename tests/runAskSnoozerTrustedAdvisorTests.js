@@ -49,8 +49,8 @@ const composerCalls = [];
 const performanceSamples = [];
 
 function mockedProducts() {
-  return Object.entries(fixture.commerceFixture.products).map(([handle, product], productIndex) => ({
-    id: `gid://shopify/Product/trusted-advisor-${productIndex}`,
+  return Object.entries(fixture.commerceFixture.products).map(([handle, product]) => ({
+    id: product.productGid,
     handle,
     title: product.title,
     available: true,
@@ -130,14 +130,14 @@ function patchDependencies() {
           node: {
             quantity: 1,
             merchandise: {
-              id: fixture.commerceFixture.products["12-all-foam-mattress"].variants.King.id,
+              id: fixture.commerceFixture.products["12-inch-memory-foam-mattress"].variants.King.id,
               title: "King",
               availableForSale: true,
               price: { amount: "1399.00", currencyCode: "USD" },
               product: {
                 id: "gid://shopify/Product/cart-foam",
-                handle: "12-all-foam-mattress",
-                title: "12-inch All Foam Mattress",
+                handle: "12-inch-memory-foam-mattress",
+                title: "12-inch Memory Foam Mattress",
               },
             },
           },
@@ -328,22 +328,22 @@ async function runCommercialProgression() {
 
 async function runBigPass4CommercialCompletion() {
   const readyContext = {
-    canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress" },
+    canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
     askSnoozerWorkingMemory: {
       activeGoal: {
         intent: "price_quote",
         status: "ready",
         scope: "mattress_plus_base",
-        productHandle: "12-all-foam-mattress",
+        productHandle: "12-inch-memory-foam-mattress",
         size: "King",
-        baseHandle: "premium-motion-adjustable-base",
+        baseHandle: "flex-l-adjustable-base",
         motionKey: "standard",
         missingSlots: [],
       },
       activeDeal: {
-        activeProductHandle: "12-all-foam-mattress",
+        activeProductHandle: "12-inch-memory-foam-mattress",
         activeSize: "King",
-        activeBaseHandle: "premium-motion-adjustable-base",
+        activeBaseHandle: "flex-l-adjustable-base",
         activeMotionKey: "standard",
         activeQuote: null,
         compatibilityStatus: "unknown",
@@ -386,9 +386,9 @@ async function runBigPass4CommercialCompletion() {
     plan: { taskType: "bundle_quote", commercialCompletionAttempted: true },
     quote: {
       ok: false,
-      productHandle: "12-all-foam-mattress",
+      productHandle: "12-inch-memory-foam-mattress",
       size: "King",
-      baseHandle: "premium-motion-adjustable-base",
+      baseHandle: "flex-l-adjustable-base",
       motionKey: "standard",
       compatibility: { status: "compatible" },
     },
@@ -462,17 +462,17 @@ async function runBigPass4CommercialCompletion() {
 
 function runPlannerAndDepthMatrix() {
   const context = {
-    canonicalRecommendation: { primaryMattressHandle: "12-all-foam-mattress" },
+    canonicalRecommendation: { primaryMattressHandle: "12-inch-memory-foam-mattress" },
     askSnoozerWorkingMemory: {
-      activeDeal: { activeProductHandle: "12-all-foam-mattress", activeSize: "King", stage: "narrowing" },
+      activeDeal: { activeProductHandle: "12-inch-memory-foam-mattress", activeSize: "King", stage: "narrowing" },
     },
   };
   const cases = [
     ["Quick answer: what does Standard Motion do?", "base_education", "quick"],
     ["Explain what Standard Motion does.", "base_education", "teach"],
-    ["Compare it to the 14-inch Hybrid.", "product_comparison", "compare"],
+    ["Compare it to the 12-inch Hybrid.", "product_comparison", "compare"],
     ["Which one would you choose for me?", "advisor_choice", "coach"],
-    ["Give me a deep, detailed comparison with the 14-inch Hybrid.", "product_comparison", "deep"],
+    ["Give me a deep, detailed comparison with the 12-inch Hybrid.", "product_comparison", "deep"],
     ["Could this cure sciatica?", "medical_boundary", "standard"],
     ["Can this replace my CPAP for sleep apnea?", "medical_boundary", "standard"],
     ["My shoulder feels pressure on soft beds.", "legacy", "standard"],

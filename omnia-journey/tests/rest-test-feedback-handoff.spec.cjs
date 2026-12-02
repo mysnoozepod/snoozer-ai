@@ -2,13 +2,13 @@ const { test, expect } = require("@playwright/test");
 const { handleActiveJourneyRoutes } = require("../../routes/activeJourneyRoutes");
 const { createActiveJourneyService, hydrateAskContextFromActiveJourney } = require("../../services/activeJourney");
 const { buildConversationEnvelope } = require("../../services/askSnoozerModelCore");
-const manifest = require("../../data/showroom-manifest.v1.json");
+const manifest = require("../../services/showroomManifest").loadShowroomManifest();
 
 const identity = { shopperId: "feedback-fixture-shopper", sessionId: "feedback-fixture-session" };
 const question = "Snoozer, what should I try next?";
 const reply = "Local test response.";
 const expectedFeedback = {
-  productHandle: "12-all-foam-mattress",
+  productHandle: "12-inch-dual-comfort-mattress",
   ratings: { comfort: 2, pressureRelief: 1 },
   observations: [],
   favorite: false,
@@ -153,7 +153,10 @@ test("switching Pod screens updates the verified pod without moving the last Res
   await page.goto("/pod/pod-5?podLayoutState=rest-selection&restTestState=entry");
   await askFromPod(page);
   await fixture.expectGuidance();
-  expect(fixture.askReads[0].currentPod).toMatchObject({ podId: "pod-5", displayMattressHandle: "10-all-foam-mattress" });
+  expect(fixture.askReads[0].currentPod).toMatchObject({
+    podId: "pod-5", displayMattressHandle: "14-inch-dual-comfort-mattress",
+    displayedSize: "Split King", baseTitle: "Premium Motion Base",
+  });
   expect(fixture.askReads[0].restTest.currentPod).toBe("pod-4");
 });
 

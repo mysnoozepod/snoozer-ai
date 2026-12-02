@@ -1,3 +1,4 @@
+const { productFacts: merchandisingFacts } = require("../shared/merchandising.mjs");
 const advisorKnowledgeRollback = require("../data/ask-snoozer-advisor-knowledge.v1.json");
 const {
   normalizeDurabilityFacts,
@@ -49,9 +50,11 @@ async function loadTrustedAdvisorFactPack({
 
   const handles = [
     ...new Set((Array.isArray(productHandles) ? productHandles : []).filter(Boolean)),
-  ].slice(0, 3);
+  ].slice(0, 4);
   const productFacts = Array.isArray(productFactsOverride) ? [...productFactsOverride] : [];
   const loadedProductFacts = await Promise.all((Array.isArray(productFactsOverride) ? [] : handles).map(async (handle) => {
+    const current = merchandisingFacts(handle);
+    if (current) return current;
     const key = TRUSTED_ADVISOR_PRODUCT_KEYS[handle];
     if (!key) return null;
     try {

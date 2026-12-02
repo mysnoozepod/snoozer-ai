@@ -1,4 +1,5 @@
 const { loadShowroomManifest } = require("./showroomManifest");
+const { configurationSize, motionBasesFor, productFor, setupGeometry, geometryForVariant } = require("../shared/merchandising.mjs");
 const {
   COMMERCE_CONFIGURATION_VERSION,
   resolveApprovedVariant,
@@ -24,7 +25,8 @@ function productTitle(handle = "", manifest = loadShowroomManifest()) {
 }
 
 function variantPrice(variant = {}) {
-  const amount = Number(variant?.price?.amount ?? variant?.price);
+  const raw = variant?.price?.amount ?? variant?.price;
+  const amount = raw == null || raw === "" ? NaN : Number(raw);
   return Number.isFinite(amount) ? amount : null;
 }
 
@@ -55,6 +57,26 @@ function resolveConfigurationCompatibility({
   const base = baseHandle ? productDefinition(baseHandle, manifest) : null;
   if (!mattress || mattress.catalogType !== "mattress") {
     return { status: "unresolved", reason: "mattress_not_approved" };
+  }
+  if (mattress.productGid) {
+    const selection = configurationSize(size, motionKey);
+    const geometry = setupGeometry(selection);
+    if (!selection || geometry === "unverified") return { status: "unresolved", reason: "size_geometry_unverified" };
+    const expected = { half_split: "split_head", full_split: "split_king", standard: "standard" }[motionKey];
+    if (expected && geometry !== expected) return { status: "incompatible", reason: "size_motion_conflict" };
+    const allowedBases = motionBasesFor(geometry);
+    if (!baseHandle && geometry === "split_head") {
+      return { status: "incompatible", reason: "split_head_requires_motion_base", requiredBaseHandle: allowedBases[0].handle };
+    }
+    if (baseHandle && !allowedBases.some((rule) => rule.productGid === base?.productGid)) {
+      return { status: "incompatible", reason: "base_geometry_incompatible", compatibleBaseHandles: allowedBases.map((rule) => rule.handle) };
+    }
+    const exact = (id) => productFor(id)?.variants.some((v) =>
+      v.size?.toLowerCase() === selection.toLowerCase() && geometryForVariant(v) === geometry);
+    if (!exact(mattress.productGid) || (base && !exact(base.productGid))) {
+      return { status: "unresolved", reason: "exact_component_mapping_unverified" };
+    }
+    return { status: base ? "compatible" : "not_applicable", reason: base ? "approved_motion_pairing" : "mattress_only" };
   }
   if (!baseHandle) return { status: "not_applicable", reason: "mattress_only" };
   if (!base || base.catalogType !== "base") {
@@ -133,9 +155,9 @@ async function quoteConfiguration({
   fetchProductsByHandles,
   manifest = loadShowroomManifest(),
 } = {}) {
-  const normalizedMattress = clean(mattressHandle).toLowerCase();
-  const normalizedBase = clean(baseHandle).toLowerCase();
-  const normalizedMotion = normalizedBase ? clean(motionKey || "standard").toLowerCase() : "none";
+  const normalizedMattress = productFor(mattressHandle)?.handle || clean(mattressHandle).toLowerCase();
+  const normalizedBase = productFor(baseHandle)?.handle || clean(baseHandle).toLowerCase();
+  const normalizedMotion = clean(motionKey || (normalizedBase ? "standard" : "none")).toLowerCase();
   const missing = [];
   if (!normalizedMattress) missing.push("product");
   if (!clean(size)) missing.push("size");
@@ -207,7 +229,8 @@ async function quoteConfiguration({
   }
   const unresolvedHandles = handles.filter((handle) => !items.some((item) => item.handle === handle));
   const currencies = unique(items.map((item) => item.currencyCode));
-  const ok = !unresolvedHandles.length && items.length === handles.length && currencies.length === 1;
+  const needsComfortMapping = productFor(normalizedMattress)?.merchandising.configurationReadiness === "PENDING_VENDOR_CONFIGURATION_MAP";
+  const ok = !unresolvedHandles.length && items.length === handles.length && currencies.length === 1 && !needsComfortMapping;
   return {
     version: CONFIGURATION_QUOTE_VERSION,
     configurationContractVersion: COMMERCE_CONFIGURATION_VERSION,
@@ -221,7 +244,7 @@ async function quoteConfiguration({
     items,
     subtotal: ok ? items.reduce((sum, item) => sum + item.price, 0) : null,
     currencyCode: currencies[0] || "USD",
-    missing: unresolvedHandles.map((handle) => `variant:${handle}`),
+    missing: [...unresolvedHandles.map((handle) => `variant:${handle}`), ...(needsComfortMapping ? ["verified_comfort_configuration"] : [])],
     compatibility,
     cartReady: ok && items.every((item) => PRODUCT_VARIANT_GID.test(item.variantId)),
   };

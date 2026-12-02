@@ -8,6 +8,7 @@ const rewardService = require("../services/rewards/service");
 const shopperCart = require("../services/shopperCart");
 const shopify = require("../services/shopify");
 const catalog = require("../services/sleepEssentialsCatalog");
+const { productFor } = require("../shared/merchandising.mjs");
 
 const root = path.resolve(__dirname, "..");
 let passed = 0;
@@ -86,7 +87,7 @@ async function run() {
       "sheets_bedding",
       "protectors",
     ]);
-    assert.deepEqual(manifest.categories.map((item) => item.handles.length), [37, 8, 7]);
+    assert.deepEqual(manifest.categories.map((item) => item.handles.length), [16, 11, 3]);
     const handles = manifest.categories.flatMap((item) => item.handles);
     const response = await catalog.getSleepEssentialsCatalog({}, {
       shopify: {
@@ -94,7 +95,7 @@ async function run() {
           assert.deepEqual(new Set(input.handles), new Set(handles));
           return {
             items: [
-              ...handles.map((handle) => ({ handle, title: handle, variants: [] })),
+              ...handles.map((handle) => ({ id: productFor(handle).productGid, handle, title: handle, variants: [] })),
               { handle: "unapproved-shopify-product", title: "Unapproved product", variants: [] },
             ],
             meta: { source: "shopify-test" },

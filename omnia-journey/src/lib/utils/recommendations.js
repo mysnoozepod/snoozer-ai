@@ -1,42 +1,13 @@
-// src/lib/utils/recommendations.js
-//
-// Canonical showroom recommendation engine (DETERMINISTIC).
-// Returns ALL 5 SnoozePods (ranked) + optional accessory query hints.
-//
-// TRUTH RULES (ENFORCED):
-// - Half Split: Queen or King ONLY, Dual Comfort ONLY
-// - Full Split: King ONLY (and split motion requires Dual Comfort)
-// - Pods are fixed physical fixtures
-// - UI renders ranking, not logic
-//
-// IMPORTANT CHANGE:
-// - Ranking remains deterministic.
-// - Pod cards no longer inject local /pods/* image paths.
-// - Results/Pod UI should hydrate product imagery from Shopify product data by handle.
-// - Accessories are returned as query hints so the UI can lazy-load them later.
-// - Optional accessory prefetch remains OFF by default.
-//
-// NO LOCAL POD IMAGE PATHS.
-// NO SHOPIFY IMAGE GUESSING HERE.
-// NO NETWORK CALLS for pod images.
-
 import { api } from "@/lib/api";
+import { productFor, showroomProducts, showroomPods, motionBasesFor, revision } from "../../../../shared/merchandising.mjs";
 
-/* ─────────────────────────────────────────────
-   Shopify Handles (confirmed)
-───────────────────────────────────────────── */
+const mattresses = showroomProducts.filter((product) => product.catalogType === "mattress");
+const foam = mattresses.find((product) => product.family === "foam");
+const hybrid = mattresses.find((product) => product.family === "hybrid");
+const dual = mattresses.filter((product) => product.family === "dual");
 export const HANDLES = {
-  mattresses: {
-    dualComfort: "12-dual-comfort-hybrid",
-    hybrid14: "14-hybrid",
-    allFoam12: "12-all-foam-mattress",
-    allFoam10: "10-all-foam-mattress",
-  },
-  bases: {
-    adjustable: "premium-motion-adjustable-base",
-    storage: "storage-base",
-    platform: "platform-base",
-  },
+  mattresses: { dualComfort: dual[0].handle, hybrid: hybrid.handle, foam: foam.handle, dual14: dual[1].handle },
+  bases: { adjustable: motionBasesFor("standard")[0].handle },
 };
 
 /* ─────────────────────────────────────────────
@@ -44,14 +15,12 @@ export const HANDLES = {
 ───────────────────────────────────────────── */
 
 // Size options (order matters)
-export const SIZE_OPTIONS = ["Twin", "Twin XL", "Full", "Queen", "King"];
+export const SIZE_OPTIONS = ["Twin", "Twin XL", "Full", "Queen", "King", "Cal King"];
 
 // Base options
 export const BASE_OPTIONS_DATA = [
   { key: "none", label: "No Base", handle: null },
   { key: "adjustable", label: "Adjustable Base", handle: HANDLES.bases.adjustable },
-  { key: "platform", label: "Platform Base", handle: HANDLES.bases.platform },
-  { key: "storage", label: "Storage Base", handle: HANDLES.bases.storage },
 ];
 
 export const BASE_OPTIONS_UI = BASE_OPTIONS_DATA.map((b) => ({
@@ -60,12 +29,9 @@ export const BASE_OPTIONS_UI = BASE_OPTIONS_DATA.map((b) => ({
 }));
 
 // Mattress options
-export const MATTRESS_OPTIONS_DATA = [
-  { key: "foam10", label: '10" All Foam', handle: HANDLES.mattresses.allFoam10 },
-  { key: "foam12", label: '12" All Foam', handle: HANDLES.mattresses.allFoam12 },
-  { key: "hybrid14", label: '14" Hybrid', handle: HANDLES.mattresses.hybrid14 },
-  { key: "dual12", label: '12" Dual Comfort Hybrid', handle: HANDLES.mattresses.dualComfort },
-];
+export const MATTRESS_OPTIONS_DATA = mattresses.map((product) => ({
+  key: product.handle, handle: product.handle, label: product.title,
+}));
 
 export const MATTRESS_OPTIONS_UI = MATTRESS_OPTIONS_DATA.map((m) => ({
   value: m.key,
@@ -161,59 +127,33 @@ function normalizeBaseType(value) {
 }
 
 export function isDualComfortHandle(handle) {
-  const h = lower(handle);
-  return h.includes("dual") && h.includes("comfort");
+  return productFor(handle)?.merchandising.dualComfortCapable === true || /dual.*comfort/i.test(handle || "");
 }
-
 function mattressTypeFromHandle(handle) {
-  const h = lower(handle);
-  if (h === lower(HANDLES.mattresses.dualComfort) || isDualComfortHandle(h)) return "dual12";
-  if (h === lower(HANDLES.mattresses.hybrid14) || (h.includes("hybrid") && h.includes("14"))) return "hybrid14";
-  if (h === lower(HANDLES.mattresses.allFoam12) || (h.includes("foam") && h.includes("12"))) return "foam12";
-  if (h === lower(HANDLES.mattresses.allFoam10) || (h.includes("foam") && h.includes("10"))) return "foam10";
-  if (h.includes("hybrid")) return "hybrid14";
-  if (h.includes("foam")) return "foam12";
-  return "";
+  return productFor(handle)?.handle || "";
 }
-
 function mattressFamilyFromHandle(handle) {
-  const t = mattressTypeFromHandle(handle);
-  if (t === "dual12") return "dual";
-  if (t === "hybrid14") return "hybrid";
-  if (t === "foam12" || t === "foam10") return "foam";
-  return "unknown";
+  return mattresses.find((product) => product.handle === handle)?.family || "unknown";
 }
-
 function mattressLabelFromHandle(handle) {
-  const h = lower(handle);
-  if (h === lower(HANDLES.mattresses.dualComfort) || isDualComfortHandle(h)) return '12" Dual Comfort Hybrid';
-  if (h === lower(HANDLES.mattresses.hybrid14) || (h.includes("14") && h.includes("hybrid"))) return '14" Hybrid';
-  if (h === lower(HANDLES.mattresses.allFoam12) || (h.includes("foam") && h.includes("12"))) return '12" All Foam';
-  if (h === lower(HANDLES.mattresses.allFoam10) || (h.includes("foam") && h.includes("10"))) return '10" All Foam';
-  return "Mattress";
+  return productFor(handle)?.title || "Mattress";
 }
-
 function baseTypeFromHandle(handle) {
-  const h = lower(handle);
-  if (!h) return "none";
-  if (h === lower(HANDLES.bases.adjustable) || includesAny(h, ["adjust", "motion"])) return "adjustable";
-  if (h === lower(HANDLES.bases.storage) || h.includes("storage")) return "storage";
-  if (h === lower(HANDLES.bases.platform) || h.includes("platform")) return "platform";
-  return "none";
+  return productFor(handle)?.category === "adjustable_base" ? "adjustable" : "none";
 }
 
 function motionTypeFromDisplay(motion) {
   const m = lower(motion);
-  if (m.includes("full split")) return "full_split";
-  if (m.includes("half split")) return "half_split";
+  if (m.includes("full split") || m.includes("split king")) return "full_split";
+  if (m.includes("half split") || m.includes("split head")) return "half_split";
   return "standard";
 }
 
 function inStoreSizeLine({ size, motion } = {}) {
   const s = pick(size) || "—";
   const m = lower(motion);
-  if (m.includes("half split")) return `Half Split ${s}`;
-  if (m.includes("full split")) return `Full Split ${s}`;
+  if (m.includes("half split") && !/^split head/i.test(s)) return `Split Head ${s}`;
+  if (m.includes("full split") && !/^split king/i.test(s)) return `Split ${s}`;
   return s;
 }
 
@@ -251,7 +191,7 @@ export function getBaseHandleForType(baseType) {
 export function allowedMotionTypesForSize(size) {
   const s = pick(size);
   if (s === "King") return ["standard", "half_split", "full_split"];
-  if (s === "Queen") return ["standard", "half_split"];
+  if (s === "Queen" || s === "Cal King") return ["standard", "half_split"];
   return ["standard"];
 }
 
@@ -287,7 +227,7 @@ export function resolvePodSelectionToHandles(pod, selection = {}) {
   const fallbackMattressType =
     pick(selection.mattressType) ||
     mattressTypeFromHandle(pod?.mattressHandle) ||
-    "foam12";
+    HANDLES.mattresses.foam;
 
   const normalized = {
     size: fallbackSize,
@@ -318,10 +258,6 @@ export function resolvePodSelectionToHandles(pod, selection = {}) {
       normalized.motionType = next;
     }
 
-    if (isSplitMotionType(normalized.motionType) && normalized.mattressType !== "dual12") {
-      warnings.push("Split motion requires Dual Comfort. Mattress updated.");
-      normalized.mattressType = "dual12";
-    }
   }
 
   const selectionHasMattressType = Object.prototype.hasOwnProperty.call(selection, "mattressType");
@@ -332,7 +268,8 @@ export function resolvePodSelectionToHandles(pod, selection = {}) {
     warnings.push(`Unknown mattressType "${normalized.mattressType}". Mattress handle not resolved.`);
   }
 
-  const baseHandle = getBaseHandleForType(normalized.baseType);
+  const baseHandle = normalized.baseType === "adjustable" && normalized.motionType === "half_split"
+    ? motionBasesFor("split_head")[0].handle : getBaseHandleForType(normalized.baseType);
   if (normalized.baseType !== "none" && !baseHandle && selectionHasBaseType) {
     warnings.push(`Unknown baseType "${normalized.baseType}". Base handle not resolved.`);
   }
@@ -382,9 +319,7 @@ function validateMotion({ size, motionMode }) {
   const effectiveFullSplit = m.includes("full split");
   const effectiveAnySplit = effectiveHalfSplit || effectiveFullSplit;
 
-  if (effectiveAnySplit) {
-    forcedMattressHandle = HANDLES.mattresses.dualComfort;
-  }
+
 
   return {
     motionOk: warnings.length === 0,
@@ -404,109 +339,30 @@ function choosePrimaryMattress({ firmness, position }) {
   const f = lower(firmness);
   const p = lower(position);
 
-  if (f === "firm" || p === "back" || p === "stomach") return HANDLES.mattresses.hybrid14;
-  if (p === "side") return HANDLES.mattresses.allFoam12;
-  return HANDLES.mattresses.hybrid14;
+  if (f === "firm" || p === "back" || p === "stomach") return HANDLES.mattresses.hybrid;
+  if (p === "side") return HANDLES.mattresses.foam;
+  return HANDLES.mattresses.hybrid;
 }
 
 /* ─────────────────────────────────────────────
    Fixed Physical SnoozePods (ALL 5)
 ───────────────────────────────────────────── */
 function buildShowroomPods() {
-  return [
-    {
-      id: 1,
-      podId: 1,
-      mattressHandle: HANDLES.mattresses.dualComfort,
-      baseHandle: HANDLES.bases.adjustable,
-      baseType: "adjustable",
-      motionType: "half_split",
-      hasAdjustableBase: true,
-      displayMattress: '12" Dual Comfort Hybrid',
-      displayedIn: {
-        size: "King",
-        baseLabel: "Adjustable Base",
-        motion: "Half Split Motion",
-        dualComfort: { left: "Medium Firm", right: "Medium Soft" },
-      },
-      availableIn: {
-        sizes: SIZE_OPTIONS,
-        baseOptions: ["Adjustable Base", "Platform Base", "Storage Base", "No Base"],
-        motionNotes: [
-          "Split motion requires Dual Comfort. Half Split available in Queen/King. Full Split available in King only.",
-        ],
-      },
-    },
-    {
-      id: 2,
-      podId: 2,
-      mattressHandle: HANDLES.mattresses.dualComfort,
-      baseHandle: HANDLES.bases.adjustable,
-      baseType: "adjustable",
-      motionType: "full_split",
-      hasAdjustableBase: true,
-      displayMattress: '12" Dual Comfort Hybrid',
-      displayedIn: {
-        size: "King",
-        baseLabel: "Adjustable Base",
-        motion: "Full Split Motion",
-        dualComfort: { left: "Soft", right: "Firm" },
-      },
-      availableIn: {
-        sizes: SIZE_OPTIONS,
-        baseOptions: ["Adjustable Base", "Platform Base", "Storage Base", "No Base"],
-        motionNotes: ["Full Split motion is King-only. Split motion requires Dual Comfort."],
-      },
-    },
-    {
-      id: 3,
-      podId: 3,
-      mattressHandle: HANDLES.mattresses.hybrid14,
-      baseHandle: HANDLES.bases.adjustable,
-      baseType: "adjustable",
-      motionType: "standard",
-      hasAdjustableBase: true,
-      displayMattress: '14" Hybrid',
-      displayedIn: { size: "King", baseLabel: "Adjustable Base", motion: "Standard Motion" },
-      availableIn: {
-        sizes: SIZE_OPTIONS,
-        baseOptions: ["Adjustable Base", "Platform Base", "Storage Base", "No Base"],
-        motionNotes: ["Standard Motion is available across most sizes."],
-      },
-    },
-    {
-      id: 4,
-      podId: 4,
-      mattressHandle: HANDLES.mattresses.allFoam12,
-      baseHandle: HANDLES.bases.storage,
-      baseType: "storage",
-      motionType: "standard",
-      hasAdjustableBase: false,
-      displayMattress: '12" All Foam',
-      displayedIn: { size: "Queen", baseLabel: "Storage Base", motion: "No Motion" },
-      availableIn: {
-        sizes: SIZE_OPTIONS,
-        baseOptions: ["Storage Base", "Platform Base", "No Base", "Adjustable Base"],
-        motionNotes: ["No-motion foundations are available across most sizes."],
-      },
-    },
-    {
-      id: 5,
-      podId: 5,
-      mattressHandle: HANDLES.mattresses.allFoam10,
-      baseHandle: HANDLES.bases.platform,
-      baseType: "platform",
-      motionType: "standard",
-      hasAdjustableBase: false,
-      displayMattress: '10" All Foam',
-      displayedIn: { size: "Queen", baseLabel: "Platform Base", motion: "No Motion" },
-      availableIn: {
-        sizes: SIZE_OPTIONS,
-        baseOptions: ["Platform Base", "Storage Base", "No Base", "Adjustable Base"],
-        motionNotes: ["No-motion foundations are available across most sizes."],
-      },
-    },
-  ].map(stripLegacyLocalImageFields);
+  return showroomPods.map((pod) => ({
+    ...pod, id: Number(pod.podId), baseType: pod.baseTypeKey, motionType: pod.defaultMotionKey,
+    displayMattress: pod.mattressTitle,
+    displayedIn: { ...pod.displayedIn, motion: pod.displayedIn.motionLabel },
+  }));
+}
+
+export function withVerifiedPodFixtures(payload) {
+  if (!payload || payload.meta?.merchandisingRevision !== revision || !Array.isArray(payload.pods)) return null;
+  const byId = new Map(payload.pods.map((pod) => [String(pod.podId ?? pod.id).replace(/^pod-/, ""), pod]));
+  return {
+    ...payload,
+    pods: buildShowroomPods().map((pod) => ({ ...byId.get(pod.podId), ...pod }))
+      .sort((left, right) => (left.rank || 99) - (right.rank || 99)),
+  };
 }
 
 /* ─────────────────────────────────────────────
@@ -691,7 +547,8 @@ export async function generateShowroomRecommendations(results = {}, opts = {}) {
 
   const motionCheck = validateMotion({ size, motionMode });
   const resolvedMotionMode = motionCheck.normalizedMotionMode;
-  const selectedBaseHandle = getBaseHandleForType(baseType);
+  const selectedBaseHandle = baseType === "adjustable" && motionTypeFromDisplay(resolvedMotionMode) === "half_split"
+    ? motionBasesFor("split_head")[0].handle : getBaseHandleForType(baseType);
   const primaryMattressHandle =
     motionCheck.forcedMattressHandle || choosePrimaryMattress({ firmness, position });
   const primaryMattressFamily = mattressFamilyFromHandle(primaryMattressHandle);
@@ -744,10 +601,10 @@ export async function generateShowroomRecommendations(results = {}, opts = {}) {
         title: `SnoozePod ${pod.podId}`,
         displayMattress: storeMattressLabel,
         subtitle: `In-store: ${storeSizeLine} • ${storeMattressLabel}`,
-        baseHandle: selectedBaseHandle,
-        baseType,
-        motionType: motionTypeFromDisplay(resolvedMotionMode),
-        hasAdjustableBase: baseType === "adjustable",
+        baseHandle: pod.baseHandle,
+        baseType: resolvedBaseType,
+        motionType: resolvedMotionType,
+        hasAdjustableBase: resolvedHasAdjustableBase,
         fixtureBaseHandle: pod.baseHandle,
         fixtureBaseType: resolvedBaseType,
         fixtureMotionType: resolvedMotionType,
@@ -783,6 +640,7 @@ export async function generateShowroomRecommendations(results = {}, opts = {}) {
 
   return {
     meta: {
+      merchandisingRevision: revision,
       size,
       motionMode: resolvedMotionMode,
       baseHandle: selectedBaseHandle,

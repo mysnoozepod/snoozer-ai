@@ -1,8 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const showroomManifest = require("../data/showroom-manifest.v1.json");
-const sleepManifest = require("../data/sleep-essentials-catalog.v1.json");
+const { productFor } = require("../shared/merchandising.mjs");
 const {
   approvedCategoryDefinitions,
   getShowroomCommerceCatalog,
@@ -10,7 +9,7 @@ const {
 
 function product(handle) {
   return {
-    id: `gid://shopify/Product/${handle}`,
+    id: productFor(handle).productGid,
     handle,
     title: handle,
     variants: [{ id: `gid://shopify/ProductVariant/${handle}`, available: true, price: 100 }],
@@ -22,15 +21,14 @@ function product(handle) {
   assert.deepEqual(definitions.map((category) => category.id), [
     "mattresses",
     "bases",
+    "furniture",
     "pillows",
     "sheets_bedding",
     "protectors",
   ]);
 
-  const expectedHandles = [
-    ...showroomManifest.products.filter((item) => item.active).map((item) => item.handle),
-    ...sleepManifest.categories.flatMap((category) => category.handles),
-  ];
+  const expectedHandles = definitions.flatMap((category) => category.products.map((product) => product.handle));
+  assert.equal(expectedHandles.length, 43);
   let requestedHandles = [];
   const catalog = await getShowroomCommerceCatalog({}, {
     shopify: {

@@ -25,6 +25,7 @@
     "test:ask-snoozer-adaptive-decision": "node tests/runAskSnoozerAdaptiveDecisionExecutionTests.js",
     "test:ask-snoozer-unified-pipeline": "node tests/runAskSnoozerUnifiedAdvisorPipelineTests.js",
     "test:ask-snoozer-configuration-quote": "node tests/runAskSnoozerConfigurationQuoteTests.js",
+    "test:merchandising": "node scripts/syncStorefrontMerchandising.mjs --check && node tests/runMerchandisingContractTests.mjs",
     "test:ask-snoozer-conversation-core": "node tests/runAskSnoozerConversationCoreTests.js",
     "benchmark:ask-snoozer-performance-truth": "node scripts/runSnoozerPerformanceTruthBenchmark.js",
     "benchmark:ask-snoozer-latency:live": "node scripts/runSnoozerLatencyCategoryBenchmark.js",

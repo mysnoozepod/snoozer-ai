@@ -1,4 +1,5 @@
 const { getShowroomCommerceCatalog } = require("./showroomCommerceCatalog");
+const { productFor, configurationSize, setupGeometry, motionBasesFor } = require("../shared/merchandising.mjs");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
 const { loadTrustedAdvisorFactPack } = require("./askSnoozerAdvisorFactPack");
 const { resolveAskSnoozerPolicyTruth } = require("./askSnoozerPolicy");
@@ -74,9 +75,10 @@ const conversationToolDefinitions = [
   {
     type: "function",
     name: "discover_products",
-    description: "Find eligible, actually carried mattresses using the shopper's stated needs. Returns approved handles with live catalog data and verified product facts when available.",
+    description: "Find approved carried products by category. Mattresses are ranked for fit; bases and accessories use their separate category. Returns approved handles with live catalog data and verified product facts when available.",
     strict: true,
     parameters: schema({
+      productCategory: { type: ["string", "null"], enum: ["mattresses", "bases", "pillows", "sheets_bedding", "protectors", "furniture", null] },
       sleepPosition: nullableString("side, back, stomach, combination, or null"),
       temperature: nullableString("cooler, neutral, warmer, sleeps_hot, or null"),
       pressureAreas: { type: "array", items: { type: "string" }, maxItems: 6 },
@@ -205,7 +207,7 @@ function evidenceMetadata(name, data = {}, args = {}) {
 }
 
 const TOOL_ARGUMENT_KEYS = Object.freeze({
-  discover_products: ["sleepPosition", "temperature", "pressureAreas", "firmness", "partnerConsiderations", "size", "budgetMax", "pricePreference", "exclusions", "limit"],
+  discover_products: ["productCategory", "sleepPosition", "temperature", "pressureAreas", "firmness", "partnerConsiderations", "size", "budgetMax", "pricePreference", "exclusions", "limit"],
   get_product_facts: ["productHandles", "factClasses"],
   get_live_commerce: ["productHandles", "size", "motionKey"],
   quote_configuration: ["mattressHandle", "baseHandle", "size", "motionKey"],
@@ -218,7 +220,7 @@ function validateToolArguments(name, args) {
   const expected = TOOL_ARGUMENT_KEYS[name];
   if (!expected || !args || typeof args !== "object" || Array.isArray(args)) return "tool_arguments_invalid";
   const keys = Object.keys(args);
-  if (keys.some((key) => !expected.includes(key)) || expected.some((key) => !keys.includes(key))) return "tool_arguments_shape_invalid";
+  if (keys.some((key) => !expected.includes(key)) || expected.some((key) => key !== "productCategory" && !keys.includes(key))) return "tool_arguments_shape_invalid";
   const nullableStringKeys = {
     discover_products: ["sleepPosition", "temperature", "firmness", "partnerConsiderations", "size"],
     get_live_commerce: ["size", "motionKey"],
@@ -226,6 +228,7 @@ function validateToolArguments(name, args) {
   }[name] || [];
   if (nullableStringKeys.some((key) => args[key] !== null && typeof args[key] !== "string")) return "tool_arguments_type_invalid";
   if (name === "discover_products") {
+    if (args.productCategory != null && !["mattresses", "bases", "pillows", "sheets_bedding", "protectors", "furniture"].includes(args.productCategory)) return "tool_arguments_type_invalid";
     if (
       !Array.isArray(args.pressureAreas) ||
       args.pressureAreas.length > 6 ||
@@ -284,19 +287,19 @@ function scoreProduct(definition = {}, input = {}) {
   const pressure = unique(input.pressureAreas || []);
   if (position === "side" && ["foam", "dual"].includes(definition.family)) {
     score += 24;
-    reasons.push("approved side-sleeper pressure-relief rule");
+    reasons.push(definition.productGid ? "compare cushioning in your side-sleeping position" : "approved side-sleeper pressure-relief rule");
   }
   if (["back", "stomach"].includes(position) && definition.family === "hybrid") {
     score += 22;
-    reasons.push("approved back/stomach support rule");
+    reasons.push(definition.productGid ? "compare hybrid construction during your Rest Test" : "approved back/stomach support rule");
   }
   if (["sleeps_hot", "cooler", "hot"].includes(temperature) && definition?.attributes?.cooling === true) {
     score += 26;
     reasons.push("curated cooling attribute");
   }
-  if (firmness === "firm" && definition.family === "hybrid") {
+  if (firmness === "firm" && (definition.productGid ? definition.attributes?.dualComfort : definition.family === "hybrid")) {
     score += 16;
-    reasons.push("approved firmer-hybrid rule");
+    reasons.push(definition.productGid ? "separate firmness choices are available to try" : "approved firmer-hybrid rule");
   }
   if (firmness === "soft" && ["foam", "dual"].includes(definition.family)) {
     score += 14;
@@ -315,9 +318,11 @@ function scoreProduct(definition = {}, input = {}) {
 
 async function discoverProducts(args, deps) {
   if (deps.signal?.aborted) throw Object.assign(new Error("Tool request aborted."), { code: "TOOL_ABORTED" });
+  const category = args.productCategory || "mattresses";
   const catalog = await (deps.getShowroomCommerceCatalog || getShowroomCommerceCatalog)({}, {
     shopify: deps.shopify,
     showroomManifest: deps.manifest,
+    categoryIds: [category],
     signal: deps.signal,
   });
   const definitions = approvedProductMap(deps.manifest);
@@ -325,15 +330,18 @@ async function discoverProducts(args, deps) {
   const exclusions = new Set(unique(args.exclusions || []));
   const limit = Math.max(1, Math.min(4, Number(args.limit) || 2));
   let ranked = (catalog.products || [])
-    .filter((product) => definitions.get(clean(product.handle).toLowerCase())?.catalogType === "mattress")
-    .filter((product) => definitions.get(clean(product.handle).toLowerCase())?.recommendable !== false)
+    .filter((product) => {
+      const definition = definitions.get(clean(product.handle).toLowerCase());
+      if (category === "mattresses") return definition?.catalogType === "mattress" && definition.recommendable !== false;
+      return definition && (product.commerceCategoryId === category || (category === "bases" && definition.catalogType === "base"));
+    })
     .filter((product) => !exclusions.has(clean(product.handle).toLowerCase()))
     .map((product, index) => {
       const definition = definitions.get(clean(product.handle).toLowerCase());
       const dualComfortMatch = args.partnerConsiderations && definition.attributes?.dualComfort;
       const scored = deps.websiteAssessment
         ? { score: dualComfortMatch ? 1 : 0, reasons: dualComfortMatch ? ["verified separate comfort choices"] : [] }
-        : scoreProduct(definition, args);
+        : category === "mattresses" ? scoreProduct(definition, args) : { score: 0, reasons: [] };
       return { product, definition, score: scored.score, reasons: scored.reasons, index };
     })
     .map((candidate) => ({
@@ -414,7 +422,7 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
   };
   const definitions = approvedProductMap(deps.manifest);
   const assertHandles = (handles) => {
-    const normalized = unique(handles || []);
+    const normalized = unique((handles || []).map((handle) => productFor(handle)?.handle || handle));
     if (!normalized.length || normalized.some((handle) => !definitions.has(handle))) {
       throw Object.assign(new Error("One or more product handles are not approved."), { code: "TOOL_PRODUCT_NOT_APPROVED" });
     }
@@ -446,7 +454,11 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
     } else if (name === "get_live_commerce") {
       const handles = assertHandles(args.productHandles);
       const result = await deps.shopify.fetchProductsByHandles({ handles, lite: false, signal: deps.signal });
-      const items = (result?.items || []).filter((item) => handles.includes(clean(item?.handle).toLowerCase()));
+      const items = (result?.items || []).filter((item) => {
+        const handle = clean(item?.handle).toLowerCase();
+        const gid = definitions.get(handle)?.productGid;
+        return handles.includes(handle) && (!gid || gid === item.id);
+      });
       const productCard = deps.websiteAssessment ? websiteProductCard : buildProductCardTruth;
       data = {
         source: "shopify_storefront",
@@ -457,10 +469,12 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
         missingHandles: handles.filter((handle) => !items.some((item) => clean(item?.handle).toLowerCase() === handle)),
       };
     } else if (name === "quote_configuration") {
-      assertHandles([args.mattressHandle, ...(args.baseHandle ? [args.baseHandle] : [])]);
+      const [mattressHandle, explicitBaseHandle] = assertHandles([args.mattressHandle, ...(args.baseHandle ? [args.baseHandle] : [])]);
+      const geometry = setupGeometry(configurationSize(args.size, args.motionKey));
+      const baseHandle = explicitBaseHandle || (productFor(mattressHandle) && geometry === "split_head" ? motionBasesFor(geometry)[0].handle : "");
       data = await (deps.quoteConfiguration || quoteConfiguration)({
-        mattressHandle: args.mattressHandle,
-        baseHandle: args.baseHandle || "",
+        mattressHandle,
+        baseHandle,
         size: args.size,
         motionKey: args.motionKey,
         fetchProductsByHandles: (input) => deps.shopify.fetchProductsByHandles({ ...input, signal: deps.signal }),
