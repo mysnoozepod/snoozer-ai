@@ -1,4 +1,4 @@
-import SessionGuide from "@/components/SessionGuide";
+import SessionGuide from "@/components/JourneySessionGuide";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";

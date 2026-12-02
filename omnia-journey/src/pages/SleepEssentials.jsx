@@ -1,4 +1,4 @@
-import SessionGuide from "@/components/SessionGuide";
+import SessionGuide from "@/components/JourneySessionGuide";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BedSingle, Loader2, MessageCircle, ShoppingCart } from "lucide-react";

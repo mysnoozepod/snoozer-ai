@@ -1,4 +1,4 @@
-import SessionGuide from "@/components/SessionGuide";
+import SessionGuide from "@/components/JourneySessionGuide";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";

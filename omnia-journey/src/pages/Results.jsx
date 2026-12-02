@@ -1,4 +1,4 @@
-import SessionGuide from "@/components/SessionGuide";
+import SessionGuide from "@/components/JourneySessionGuide";
 // src/pages/Results.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";

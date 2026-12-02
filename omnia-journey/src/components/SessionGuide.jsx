@@ -2,12 +2,11 @@ import { Link } from "react-router-dom";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { getDeviceRouteDecision } from "@/device/deviceRouteOwnership";
-import { sessionGuidance } from "../../../shared/sessionGuidance.mjs";
 
-export default function SessionGuide({ surface, hasCartItems, className = "", linkLabel = "" }) {
+export default function SessionGuide({ surface, resolveGuide, hasCartItems, className = "", linkLabel = "" }) {
   const { activeJourney, ready } = useActiveJourney();
   const device = useDeviceMode();
-  const guide = sessionGuidance({ surface, journey: ready ? activeJourney : null, hasCartItems });
+  const guide = resolveGuide({ surface, journey: ready ? activeJourney : null, hasCartItems });
   if (!guide) return null;
   const target = { pathname: "/ask-snoozer" };
   const state = { sourceSurface: surface, prefill: guide.prompt };

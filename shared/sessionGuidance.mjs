@@ -1,5 +1,6 @@
 import { productFor, showroomPods } from "./merchandising.mjs";
 import { assessRestTestEvidence } from "./restTestEvidence.mjs";
+import { welcomeSessionGuidance } from "./welcomeSessionGuidance.mjs";
 
 export const COMFORT_CHOICES = Object.freeze(["Soft", "Medium Soft", "Medium Firm", "Firm"]);
 
@@ -36,9 +37,7 @@ export function sessionGuidance({ surface, journey, podId, hasCartItems = false 
   const provide = (id, text, prompt) => ({ id, text, prompt });
 
   if (surface === "welcome") {
-    return verified && journey?.canonicalRecommendation
-      ? provide("returning", "You can pick up with your saved assessment and Rest Tests.", "Where did I leave off in my Snooze Session?")
-      : provide("welcome", "Start with your sleep preferences, then compare how the beds feel.", "I’m new here. How should I start my Snooze Session?");
+    return welcomeSessionGuidance({ journey });
   }
   if (surface === "what_to_expect") {
     return provide("orientation", "Test in your usual sleep position. Try mattress feel and base movement separately.", "What should I pay attention to during my Snooze Session?");
