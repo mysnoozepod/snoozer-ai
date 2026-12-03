@@ -10,7 +10,7 @@ import { useShowroomHud } from "@/lib/snoozer/hud/useShowroomHud";
 import { fetchHudScript } from "@/lib/snoozer/hud/fetchHudScript";
 import { getWelcomeArrivalScript, personalizeWelcomeArrival } from "../../../shared/welcomeArrivalHud.mjs";
 import { BRANDY_AVATAR_SRC, requestHumanAssistance } from "@/components/HumanAssistanceControl";
-import { ShowroomBrandMark, ShowroomPageShell, ShowroomTopRail } from "@/components/showroom/ShowroomPrimitives";
+import { ShowroomBrandMark, ShowroomPageShell } from "@/components/showroom/ShowroomPrimitives";
 
 const RECOVERY = "We couldn’t verify your arrival. Try again or tap Human Assistance.";
 
@@ -97,22 +97,19 @@ export default function Welcome() {
 
   return (
     <ShowroomPageShell className="welcome-arrival" data-welcome-shell="true">
-      <ShowroomTopRail className="welcome-arrival__brand">
-        <ShowroomBrandMark imageSrc={welcomeBrandMarkSrc} imageClassName="welcome-arrival__mark" loading="eager" />
-      </ShowroomTopRail>
-
       <div className="welcome-arrival__stage" data-welcome-frame="true">
         <div className="welcome-arrival__character" data-welcome-avatar-panel="true">
-          <img src="/snoozer-avatar.png" alt="Snoozer" width="544" height="544"
+          <img src="/snoozer-avatar.png" alt="Snoozer" width="1676" height="1676"
             data-welcome-snoozer="true" loading="eager" decoding="async" />
         </div>
 
         <div className="welcome-arrival__content">
+          <ShowroomBrandMark className="welcome-arrival__brand" imageSrc={welcomeBrandMarkSrc} loading="eager" />
           <h1 className="showroom-type-display welcome-arrival__title" data-welcome-headline="true">
-            A better night<br className="welcome-arrival__break" /> starts here.
+            Welcome To <span>MySnoozePod!</span>
           </h1>
           <p className="showroom-type-body-large welcome-arrival__intro">
-            Meet Snoozer, your guide to finding the sleep setup that feels right for you.
+            Meet Snoozer, your personal sleep assistant. Let’s get you sleeping better.
           </p>
           <button type="button" className="welcome-arrival__start" onClick={start} disabled={status === "starting"}
             aria-describedby="welcome-arrival-status">

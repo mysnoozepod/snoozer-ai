@@ -1071,53 +1071,58 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
 /* Welcome arrival kiosk */
 .welcome-arrival {
   min-height: calc(100dvh - var(--snooze-operations-height, 0px));
-  padding: clamp(18px, 3.6vh, 36px) clamp(20px, 5vw, 72px) 14px;
+  padding: clamp(12px, 2vh, 18px) clamp(16px, 2.5vw, 40px) 8px;
   background: linear-gradient(145deg, #fdfcf9 0%, #f9fafc 58%, #eef2fa 100%);
 }
 
-.welcome-arrival__brand {
-  width: 100%;
-  justify-content: center;
-  flex: none;
-  padding: 0 0 clamp(12px, 2.4vh, 24px);
-}
-
-.welcome-arrival__mark { width: clamp(192px, 22vw, 260px); }
-
 .welcome-arrival__stage {
   display: grid;
-  grid-template: "content character" 1fr / minmax(0, 1.07fr) minmax(0, .93fr);
+  grid-template: "character content" 1fr / minmax(0, 1.34fr) minmax(0, 1fr);
+  gap: clamp(14px, 2vw, 28px);
   align-items: center;
-  width: min(100%, 1192px);
+  width: min(100%, 1310px);
   flex: 1;
-  min-height: min(60vh, 475px);
   margin: 0 auto;
+  padding: 8px clamp(18px, 2.7vw, 42px) 8px clamp(10px, 1.7vw, 22px);
   border: 1px solid #e2e8f3;
   border-radius: clamp(24px, 4vw, 52px);
-  background: radial-gradient(ellipse at 82% 55%, #dce7ff 0%, #ebf1ff 32%, transparent 68%), #fcfdff;
+  background: radial-gradient(ellipse at 25% 53%, #dce7ff 0%, #ebf1ff 34%, transparent 69%), #fcfdff;
   box-shadow: 0 22px 58px rgba(32, 54, 106, .08);
   isolation: isolate;
 }
 
 .welcome-arrival__content {
   grid-area: content;
+  min-width: 0;
+  padding-block: 20px 4px;
+}
+
+.welcome-arrival__brand {
+  display: block;
+  width: min(100%, 510px);
+  margin-bottom: clamp(10px, 2vh, 18px);
+}
+
+.welcome-arrival__brand img {
+  display: block;
   width: 100%;
-  padding: 24px 0 12px clamp(38px, 6vw, 98px);
+  margin-block: -5%;
 }
 
 .welcome-arrival__title {
-  max-width: 12ch;
   margin: 0;
   color: #172747;
-  font-size: clamp(3.05rem, 5.7vw, 5.2rem);
-  line-height: 1.02;
-  letter-spacing: -.064em;
+  font-size: clamp(2.45rem, 4.15vw, 3.65rem);
+  line-height: 1.04;
+  letter-spacing: -.055em;
   font-weight: 760;
 }
 
+.welcome-arrival__title span { display: block; }
+
 .welcome-arrival__intro {
-  max-width: 29ch;
-  margin: clamp(14px, 2.5vh, 22px) 0 clamp(22px, 4vh, 36px);
+  max-width: 35ch;
+  margin: clamp(12px, 2vh, 17px) 0 clamp(20px, 3.1vh, 28px);
   color: #455674;
   font-size: clamp(1.02rem, 1.55vw, 1.22rem);
   line-height: 1.55;
@@ -1167,23 +1172,29 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
 .welcome-arrival__character {
   position: relative;
   grid-area: character;
-  display: grid;
-  place-items: center;
-  padding: 18px clamp(16px, 4.2vw, 72px) 18px 10px;
+  justify-self: center;
+  /* Fit the painted character inside the hero while the source PNG keeps its transparent border. */
+  width: min(100%, calc((100dvh - var(--snooze-operations-height, 0px) - 100px) * .8695));
+  aspect-ratio: 986 / 1134;
+  overflow: clip;
+  overflow-clip-margin: 24px;
 }
 
 .welcome-arrival__character img {
-  position: relative;
-  width: min(100%, 47vh, 405px);
+  position: absolute;
+  left: -35%;
+  top: -27%;
+  width: 170%;
+  max-width: none;
   height: auto;
-  filter: drop-shadow(0 20px 25px rgba(50, 77, 151, .19));
+  filter: drop-shadow(0 10px 14px rgba(50, 77, 151, .16));
   animation: welcome-arrival-idle 6s ease-in-out infinite;
 }
 
 .welcome-arrival__footer {
   display: flex;
   justify-content: center;
-  padding-top: clamp(10px, 1.7vh, 20px);
+  padding-top: 8px;
 }
 
 .welcome-arrival__help {
@@ -1205,15 +1216,16 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
 @media (max-width: 740px) {
   .welcome-arrival__stage {
     grid-template: "character" auto "content" auto / 1fr;
+    gap: 4px;
+    padding: 14px 16px 8px;
     background: radial-gradient(ellipse at 50% 12%, #dce7ff 0%, #eef3ff 34%, transparent 78%), #fcfdff;
   }
 
-  .welcome-arrival__character { padding: 16px 16px 4px; }
-  .welcome-arrival__character img { width: min(48vw, 25vh, 240px); }
-  .welcome-arrival__content { padding: 4px 18px 8px; text-align: center; }
-  .welcome-arrival__title { font-size: clamp(2.15rem, 9vw, 3.35rem); }
-  .welcome-arrival__title, .welcome-arrival__intro, .welcome-arrival__status { margin-inline: auto; }
-  .welcome-arrival__break { display: none; }
+  .welcome-arrival__character { width: min(72%, 34svh, 320px); }
+  .welcome-arrival__content { padding-block: 4px 8px; text-align: center; }
+  .welcome-arrival__brand { width: min(90%, 390px); }
+  .welcome-arrival__title { font-size: clamp(2rem, 8vw, 3.35rem); }
+  .welcome-arrival__brand, .welcome-arrival__intro, .welcome-arrival__status { margin-inline: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -463,9 +463,19 @@ async function expectWelcomeAcceptance(page) {
     expect(box.width).toBeGreaterThanOrEqual(44);
   }
   expect((await start.boundingBox()).y + (await start.boundingBox()).height).toBeLessThan((await help.boundingBox()).y);
-  await expect(page.getByRole("img", { name: "Snoozer" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("img", { name: "MySnoozePod" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("heading", { name: /A better night starts here/i })).toBeInViewport({ ratio: 1 });
+  const character = page.locator("[data-welcome-avatar-panel]");
+  const logo = page.getByRole("img", { name: "MySnoozePod" });
+  const heading = page.getByRole("heading", { name: "Welcome To MySnoozePod!", exact: true });
+  await expect(character).toBeInViewport({ ratio: 1 });
+  await expect(logo).toBeInViewport({ ratio: 1 });
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("Meet Snoozer, your personal sleep assistant. Let’s get you sleeping better.", { exact: true })).toBeVisible();
+  const [characterBox, logoBox, startBox] = await Promise.all([character.boundingBox(), logo.boundingBox(), start.boundingBox()]);
+  expect(characterBox.width).toBeGreaterThanOrEqual(495);
+  expect(characterBox.height).toBeGreaterThanOrEqual(565);
+  expect(logoBox.width).toBeGreaterThanOrEqual(375);
+  expect(characterBox.x + characterBox.width).toBeLessThan(logoBox.x);
+  expect(characterBox.x + characterBox.width).toBeLessThan(startBox.x);
   await expectNoDocumentScroll(page);
 }
 

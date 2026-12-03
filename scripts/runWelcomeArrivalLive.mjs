@@ -11,9 +11,10 @@ const { chromium, expect } = require("@playwright/test");
 const app = "https://staging.d1yszajjlde5t5.amplifyapp.com";
 const api = "https://u6zcsiqgj0.execute-api.us-east-1.amazonaws.com/prod";
 const stationId = "welcome-01";
-const [commit, lambdaVersion, outputDirectory] = process.argv.slice(2);
+const [commit, lambdaVersion, outputDirectory, backendCommit = commit] = process.argv.slice(2);
 
-assert.match(commit || "", /^[a-f0-9]{40}$/, "Provide the deployed Git SHA");
+assert.match(commit || "", /^[a-f0-9]{40}$/, "Provide the deployed frontend Git SHA");
+assert.match(backendCommit || "", /^[a-f0-9]{40}$/, "Provide the deployed backend Git SHA");
 assert.match(lambdaVersion || "", /^\d+$/, "Provide the deployed immutable Lambda version");
 assert(outputDirectory, "Provide a screenshot output directory");
 const output = resolve(outputDirectory);
@@ -45,7 +46,7 @@ let browser;
 let provisioned = false;
 try {
   const [backend, frontend] = await Promise.all([request(api, "/health"), request(app, "/pwa-release.json")]);
-  assert.equal(backend.data.commit, commit);
+  assert.equal(backend.data.commit, backendCommit);
   assert.equal(frontend.data.commit, commit);
   browser = await chromium.launch({ channel: "chrome" });
 
@@ -59,6 +60,7 @@ try {
       await expect(page.getByRole("button", { name: label, exact: true })).toBeInViewport({ ratio: 1 });
     }
     await expect(page.locator("input[inputmode=numeric]")).toHaveCount(0);
+    assert(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), "Welcome must fit the kiosk viewport");
     await page.evaluate(async () => Promise.all([...document.querySelectorAll("[data-welcome-shell] img")].map((img) => img.decode())));
     await page.screenshot({ path: join(output, "welcome-" + viewport.width + "x" + viewport.height + ".png") });
     if (viewport.width === 1180) {
