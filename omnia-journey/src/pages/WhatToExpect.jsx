@@ -1,6 +1,6 @@
 import SessionGuide from "@/components/JourneySessionGuide";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   BedDouble,
@@ -15,6 +15,7 @@ import { getAssessment } from "@/lib/api";
 import { useShowroomHud } from "@/lib/snoozer/hud/useShowroomHud";
 import { getWhatToExpectFallback } from "@/lib/snoozer/hud/whatToExpectFallbacks";
 import { getShopperId } from "@/state/sessionStore";
+import { DEVICE_HUMAN_HELP_EVENT } from "@/device/deviceActivityTracker";
 import {
   ShowroomBrandMark,
   ShowroomFrame,
@@ -146,7 +147,14 @@ function StepCard({ step, title, body, icon: Icon, state = "upcoming", stateLabe
 export default function WhatToExpect() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
-  const { currentJob, queue, say, voiceState } = useShowroomHud();
+  const { state } = useLocation();
+  const verifiedArrival = state?.verifiedArrival === true;
+  const { currentJob, queue, say, voiceState, clearAll, noteUserInteraction } = useShowroomHud();
+  const [arrivalCaption] = useState(() => {
+    if (!verifiedArrival || !state.greetingJobId) return "";
+    const greeting = [currentJob, ...(queue || [])].find((job) => job?.id === state.greetingJobId);
+    return greeting?.captions || voiceState?.lastText || "";
+  });
 
   const shopperId = getShopperId() || "";
 
@@ -157,6 +165,19 @@ export default function WhatToExpect() {
   });
   const [checking, setChecking] = useState(() => Boolean(shopperId && !snapshot));
   const [orientationJobId, setOrientationJobId] = useState("");
+
+  const heading = useRef(null);
+  useEffect(() => {
+    if (verifiedArrival) heading.current?.focus();
+  }, [verifiedArrival]);
+  useEffect(() => {
+    if (!verifiedArrival) return;
+    const stopGreeting = (event) => {
+      if (event.detail?.active) void clearAll?.();
+    };
+    window.addEventListener(DEVICE_HUMAN_HELP_EVENT, stopGreeting);
+    return () => window.removeEventListener(DEVICE_HUMAN_HELP_EVENT, stopGreeting);
+  }, [clearAll, verifiedArrival]);
 
   const announcedKeyRef = useRef("");
   const orientationSeenRef = useRef(false);
@@ -220,7 +241,7 @@ export default function WhatToExpect() {
   }, [assessmentComplete]);
 
   useEffect(() => {
-    if (checking) return;
+    if (checking || verifiedArrival) return;
     if (!say) return;
 
     const announcementKey = `${shopperId || "guest"}::${assessmentComplete ? "complete" : "default"}`;
@@ -260,7 +281,7 @@ export default function WhatToExpect() {
         navigate(assessmentComplete ? "/results" : "/assessment", { replace: true });
       }
     })();
-  }, [assessmentComplete, checking, navigate, shopperId, say, voiceScript]);
+  }, [assessmentComplete, checking, navigate, shopperId, say, verifiedArrival, voiceScript]);
 
   useEffect(() => {
     if (!orientationJobId || navigatedRef.current) return;
@@ -329,9 +350,18 @@ export default function WhatToExpect() {
     [assessmentComplete, checking]
   );
 
-  const visibleGuidance = checking
+  async function continueVisit() {
+    if (navigatedRef.current || checking) return;
+    navigatedRef.current = true;
+    noteUserInteraction?.();
+    await clearAll?.();
+    if (!isMountedRef.current) return;
+    navigate(assessmentComplete ? "/results" : "/assessment", { replace: true });
+  }
+
+  const visibleGuidance = arrivalCaption || (checking
     ? "I’m getting your showroom path ready."
-    : voiceScript.captions || voiceScript.speech;
+    : voiceScript.captions || voiceScript.speech);
 
   return (
     <ShowroomPageShell
@@ -369,12 +399,12 @@ export default function WhatToExpect() {
                   {visibleGuidance}
                   {" "}<SessionGuide surface="what_to_expect" linkLabel="Test tips" />
                 </p>
-                {currentPageVoiceState.blocked ? (
+                {(verifiedArrival ? voiceState?.blocked : currentPageVoiceState.blocked) ? (
                   <span className="mt-3 inline-flex rounded-[var(--showroom-radius-pill)] border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
                     Tap to enable Snoozer voice
                   </span>
                 ) : null}
-                {currentPageVoiceState.error ? (
+                {(verifiedArrival ? voiceState?.error : currentPageVoiceState.error) ? (
                   <span className="mt-3 inline-flex rounded-[var(--showroom-radius-pill)] border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
                     Snoozer voice unavailable
                   </span>
@@ -394,12 +424,19 @@ export default function WhatToExpect() {
 
             <div className="min-w-0" data-what-to-expect-map="true">
               <div className="min-w-0 text-left">
-                <h1 className="showroom-type-display text-[2.35rem] md:text-[2.7rem] xl:text-[3rem]">
+                <h1 ref={heading} tabIndex={verifiedArrival ? -1 : undefined} className="showroom-type-display text-[2.35rem] md:text-[2.7rem] xl:text-[3rem]">
                   Your guided showroom path.
                 </h1>
                 <p className="showroom-type-body-large mt-2 max-w-2xl">
                   Four simple steps. I’ll guide you along the way.
                 </p>
+
+                {verifiedArrival ? (
+                  <button type="button" className="mt-3 showroom-primary-button min-h-12 rounded-xl bg-[#2140bf] px-5 text-sm font-bold text-white disabled:opacity-65"
+                    onClick={continueVisit} disabled={checking}>
+                    {assessmentComplete ? "See Your Recommended Pods" : "Continue to Your Assessment"}
+                  </button>
+                ) : null}
 
                 <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2" data-what-to-expect-steps="true">
                   {journeySteps.map((step) => (

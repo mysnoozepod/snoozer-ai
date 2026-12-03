@@ -169,9 +169,11 @@ const {
 const {
   buildAskJourneyPayload,
   createActiveJourneyService,
+  deriveActiveJourneyRecordId,
   hydrateAskContextFromActiveJourney,
   isAskJourneyPayloadEquivalent,
 } = require("./services/activeJourney");
+const { createWelcomeArrivalService, RECORD_PREFIX: WELCOME_ARRIVAL_PREFIX } = require("./services/welcomeArrival");
 const {
   buildAskSnoozerClientTimingEvent,
   emitAskSnoozerQualityTrace,
@@ -1356,6 +1358,7 @@ function normalizePodAnchors(payloadContext = {}, payload = {}) {
 // Sessions storage
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 async function getSessionItem(sessionId, { consistentRead = false } = {}) {
+  if (String(sessionId).startsWith(WELCOME_ARRIVAL_PREFIX)) return null;
   const out = await ddbDoc.send(new GetCommand({
     TableName: SESSIONS_TABLE,
     Key: { sessionId },
@@ -1365,6 +1368,7 @@ async function getSessionItem(sessionId, { consistentRead = false } = {}) {
 }
 
 async function putSessionItemIfMissing({ sessionId, context, iso, ttl }) {
+  if (String(sessionId).startsWith(WELCOME_ARRIVAL_PREFIX)) throw new Error("Invalid browser session ID");
   await ddbDoc.send(
     new PutCommand({
       TableName: SESSIONS_TABLE,
@@ -1375,6 +1379,7 @@ async function putSessionItemIfMissing({ sessionId, context, iso, ttl }) {
 }
 
 async function saveSessionContext(sessionId, context) {
+  if (String(sessionId).startsWith(WELCOME_ARRIVAL_PREFIX)) throw new Error("Invalid browser session ID");
   const iso = nowIso();
   const ttl = ttlEpochSeconds(30);
 
@@ -2039,6 +2044,82 @@ const activeJourneyService = createActiveJourneyService({
   load: loadActiveJourneyRecord,
   save: saveActiveJourneyRecord,
 });
+
+async function getVerifiedArrivalProfile(profileId) {
+  const result = await safeGetCustomerProfile({ profileId }, { route: "/welcome/arrival/start" });
+  if (!result.ok) throw new Error("Welcome profile lookup unavailable");
+  const profile = result.profile;
+  const code = cleanIdentityValue(profile?.snoozeCode || profile?.accessCode || profile?.shopperId);
+  if (!profile || profile.mergedIntoProfileId || profile.isTemporary === true ||
+      profileId !== profile.profileId || profileId !== "shopper#" + code ||
+      !isCanonicalSnoozeIdentity({ snoozeCode: code })) return null;
+  return {
+    profile,
+    identity: { profileId, shopperId: code, snoozeCode: code, accessCode: code, identityType: "snooze_code",
+      identitySource: "verified_showroom_arrival", isTemporary: false },
+  };
+}
+
+const welcomeArrivalService = createWelcomeArrivalService({
+  load: async (sessionId) => {
+    const result = await ddbDoc.send(new GetCommand({
+      TableName: SESSIONS_TABLE, Key: { sessionId }, ConsistentRead: true,
+    }));
+    return result.Item || null;
+  },
+  save: async (sessionId, record, revision) => {
+    try {
+      await ddbDoc.send(new PutCommand({
+        TableName: SESSIONS_TABLE,
+        Item: { ...record, sessionId, recordType: "welcome_arrival" },
+        ConditionExpression: revision === undefined ? "attribute_not_exists(sessionId)" : "arrivalRevision = :revision",
+        ...(revision === undefined ? {} : { ExpressionAttributeValues: { ":revision": revision } }),
+      }));
+      return true;
+    } catch (error) {
+      if (error.name === "ConditionalCheckFailedException") return false;
+      throw error;
+    }
+  },
+  lookupProfile: async (profileId) => {
+    const verified = await getVerifiedArrivalProfile(profileId);
+    if (!verified) return null;
+    const { identity, profile } = verified;
+    const history = await loadActiveJourneyRecord(deriveActiveJourneyRecordId(identity));
+    return {
+      preferredName: profile.preferredName,
+      returning: Boolean(history?.activeJourney || profile.canonicalRecommendation ||
+        Object.keys(profile.assessmentAnswers || {}).length),
+    };
+  },
+  activate: async ({ profileId, sessionId, ready }) => {
+    const verified = await getVerifiedArrivalProfile(profileId);
+    if (!verified) return null;
+    const { identity, profile } = verified;
+    const linkedIdentity = { ...identity, sessionId, threadId: sessionId };
+    if (ready) {
+      const existing = await loadActiveJourneyRecord(deriveActiveJourneyRecordId(identity));
+      return existing?.activeJourney ? { identity: linkedIdentity, activeJourney: existing.activeJourney } : null;
+    }
+
+    const iso = nowIso();
+    const context = buildDefaultSCO(sessionId, "showroom_welcome", "mysnoozepod-1");
+    try {
+      await putSessionItemIfMissing({ sessionId, context, iso, ttl: ttlEpochSeconds(30) });
+    } catch (error) {
+      if (error.name !== "ConditionalCheckFailedException") throw error;
+    }
+    const aliases = await safeUpsertIdentityAliases(identity, {
+      sessionId, threadId: sessionId, sourceSurface: "showroom_welcome", lastIntent: "verified_showroom_arrival",
+    }, { route: "/welcome/arrival/start" });
+    if (!aliases.length || aliases.some((alias) => !alias.ok)) throw new Error("Welcome identity linking unavailable");
+    const result = await activeJourneyService.resolve({
+      identity: linkedIdentity, canonicalRecommendation: profile.canonicalRecommendation || null, surface: "welcome",
+    });
+    return { identity: linkedIdentity, activeJourney: result.journey };
+  },
+});
+
 
 async function processAskSnoozerAsyncWrites(event = {}) {
   const records = Array.isArray(event?.Records) ? event.Records : [];
@@ -2990,6 +3071,19 @@ async function handle(event = {}) {
     });
   }
 
+  if (method === "POST" && routePath === "/welcome/arrival/start") {
+    let data;
+    try {
+      const raw = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : event.body;
+      const body = typeof raw === "string" ? JSON.parse(raw) : raw;
+      data = await welcomeArrivalService.start(body || {});
+    } catch (error) {
+      log("welcome.arrival.error", "activation_failed", { traceId, code: error.name });
+      return response(event, 503, { ok: false, code: "WELCOME_ARRIVAL_RETRY" }, { "Cache-Control": "no-store" });
+    }
+    return response(event, data.ok ? 200 : 409, data, { "Cache-Control": "no-store" });
+  }
+
   const hudRouteResponse = await hudRoutes.handleHudRoutes({
     event,
     method,
@@ -3496,6 +3590,10 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
         enumerable: false,
         configurable: true,
       });
+    }
+    // Only direct IAM-authenticated Lambda invocations carry this top-level command.
+    if (event?.showroomArrival && !event.requestContext && !event.httpMethod && !event.rawPath && !event.Records) {
+      return await welcomeArrivalService.admin(event.showroomArrival);
     }
     if (isAskSnoozerAsyncWriteEvent(event)) {
       return await processAskSnoozerAsyncWrites(event);

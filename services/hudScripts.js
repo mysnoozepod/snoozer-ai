@@ -1,6 +1,8 @@
 const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
 const { validateHudContract, enforceHudContract } = require("../utils/responseContract");
 
+const { buildWelcomeArrivalTemplate } = require("../shared/welcomeArrivalHud.mjs");
+
 const REGION = process.env.AWS_REGION || "us-east-1";
 const HUD_SCRIPT_BUCKET = process.env.HUD_SCRIPT_BUCKET || "snoozer-assets-prod";
 const HUD_SCRIPT_PREFIX = String(process.env.HUD_SCRIPT_PREFIX || "scripts/hud")
@@ -36,6 +38,8 @@ const PAGE_ALIASES = {
 const SCRIPT_KEY_ALIASES = {
   "welcome.entry.new": { page: "welcome", event: "enter" },
   "welcome.enter": { page: "welcome", event: "enter" },
+  "welcome.arrival.new": { page: "welcome", event: "arrival_new" },
+  "welcome.arrival.returning": { page: "welcome", event: "arrival_returning" },
   "whattoexpect.default": { page: "what_to_expect", event: "enter" },
   "whattoexpect.assessment_complete": { page: "what_to_expect", event: "assessment_complete" },
   "what_to_expect.enter": { page: "what_to_expect", event: "enter" },
@@ -77,6 +81,8 @@ const SCRIPT_KEY_ALIASES = {
 };
 
 const HARD_CODED_FALLBACKS = {
+  "welcome/arrival_new": buildWelcomeArrivalTemplate(false),
+  "welcome/arrival_returning": buildWelcomeArrivalTemplate(true),
   "welcome/enter": {
     speech:
       "Hi, welcome to MySnoozePod. I'm Snoozer, your personal sleep assistant. Let's get you sleeping better.",

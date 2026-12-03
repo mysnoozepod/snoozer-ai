@@ -203,6 +203,7 @@ async function fetchAndDecodeHudAudio(job) {
   try {
     const response = await fetch(toApiUrl("/hud/tts"), {
       method: "POST",
+      ...(job?.metadata?.privateAudio ? { cache: "no-store" } : {}),
       headers: {
         "Content-Type": "application/json",
         "x-hud": "true",
@@ -316,8 +317,8 @@ export async function fetchHudAudio(job) {
     return null;
   }
 
-  const cacheKey = await buildCacheKey(job);
-  let cached = AUDIO_CACHE.get(cacheKey);
+  const cacheKey = job?.metadata?.privateAudio ? null : await buildCacheKey(job);
+  let cached = cacheKey ? AUDIO_CACHE.get(cacheKey) : null;
 
   if (!cached) {
     if (!browserOnline()) {
@@ -329,7 +330,7 @@ export async function fetchHudAudio(job) {
     }
 
     const pending = fetchAndDecodeHudAudio(job);
-    setCachedAudio(cacheKey, pending);
+    if (cacheKey) setCachedAudio(cacheKey, pending);
     cached = pending;
   }
 
@@ -337,7 +338,7 @@ export async function fetchHudAudio(job) {
 
   if (resolved?.audioUrl) {
     markAudioSuccess();
-    setCachedAudio(cacheKey, Promise.resolve(resolved));
+    if (cacheKey) setCachedAudio(cacheKey, Promise.resolve(resolved));
     return {
       audioUrl: resolved.audioUrl,
       durationMs: resolved.durationMs,
@@ -347,12 +348,12 @@ export async function fetchHudAudio(job) {
   }
 
   if (!resolved?.blob) {
-    AUDIO_CACHE.delete(cacheKey);
+    if (cacheKey) AUDIO_CACHE.delete(cacheKey);
     return null;
   }
 
   markAudioSuccess();
-  setCachedAudio(cacheKey, Promise.resolve(resolved));
+  if (cacheKey) setCachedAudio(cacheKey, Promise.resolve(resolved));
 
   const audioUrl = URL.createObjectURL(resolved.blob);
 

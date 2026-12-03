@@ -1088,6 +1088,29 @@ function storeRewardIdentityLink(linkKey) {
   }
 }
 
+export async function startWelcomeArrival(credential) {
+  try {
+    const { data: raw } = await request("/welcome/arrival/start", { body: credential });
+    const data = unwrap(raw) || raw;
+    if (!data?.ok || !data.identity?.sessionId || !data.identity?.snoozeCode || !data.activeJourney?.journeyId) {
+      throw new Error("The verified session is unavailable.");
+    }
+    return data;
+  } catch (error) {
+    if (error?.status === 409) return null;
+    throw error;
+  }
+}
+
+export function activateWelcomeArrival({ identity, activeJourney }) {
+  const verified = setCanonicalIdentity(identity);
+  persistSessionId(verified.sessionId);
+  const linkKey = verified.snoozeCode + ":" + verified.sessionId;
+  _rewardIdentityLinkKey = linkKey;
+  storeRewardIdentityLink(linkKey);
+  setActiveJourney(activeJourney);
+}
+
 export async function checkInSnoozeCode({
   snoozeCode,
   accessCode,

@@ -2,6 +2,8 @@
 
 Snooze Control is the MySnoozePod showroom web app. The same React build supports browser review and ten dedicated stations. It uses the existing Active Journey, Conversation Core, Shopify, voice, and IoT interfaces.
 
+The Welcome kiosk now uses the [verified arrival handoff](./SHOWROOM_WELCOME_ARRIVAL_2026-12-02.md). Snooze Codes remain available to continue a visit on downstream stations.
+
 ## Install and assign an iPad
 
 1. Open the staging app in Safari. Use **Share**, **Add to Home Screen**, then **Open as Web App** where that switch is available. Launch it from the new icon. [Apple iPad installation instructions](https://support.apple.com/en-ca/guide/ipad/ipad8f1f7a29/ipados)

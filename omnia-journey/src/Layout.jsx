@@ -103,8 +103,12 @@ function LayoutShell() {
 
   useHudRouteVoiceGuard({
     allowContinuation: true,
-    maxCarryoverMs: 3000,
+    maxCarryoverMs: pathname === "/what-to-expect" && location.state?.verifiedArrival ? 14000 : 3000,
   });
+
+  useEffect(() => {
+    if (pathname === "/welcome") setDrawerOpen(false);
+  }, [pathname]);
 
   const isCenteredRoute = false;
 
@@ -145,7 +149,7 @@ function LayoutShell() {
     Boolean(currentJob?.captions || currentJob?.speech);
 
   useEffect(() => {
-    if (!shopperId || !online) return;
+    if (!shopperId || !online || pathname === "/welcome") return;
     void refreshRewardsState();
     void syncCartFromShopify({ sourcePage: `identity:${pathname}` }).catch((error) => {
       console.warn("[cart] Canonical shopper cart restore failed", {
@@ -337,11 +341,11 @@ function LayoutShell() {
 
         <RewardsDrawer
           shopperId={shopperId}
-          open={drawerOpen}
+          open={drawerOpen && pathname !== "/welcome"}
           onClose={() => setDrawerOpen(false)}
           onHud={sayHud}
         />
-        {shopperId && pathname !== "/checkout" && pathname !== "/cart" && !pageOwnsRewardsControl && (
+        {shopperId && pathname !== "/welcome" && pathname !== "/checkout" && pathname !== "/cart" && !pageOwnsRewardsControl && (
           <RewardsPill shopperId={shopperId} onClick={() => setDrawerOpen(true)} />
         )}
 

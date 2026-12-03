@@ -408,69 +408,18 @@ async function testIdentityCheckInReturnsSummaryAndMissesSafely() {
   assert.strictEqual(miss.code, "SNOOZE_CODE_NOT_FOUND", "unknown code should be explicit");
 }
 
-async function testDevelopmentWelcomeCheckInCreatesCanonicalFourDigitProfile() {
+async function testLegacyWelcomeCannotCreateUnknownProfiles() {
   resetStores();
   resetModules();
-
-  const first = unwrapData(
-    await invokeLambda("POST", "/identity/check-in", {
-      snoozeCode: "4321",
-      sessionId: "welcome-device-4321",
-      sourceSurface: "showroom_welcome",
-    })
-  );
-
-  assert.strictEqual(first.ok, true, "Welcome development check-in should accept a new four-digit code");
-  assert.strictEqual(first.shopperId, "4321", "four-digit code should remain the canonical shopper id");
-  assert.strictEqual(first.snoozeCode, "4321", "four-digit code should remain the Snooze Code");
-  assert.strictEqual(first.profileId, "shopper#4321", "new Welcome shopper should use the canonical profile key");
-
-  const profile = profileStore.get("shopper#4321");
-  assert(profile, "new Welcome shopper should create one canonical profile");
-  assert.strictEqual(profile.shopperId, "4321", "canonical profile should retain the entered code");
-  assert.strictEqual(profile.sourceSurface, "showroom_welcome", "showroom source metadata should be preserved");
-  assert.strictEqual(zohoSyncCalls.length, 1, "new canonical Welcome profile should follow the existing Zoho sync path");
-  assert.strictEqual(zohoSyncCalls[0]?.shopperId, "4321", "Zoho sync should use the canonical shopper id");
-
-  const second = unwrapData(
-    await invokeLambda("POST", "/identity/check-in", {
-      snoozeCode: "4321",
-      sessionId: "welcome-device-4321-return",
-      sourceSurface: "showroom_welcome",
-    })
-  );
-
-  assert.strictEqual(second.ok, true, "repeat Welcome check-in should load the existing profile");
-  assert.strictEqual(
-    [...profileStore.keys()].filter((key) => key === "shopper#4321").length,
-    1,
-    "repeat check-in should not create a competing canonical profile"
-  );
-  assert.strictEqual(zohoSyncCalls.length, 1, "returning check-in should not create another Zoho contact");
-}
-
-async function testDevelopmentWelcomeAllowanceStaysNarrow() {
-  resetStores();
-  resetModules();
-
-  const wrongSurface = unwrapData(
-    await invokeLambda("POST", "/identity/check-in", {
-      snoozeCode: "5678",
-      sourceSurface: "shopify_header",
-    })
-  );
-  assert.strictEqual(wrongSurface.ok, false, "unknown four-digit codes should remain restricted outside Welcome");
-
-  const sixDigit = unwrapData(
-    await invokeLambda("POST", "/identity/check-in", {
-      snoozeCode: "654321",
-      sourceSurface: "showroom_welcome",
-    })
-  );
-  assert.strictEqual(sixDigit.ok, true, "Welcome development check-in should accept a new six-digit code");
-  assert.strictEqual(sixDigit.shopperId, "654321", "six-digit code should remain the canonical shopper id");
-  assert.strictEqual(profileStore.has("shopper#5678"), false, "restricted four-digit miss should not create a profile");
-  assert.strictEqual(profileStore.has("shopper#654321"), true, "six-digit Welcome check-in should create a development profile");
+  for (const code of ["4321", "654321"]) {
+    const result = unwrapData(await invokeLambda("POST", "/identity/check-in", {
+      snoozeCode: code, sessionId: "welcome-device-" + code, sourceSurface: "showroom_welcome",
+    }));
+    assert.equal(result.ok, false);
+    assert.equal(result.code, "SNOOZE_CODE_NOT_FOUND");
+    assert.equal(profileStore.has("shopper#" + code), false);
+  }
+  assert.equal(zohoSyncCalls.length, 0);
 }
 
 async function testHudWithSnoozeCodeEnrichesCanonicalProfile() {
@@ -593,8 +542,7 @@ async function main() {
     ["assessment_with_existing_access_code_saves_under_canonical_profile", testAssessmentWithExistingAccessCodeSavesUnderCanonicalProfile],
     ["assessment_snapshot_passes_stored_assessment_to_profile_resolver", testAssessmentSnapshotPassesStoredAssessmentToProfileResolver],
     ["identity_checkin_returns_summary_and_misses_safely", testIdentityCheckInReturnsSummaryAndMissesSafely],
-    ["development_welcome_checkin_creates_canonical_four_digit_profile", testDevelopmentWelcomeCheckInCreatesCanonicalFourDigitProfile],
-    ["development_welcome_allowance_stays_narrow", testDevelopmentWelcomeAllowanceStaysNarrow],
+    ["legacy_welcome_cannot_create_unknown_profiles", testLegacyWelcomeCannotCreateUnknownProfiles],
     ["hud_with_snooze_code_enriches_canonical_profile", testHudWithSnoozeCodeEnrichesCanonicalProfile],
     ["hud_without_snooze_code_uses_temporary_session_profile", testHudWithoutSnoozeCodeUsesTemporarySessionProfile],
     ["ask_snoozer_with_legacy_code_treats_it_as_canonical", testAskSnoozerWithLegacyCodeTreatsItAsCanonical],

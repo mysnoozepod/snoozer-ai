@@ -17,6 +17,8 @@ test.beforeEach(async ({ context, request }) => {
     const fixtureJourney = { journeyId: "pwa-visit", revision: 1, currentSurface: "pod", currentPod: { podId: "pod-6" } };
     const payload = endpoint.endsWith("/identity/check-in")
       ? { ok: true, shopperId: code, snoozeCode: code, activeJourney: fixtureJourney }
+      : endpoint.endsWith("/welcome/arrival/start")
+        ? { ok: true, identity: { shopperId: "246810", snoozeCode: "246810", sessionId: "pwa-welcome-session" }, activeJourney: fixtureJourney }
       : endpoint.endsWith("/journey/resolve")
         ? { ok: true, activeJourney: fixtureJourney }
         : { ok: true, sessionId: "pwa-session", items: [] };
@@ -82,13 +84,17 @@ for (const [station, route] of stations) {
 }
 
 test("the layout keeps one HUD mounted across lazy route and network transitions", async ({ page, context }) => {
-  await page.goto("/welcome");
+  await page.addInitScript(() => {
+    localStorage.setItem("snooze.welcome-station-credential.v1", JSON.stringify({ stationId: "welcome-01", token: "a".repeat(43) }));
+  });
+  await page.goto("/welcome?station=welcome-01");
   await install(page);
   const hud = page.getByTestId("persistent-snoozer-hud");
   await expect(hud).toHaveCount(1);
   await hud.evaluate((node) => { node.dataset.testMount = "same-node"; });
-  await page.getByRole("link", { name: "Ask Snoozer", exact: true }).click();
-  await expect(page).toHaveURL(/\/ask-snoozer$/);
+  await page.getByRole("button", { name: "Start Your Snooze Session" }).click();
+  await expect(page).toHaveURL(/\/what-to-expect$/);
+  await expect(page.getByRole("heading", { name: "Your guided showroom path." })).toBeVisible();
   await expect(hud).toHaveAttribute("data-test-mount", "same-node");
   await context.setOffline(true);
   await expect(page.locator("[data-pwa-status]")).toHaveAttribute("data-pwa-status", "offline");

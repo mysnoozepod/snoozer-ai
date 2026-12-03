@@ -1067,3 +1067,156 @@ html[data-snooze-standalone] .showroom-app-shell :is(button, a, input, textarea)
 html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
   font-size: max(16px, 1em);
 }
+
+/* Welcome arrival kiosk */
+.welcome-arrival {
+  min-height: calc(100dvh - var(--snooze-operations-height, 0px));
+  padding: clamp(18px, 3.6vh, 36px) clamp(20px, 5vw, 72px) 14px;
+  background: linear-gradient(145deg, #fdfcf9 0%, #f9fafc 58%, #eef2fa 100%);
+}
+
+.welcome-arrival__brand {
+  width: 100%;
+  justify-content: center;
+  flex: none;
+  padding: 0 0 clamp(12px, 2.4vh, 24px);
+}
+
+.welcome-arrival__mark { width: clamp(192px, 22vw, 260px); }
+
+.welcome-arrival__stage {
+  display: grid;
+  grid-template: "content character" 1fr / minmax(0, 1.07fr) minmax(0, .93fr);
+  align-items: center;
+  width: min(100%, 1192px);
+  flex: 1;
+  min-height: min(60vh, 475px);
+  margin: 0 auto;
+  border: 1px solid #e2e8f3;
+  border-radius: clamp(24px, 4vw, 52px);
+  background: radial-gradient(ellipse at 82% 55%, #dce7ff 0%, #ebf1ff 32%, transparent 68%), #fcfdff;
+  box-shadow: 0 22px 58px rgba(32, 54, 106, .08);
+  isolation: isolate;
+}
+
+.welcome-arrival__content {
+  grid-area: content;
+  width: 100%;
+  padding: 24px 0 12px clamp(38px, 6vw, 98px);
+}
+
+.welcome-arrival__title {
+  max-width: 12ch;
+  margin: 0;
+  color: #172747;
+  font-size: clamp(3.05rem, 5.7vw, 5.2rem);
+  line-height: 1.02;
+  letter-spacing: -.064em;
+  font-weight: 760;
+}
+
+.welcome-arrival__intro {
+  max-width: 29ch;
+  margin: clamp(14px, 2.5vh, 22px) 0 clamp(22px, 4vh, 36px);
+  color: #455674;
+  font-size: clamp(1.02rem, 1.55vw, 1.22rem);
+  line-height: 1.55;
+}
+
+.welcome-arrival__start, .welcome-arrival__help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 750;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+
+.welcome-arrival__start {
+  min-height: 64px;
+  max-width: 100%;
+  justify-content: space-between;
+  gap: clamp(12px, 2vw, 28px);
+  padding: 12px clamp(16px, 2vw, 26px);
+  border-radius: 18px;
+  background: #2140bf;
+  box-shadow: 0 14px 30px rgba(30, 57, 161, .23);
+  color: #fff;
+  font-size: clamp(.98rem, 1.45vw, 1.18rem);
+  letter-spacing: -.015em;
+}
+
+.welcome-arrival__start:not(:disabled):hover { background: #192f94; }
+.welcome-arrival__start:disabled { background: #3850a9; cursor: progress; }
+.welcome-arrival__start svg { flex: none; }
+
+.welcome-arrival__start:focus-visible, .welcome-arrival__help:focus-visible {
+  outline: 3px solid #284ccc;
+  outline-offset: 5px;
+}
+
+.welcome-arrival__status {
+  min-height: 3.5rem;
+  max-width: 38ch;
+  padding-top: .8rem;
+  color: #4c5870;
+  font-size: .94rem;
+  line-height: 1.45;
+}
+
+.welcome-arrival__character {
+  position: relative;
+  grid-area: character;
+  display: grid;
+  place-items: center;
+  padding: 18px clamp(16px, 4.2vw, 72px) 18px 10px;
+}
+
+.welcome-arrival__character img {
+  position: relative;
+  width: min(100%, 47vh, 405px);
+  height: auto;
+  filter: drop-shadow(0 20px 25px rgba(50, 77, 151, .19));
+  animation: welcome-arrival-idle 6s ease-in-out infinite;
+}
+
+.welcome-arrival__footer {
+  display: flex;
+  justify-content: center;
+  padding-top: clamp(10px, 1.7vh, 20px);
+}
+
+.welcome-arrival__help {
+  min-height: 48px;
+  border-radius: 999px;
+  padding: 5px 15px 5px 7px;
+  color: #34466a;
+  font-size: .93rem;
+}
+
+.welcome-arrival__help:hover { background: #e9effc; }
+.welcome-arrival__help img { border-radius: 50%; object-fit: cover; }
+
+@keyframes welcome-arrival-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (max-width: 740px) {
+  .welcome-arrival__stage {
+    grid-template: "character" auto "content" auto / 1fr;
+    background: radial-gradient(ellipse at 50% 12%, #dce7ff 0%, #eef3ff 34%, transparent 78%), #fcfdff;
+  }
+
+  .welcome-arrival__character { padding: 16px 16px 4px; }
+  .welcome-arrival__character img { width: min(48vw, 25vh, 240px); }
+  .welcome-arrival__content { padding: 4px 18px 8px; text-align: center; }
+  .welcome-arrival__title { font-size: clamp(2.15rem, 9vw, 3.35rem); }
+  .welcome-arrival__title, .welcome-arrival__intro, .welcome-arrival__status { margin-inline: auto; }
+  .welcome-arrival__break { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-arrival__character img { animation: none; }
+  .welcome-arrival__start, .welcome-arrival__help { transition: none; }
+}
