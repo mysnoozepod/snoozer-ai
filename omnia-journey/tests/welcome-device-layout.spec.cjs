@@ -547,6 +547,7 @@ for (const returning of [false, true]) {
     await expect(page).toHaveURL(/\/what-to-expect$/);
     await page.getByRole("button", { name: "Replay narration" }).click();
     await expect(page.getByTestId("what-step-1")).toHaveAttribute("data-narrating", "true");
+    await expect.poll(() => page.locator("[data-snoozer-voice-audio]").evaluate((audio) => audio.volume)).toBe(1);
     await next.click();
     await expect(page).toHaveURL(returning ? /\/results$/ : /\/assessment$/);
   });

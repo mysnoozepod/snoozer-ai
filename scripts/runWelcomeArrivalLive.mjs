@@ -63,7 +63,7 @@ try {
     await expect(page.locator("input[inputmode=numeric]")).toHaveCount(0);
     assert(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), "Welcome must fit the kiosk viewport");
     await page.evaluate(async () => Promise.all([...document.querySelectorAll("[data-welcome-shell] img")].map((img) => img.decode())));
-    await page.screenshot({ path: join(output, "welcome-" + viewport.width + "x" + viewport.height + ".png") });
+    if (!orientation) await page.screenshot({ path: join(output, "welcome-" + viewport.width + "x" + viewport.height + ".png") });
     if (viewport.width === 1180) {
       const voice = [];
       page.on("request", (event) => { if (event.url().endsWith("/hud/tts")) voice.push(event.url()); });
@@ -75,7 +75,7 @@ try {
     }
     await context.close();
   }
-  console.log("PASS staging revisions, all three viewport screenshots, unverified recovery and Human Assistance");
+  console.log("PASS staging revisions, all three Welcome viewport checks, unverified recovery and Human Assistance");
 
   const issued = await request(api, "/identity/snooze-code", {
     sessionId: randomUUID(), reason: "manual_create", sourceSurface: "welcome_staging_acceptance",
@@ -203,6 +203,7 @@ try {
       await page.setViewportSize(sizes[0]);
       await page.getByRole("button", { name: "Replay narration" }).click();
       await expect(page.getByTestId("what-step-1")).toHaveAttribute("data-narrating", "true");
+      await expect.poll(() => page.evaluate(() => window.orientationEvidence.played)).toBe(6);
       console.log("PASS " + (returning ? "returning" : "first-time") + " orientation, four audible stages, matching captions, no overlap, current progress and replay");
     }
     page.off("request", onRequest);

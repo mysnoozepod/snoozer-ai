@@ -488,6 +488,8 @@ export function VoiceQueueProvider({
     try {
       const audio = ensureAudioElement();
       releaseUnlockUrl();
+      // A cached clip can start before the silent gesture unlock resets the player.
+      audio.volume = 1;
       audio.src = fresh.audioUrl;
       audio.load();
       currentAudioCleanupRef.current =
