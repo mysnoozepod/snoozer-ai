@@ -329,122 +329,6 @@ async function seedWhatToExpectState(page, assessmentComplete) {
   }, assessmentComplete);
 }
 
-async function expectWhatToExpectAcceptance(page, expectedStates) {
-  const result = await page.evaluate(() => {
-    const rect = (selector) => {
-      const node = document.querySelector(selector);
-      if (!node) return null;
-      const bounds = node.getBoundingClientRect();
-      return {
-        left: bounds.left,
-        right: bounds.right,
-        top: bounds.top,
-        bottom: bounds.bottom,
-        width: bounds.width,
-        height: bounds.height,
-      };
-    };
-    const overlaps = (left, right) =>
-      Boolean(
-        left &&
-          right &&
-          left.left < right.right &&
-          left.right > right.left &&
-          left.top < right.bottom &&
-          left.bottom > right.top
-      );
-    const logo = document.querySelector('[data-what-to-expect-shell="true"] img[alt="MySnoozePod"]');
-    const guide = rect('[data-what-to-expect-guide="true"]');
-    const map = rect('[data-what-to-expect-map="true"]');
-    const snoozer = rect('[data-what-to-expect-snoozer="true"]');
-    const human = rect('[data-testid="persistent-human-assistance"]');
-    const rewards = rect('[data-rewards-placement="floating"]');
-    const cards = Array.from(document.querySelectorAll('[data-testid^="what-step-"]')).map(
-      (card) => {
-        const bounds = card.getBoundingClientRect();
-        const icon = card.querySelector('[data-journey-icon="true"] svg')?.getBoundingClientRect();
-        return {
-          state: card.getAttribute("data-journey-state"),
-          tagName: card.tagName,
-          bounds: {
-            left: bounds.left,
-            right: bounds.right,
-            top: bounds.top,
-            bottom: bounds.bottom,
-          },
-          icon: icon ? { width: icon.width, height: icon.height } : null,
-        };
-      }
-    );
-    return {
-      viewport: { width: innerWidth, height: innerHeight },
-      document: {
-        clientWidth: document.scrollingElement.clientWidth,
-        scrollWidth: document.scrollingElement.scrollWidth,
-        clientHeight: document.scrollingElement.clientHeight,
-        scrollHeight: document.scrollingElement.scrollHeight,
-      },
-      frame: rect('[data-what-to-expect-frame="true"]'),
-      guide,
-      map,
-      snoozer,
-      human,
-      rewards,
-      cards,
-      guidanceLength:
-        document.querySelector('[data-what-to-expect-guidance="true"] p')?.textContent.trim().length || 0,
-      logo: logo
-        ? {
-            complete: logo.complete,
-            naturalWidth: logo.naturalWidth,
-            naturalHeight: logo.naturalHeight,
-            source: new URL(logo.currentSrc || logo.src).pathname,
-          }
-        : null,
-      overlap: {
-        guideMap: overlaps(guide, map),
-        guideHuman: overlaps(guide, human),
-        mapHuman: overlaps(map, human),
-        mapRewards: overlaps(map, rewards),
-      },
-    };
-  });
-
-  expect(result.document.scrollWidth).toBeLessThanOrEqual(result.document.clientWidth + 1);
-  expect(result.document.scrollHeight).toBeLessThanOrEqual(result.document.clientHeight + 1);
-  expect(result.cards).toHaveLength(4);
-  expect(result.cards.map((card) => card.state)).toEqual(expectedStates);
-  expect(result.cards.every((card) => card.tagName === "DIV")).toBe(true);
-  result.cards.forEach((card) => {
-    expect(card.icon).toBeTruthy();
-    expect(Math.min(card.icon.width, card.icon.height)).toBeGreaterThanOrEqual(55.5);
-    expect(card.bounds.left).toBeGreaterThanOrEqual(result.frame.left - 1);
-    expect(card.bounds.right).toBeLessThanOrEqual(result.frame.right + 1);
-    expect(card.bounds.top).toBeGreaterThanOrEqual(result.frame.top - 1);
-    expect(card.bounds.bottom).toBeLessThanOrEqual(result.frame.bottom + 1);
-  });
-  expect(result.snoozer).toBeTruthy();
-  expect(result.snoozer.left).toBeGreaterThanOrEqual(result.guide.left - 1);
-  expect(result.snoozer.right).toBeLessThanOrEqual(result.guide.right + 1);
-  expect(result.snoozer.top).toBeGreaterThanOrEqual(result.guide.top - 1);
-  expect(result.snoozer.bottom).toBeLessThanOrEqual(result.guide.bottom + 1);
-  expect(result.guidanceLength).toBeGreaterThan(30);
-  expect(result.guidanceLength).toBeLessThan(130);
-  expect(result.logo).toMatchObject({
-    complete: true,
-    naturalWidth: 2172,
-    naturalHeight: 724,
-    source: "/assets/mysnoozepod-logo-welcome.png",
-  });
-  expect(result.overlap).toEqual({
-    guideMap: false,
-    guideHuman: false,
-    mapHuman: false,
-    mapRewards: false,
-  });
-  return result;
-}
-
 async function enrollArrival(page) {
   await page.addInitScript(() => {
     localStorage.setItem("snooze.welcome-station-credential.v1", JSON.stringify({
@@ -544,7 +428,7 @@ for (const returning of [false, true]) {
     expect(stored.shopperId).toBe(WELCOME_CODE);
     expect(stored.activeJourney?.journeyId).toBe(fixtureJourney.journeyId);
     expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain("Marcus");
-    await page.getByRole("button", { name: returning ? "See Your Recommended Pods" : "Continue to Your Assessment" }).click();
+    await page.getByRole("button", { name: returning ? "See Your Recommended Pods" : "Start Your Sleep Assessment" }).click();
     await expect(page).toHaveURL(returning ? /\/results$/ : /\/assessment$/);
     finishPolly();
   });
@@ -579,96 +463,140 @@ test("Welcome omits idle animation when reduced motion is requested", async ({ p
 
 
 for (const viewport of WELCOME_VIEWPORTS) {
-  test(`What To Expect fits ${viewport.name} as a Snoozer-guided journey map`, async ({ page }) => {
+  test("What To Expect fits " + viewport.name + " with a vertical journey and accessible controls", async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await seedWhatToExpectState(page, false);
     await stubBackendFailures(page);
-    await page.goto("/what-to-expect", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('[data-what-to-expect-entry="true"]')).toBeVisible();
+    await page.goto("/what-to-expect");
+    for (const locator of [
+      page.getByRole("heading", { name: "Here’s how your Snooze Session works" }),
+      page.getByRole("img", { name: "MySnoozePod" }),
+      page.getByRole("button", { name: "Start Your Sleep Assessment" }),
+      page.getByRole("button", { name: "Open rewards" }),
+      page.getByRole("button", { name: /Human Assistance/ }),
+      page.getByRole("list", { name: "Your Snooze Session stages" }),
+      page.locator(".orientation-host__art"),
+    ]) await expect(locator).toBeInViewport({ ratio: 1 });
 
-    for (const title of [
-      "Build Your Sleep Profile",
-      "Visit Your Recommended Pods",
-      "Explore Sleep Essentials",
-      "Build Your Sleep Setup",
-    ]) {
-      await expect(page.getByText(title, { exact: true })).toBeVisible();
-    }
-
-    await expect(page.getByText("Next Step", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /assessment|recommended pods/i })).toHaveCount(0);
-    await expect(page.getByTestId("persistent-snoozer-hud")).toHaveCount(1);
-    await expect(page.getByTestId("persistent-snoozer-hud")).toBeHidden();
-    await expect(page.getByTestId("persistent-human-assistance")).toBeVisible();
-    await expect(page.locator('[data-what-to-expect-guide="true"]')).toContainText(
-      "We’ll start with your sleep profile"
-    );
-    await expectWhatToExpectAcceptance(page, ["current", "upcoming", "upcoming", "upcoming"]);
+    const host = await page.locator(".orientation-host").boundingBox();
+    const content = await page.locator(".orientation-content").boundingBox();
+    expect(host.x + host.width).toBeLessThan(content.x);
+    await expect(page.getByRole("list", { name: "Your Snooze Session stages" }).getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByTestId("what-step-1")).toHaveAttribute("aria-current","step");
+    await expect(page.getByTestId("what-step-4")).toContainText("prepare for checkout");
+    await expectNoDocumentScroll(page);
   });
 }
 
-test("What To Expect presents completed and current states without contradiction", async ({ page }) => {
+function shortOrientationAudio() {
+  const frames = 7800;
+  const buffer = Buffer.alloc(44 + frames * 2);
+  buffer.write("RIFF");
+  buffer.writeUInt32LE(buffer.length - 8, 4);
+  buffer.write("WAVEfmt ", 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(8000, 24);
+  buffer.writeUInt32LE(16000, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(frames * 2, 40);
+  return { audioBase64: buffer.toString("base64"), contentType: "audio/wav" };
+}
+
+for (const returning of [false, true]) {
+  test("What To Expect narrates all four stages in order for a " + (returning ? "returning" : "first-time") + " shopper", async ({ page }) => {
+    await enrollArrival(page);
+    await stubBackendFailures(page);
+    const code = WELCOME_CODE;
+    const speech = [];
+    const fixtureIdentity = { shopperId: code, snoozeCode: code, profileId: "shopper#" + code, sessionId: "orientation-playback" };
+    const activeJourney = { journeyId: "orientation-playback", revision: 1, currentSurface: "what_to_expect" };
+    await page.route("**/welcome/arrival/start", (route) => route.fulfill({ json: {
+      ok: true, identity: fixtureIdentity, activeJourney, firstName: "Marcus", returning,
+    } }));
+    await page.route(/\/assessment\/\d+$/, (route) => route.fulfill({json: {
+      exists: returning, shopperState: returning ? "ASSESSED" : "NEW",
+      assessment: returning ? { answers: { firmness: "Soft" } } : null,
+    }}));
+    await page.route("**/journey/resolve", (route) => route.fulfill({json: { activeJourney }}));
+    await page.route("**/hud/tts", (route) => {
+      speech.push(route.request().postDataJSON().text);
+      return route.fulfill({ json: shortOrientationAudio() });
+    });
+    await page.goto("/welcome?station=welcome-01");
+    await page.getByRole("button", { name: "Start Your Snooze Session" }).click();
+    await expect(page).toHaveURL(/\/what-to-expect$/);
+    const next = page.getByRole("button", { name: returning ? "See Your Recommended Pods" : "Start Your Sleep Assessment" });
+    await expect(next).toBeEnabled();
+
+    for (const [index, phrase] of ([
+      returning ? "Your sleep profile is ready" : "First, we’ll build your sleep profile",
+      "guided Rest Test", "Sleep Essentials", "bring your favorites together",
+    ]).entries()) {
+      await expect(page.getByTestId("what-step-" + (index + 1))).toHaveAttribute("data-narrating", "true");
+      await expect(page.locator("[data-what-to-expect-guidance]")).toContainText(phrase);
+      await expect(page.getByTestId("what-step-" + (returning ? "2" : "1"))).toHaveAttribute("aria-current","step");
+    }
+    await expect(page.locator("[data-narrating=true]")).toHaveCount(0);
+    expect(speech).toHaveLength(5);
+    expect(speech[0]).toMatch(/Welcome (to MySnoozePod|back), Marcus!/);
+    expect(speech.slice(1).every((line) => !line.includes("Marcus"))).toBe(true);
+    await expect(page).toHaveURL(/\/what-to-expect$/);
+    await page.getByRole("button", { name: "Replay narration" }).click();
+    await expect(page.getByTestId("what-step-1")).toHaveAttribute("data-narrating", "true");
+    await next.click();
+    await expect(page).toHaveURL(returning ? /\/results$/ : /\/assessment$/);
+  });
+}
+
+test("What To Expect keeps captions, reduced motion, and Human Assistance available when voice fails", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await seedWhatToExpectState(page, true);
   await stubBackendFailures(page);
-  await page.goto("/what-to-expect", { waitUntil: "domcontentloaded" });
-  await expect(page.locator('[data-what-to-expect-guide="true"]')).toHaveAttribute(
-    "data-guidance-branch",
-    "complete"
-  );
-  await expect(page.locator('[data-what-to-expect-guide="true"]')).toContainText(
-    "You already finished your sleep profile"
-  );
-  await expect(page.getByTestId("what-step-1")).toContainText("Completed");
-  await expect(page.getByTestId("what-step-2")).toContainText("Next up");
-  await expectWhatToExpectAcceptance(page, ["completed", "current", "upcoming", "upcoming"]);
+  await page.goto("/what-to-expect");
+  const step = page.getByTestId("what-step-1");
+  await expect(step).toHaveAttribute("data-narrating", "true");
+  await expect(step).toHaveAttribute("data-journey-state", "completed");
+  await expect(page.locator("[data-what-to-expect-guidance]")).toContainText("Your sleep profile is ready");
+  expect(await step.evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0s");
+  const mute = page.getByRole("button", { name: "Mute Snoozer" });
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-what-to-expect-guidance]")).toContainText("Your sleep profile is ready");
+  await page.getByRole("button", { name: /Human Assistance/ }).click();
+  await expect(page.getByText("Your Snooze Session will stay right here.")).toBeVisible();
+  await expect(page.locator("[data-narrating=true]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "See Your Recommended Pods" })).toBeEnabled();
 });
 
-test("What To Expect skips entrance translation when reduced motion is requested", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await seedWhatToExpectState(page, false);
+
+test("What To Expect keeps later progress separate from the narrated step", async ({ page }) => {
   await stubBackendFailures(page);
-  await page.goto("/what-to-expect", { waitUntil: "domcontentloaded" });
-  const entry = page.locator('[data-what-to-expect-entry="true"]');
-  await expect(entry).toBeVisible();
-  const motion = await entry.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return { opacity: style.opacity, transform: style.transform };
-  });
-  expect(motion.opacity).toBe("1");
-  expect(motion.transform).toBe("none");
-});
-
-test("What To Expect triggers HUD/TTS and follows completion for new and existing codes", async ({ browser }) => {
-  for (const branch of ["new", "existing"]) {
-    const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
-    const page = await context.newPage();
-    const requests = [];
-    await stubBackendFailures(page, { hudTtlMs: 1_200, requests });
-
-    await page.addInitScript((profileBranch) => {
-        const existing = profileBranch === "existing";
-        const shopperId = existing ? "246810" : "987654";
-        sessionStorage.setItem(
-          "snooze.sessionState.v1",
-          JSON.stringify({ version: 1, shopperId })
-        );
-        sessionStorage.setItem(
-          "snooze.snapshot",
-          JSON.stringify({
-            shopperId,
-            exists: existing,
-            shopperState: existing ? "ASSESSED" : "NEW",
-            assessment: existing ? { answers: { firmness: "Soft" } } : null,
-          })
-        );
-      }, branch);
-
-    await page.goto("/what-to-expect", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: "Your guided showroom path." })).toBeVisible();
-    await expect.poll(() => requests.filter((request) => request === "hud-tts").length).toBeGreaterThan(0);
-    await expect(page).toHaveURL(branch === "existing" ? /\/results$/ : /\/assessment$/);
-    await context.close();
+  const activeJourney = {
+    journeyId: "confirmed-progress", revision: 8, currentSurface: "what_to_expect",
+    canonicalRecommendation: { snapshotId: "confirmed-assessment" },
+    podFeedback: { "pod-1": { completedAt: "2026-12-04T01:00:00Z" } },
+  };
+  await page.addInitScript((journey) => {
+    sessionStorage.setItem("snooze.sessionState.v1", JSON.stringify({
+      version: 2, shopperId: "246810", snoozeCode: "246810", sessionId: "showroom-progress", activeJourney: journey,
+    }));
+  }, activeJourney);
+  await page.route("**/journey/resolve", (route) => route.fulfill({ json: { activeJourney } }));
+  await page.route("**/identity/check-in", (route) => route.fulfill({ json: { ok: true, shopperId: "246810", snoozeCode: "246810" } }));
+  await page.route("**/rewards/experiences/accessories/status", (route) => route.fulfill({
+    json: { progress: { journeyId: "confirmed-progress", complete: true } },
+  }));
+  await page.goto("/what-to-expect");
+  await expect(page.getByTestId("what-step-1")).toHaveAttribute("data-narrating", "true");
+  for (const index of [1, 2, 3]) {
+    await expect(page.getByTestId("what-step-" + index)).toHaveAttribute("data-journey-state", "completed");
   }
+  await expect(page.getByTestId("what-step-4")).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("button", { name: "See Your Recommended Pods" })).toBeEnabled();
 });
 
 test("Assessment keeps a complete recovery shell visible while realistic questions initialize", async ({ page }) => {

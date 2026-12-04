@@ -9,6 +9,7 @@ export default function RewardsPill({
   onClick,
   ariaLabel = "Open rewards",
   placement = "floating",
+  showBalance = true,
 }) {
   const summary = useRewardsState((state) => state.summary);
   const status = useRewardsState((state) => state.status);
@@ -52,9 +53,10 @@ export default function RewardsPill({
           boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
         } : undefined}
       aria-label={ariaLabel}
+      title={showBalance ? undefined : label}
       data-rewards-placement={placement}
     >
-      {label}
+      {showBalance ? label : "Rewards"}
     </button>
   );
 }

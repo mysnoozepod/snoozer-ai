@@ -11,7 +11,8 @@ const { chromium, expect } = require("@playwright/test");
 const app = "https://staging.d1yszajjlde5t5.amplifyapp.com";
 const api = "https://u6zcsiqgj0.execute-api.us-east-1.amazonaws.com/prod";
 const stationId = "welcome-01";
-const [commit, lambdaVersion, outputDirectory, backendCommit = commit] = process.argv.slice(2);
+const [commit, lambdaVersion, outputDirectory, backendCommit = commit, mode] = process.argv.slice(2);
+const orientation = mode === "--what-to-expect";
 
 assert.match(commit || "", /^[a-f0-9]{40}$/, "Provide the deployed frontend Git SHA");
 assert.match(backendCommit || "", /^[a-f0-9]{40}$/, "Provide the deployed backend Git SHA");
@@ -96,6 +97,27 @@ try {
     return command("confirm", { eventId, profileId, occurredAt: new Date().toISOString(), givenName: "Marcus", ...overrides });
   }
 
+  if (orientation) await context.addInitScript(() => {
+    const evidence = { played: 0, overlaps: 0, steps: [] };
+    window.orientationEvidence = evidence;
+    const liveMedia = new Set();
+    const original = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.volume > 0.5 && this.src.startsWith("blob:")) {
+        this.addEventListener("playing", () => {
+          evidence.played += 1;
+          if ([...liveMedia].some((audio) => audio !== this && !audio.paused && !audio.ended)) evidence.overlaps += 1;
+          liveMedia.add(this);
+        }, { once: true });
+      }
+      return original.call(this);
+    };
+    new MutationObserver(() => {
+      const stage = document.querySelector("[data-narrated-step]")?.getAttribute("data-narrated-step");
+      const caption = document.querySelector("[data-what-to-expect-guidance]")?.textContent;
+      if (stage && caption && stage !== evidence.steps.at(-1)?.stage) evidence.steps.push({ stage, caption });
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-narrated-step"] });
+  });
   const page = await context.newPage();
   let journeyId;
   for (const returning of [false, true]) {
@@ -112,8 +134,12 @@ try {
     assert.equal((await confirm(eventId)).duplicate, true);
     const greeting = returning ? "Welcome back, Marcus!" : "Welcome to MySnoozePod, Marcus!";
     const greetingRequests = [];
+    const ttsRequests = [];
     const onRequest = (event) => {
-      if (event.url().endsWith("/hud/tts") && event.postDataJSON()?.text?.includes(greeting)) greetingRequests.push(event);
+      if (event.url().endsWith("/hud/tts") && event.method() === "POST") {
+        ttsRequests.push(event);
+        if (event.postDataJSON()?.text?.includes(greeting)) greetingRequests.push(event);
+      }
     };
     page.on("request", onRequest);
     await page.goto(app + "/welcome?station=" + stationId);
@@ -140,9 +166,46 @@ try {
     assert(voiceBody.audioBase64?.length > 1000, "Polly did not return audible data");
     assert.equal(greetingRequests.length, 1);
     assert.equal(await page.evaluate(() => JSON.stringify(history.state).includes("Marcus")), false);
+    const continueButton = page.getByRole("button", { name: returning ? "See Your Recommended Pods"
+      : orientation ? "Start Your Sleep Assessment" : "Continue to Your Assessment" });
+    if (orientation) {
+      const expected = returning ? ["completed", "current", "upcoming", "upcoming"] : ["current", "upcoming", "upcoming", "upcoming"];
+      await expect(page.getByRole("heading", { name: "Here’s how your Snooze Session works" })).toBeVisible();
+      await expect(continueButton).toBeEnabled();
+      await page.waitForFunction(() => window.orientationEvidence?.steps.length >= 4, { }, { timeout: 90000 });
+      await expect(page.locator("[data-narrating=true]")).toHaveCount(0, { timeout: 35000 });
+      await expect(page).toHaveURL(/\/what-to-expect$/);
+      const evidence = await page.evaluate(() => window.orientationEvidence);
+      assert.deepEqual(evidence.steps.map(({ stage }) => stage), ["1", "2", "3", "4"]);
+      assert.equal(evidence.played, 5, "Welcome and all four orientation clips must play");
+      assert.equal(evidence.overlaps, 0);
+      assert.equal(ttsRequests.length, 5);
+      for (const [{ caption }, request] of evidence.steps.map((step, index) => [step, ttsRequests[index + 1]])) {
+        assert.equal(caption, request.postDataJSON().text);
+        const polly = await request.response();
+        assert.equal(polly?.status(), 200);
+        assert((await polly.json()).data.audioBase64?.length > 1000);
+      }
+      assert.match(evidence.steps[0].caption, returning ? /Your sleep profile is ready/ : /First, we’ll build your sleep profile/);
+      assert.match(evidence.steps[3].caption, returning ? /recommend you try first/ : /start your sleep assessment/);
+      for (const [index, state] of expected.entries()) {
+        await expect(page.getByTestId("what-step-" + (index + 1))).toHaveAttribute("data-journey-state", state);
+      }
+      for (const viewport of returning ? [sizes[0]] : sizes) {
+        await page.setViewportSize(viewport);
+        for (const control of [continueButton, page.getByRole("button", { name: /Human Assistance/ }), page.getByRole("button", { name: "Open rewards" }), page.getByRole("button", { name: "End session", exact: true })]) {
+          await expect(control).toBeInViewport({ ratio: 1 });
+        }
+        await expect(page.locator(".orientation-host__art")).toBeInViewport({ ratio: 1 });
+        assert(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1));
+        await page.screenshot({ path: join(output, "what-to-expect-" + (returning ? "returning-" : "") + viewport.width + "x" + viewport.height + ".png") });
+      }
+      await page.setViewportSize(sizes[0]);
+      await page.getByRole("button", { name: "Replay narration" }).click();
+      await expect(page.getByTestId("what-step-1")).toHaveAttribute("data-narrating", "true");
+      console.log("PASS " + (returning ? "returning" : "first-time") + " orientation, four audible stages, matching captions, no overlap, current progress and replay");
+    }
     page.off("request", onRequest);
-
-    const continueButton = page.getByRole("button", { name: returning ? "See Your Recommended Pods" : "Continue to Your Assessment" });
     await continueButton.click();
     await expect(page).toHaveURL(returning ? /\/results$/ : /\/assessment$/);
     const repeat = await request(api, "/welcome/arrival/start", { ...credential, requestId: randomUUID() });

@@ -94,7 +94,7 @@ test("the layout keeps one HUD mounted across lazy route and network transitions
   await hud.evaluate((node) => { node.dataset.testMount = "same-node"; });
   await page.getByRole("button", { name: "Start Your Snooze Session" }).click();
   await expect(page).toHaveURL(/\/what-to-expect$/);
-  await expect(page.getByRole("heading", { name: "Your guided showroom path." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Here’s how your Snooze Session works" })).toBeVisible();
   await expect(hud).toHaveAttribute("data-test-mount", "same-node");
   await context.setOffline(true);
   await expect(page.locator("[data-pwa-status]")).toHaveAttribute("data-pwa-status", "offline");

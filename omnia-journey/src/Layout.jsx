@@ -16,6 +16,8 @@ import HeaderContextBar from "./components/HeaderContextBar.jsx";
 import FooterControlBar from "./components/FooterControlBar.jsx";
 import SnoozerHUD from "./components/SnoozerHUD.jsx";
 import HumanAssistanceControl from "./components/HumanAssistanceControl.jsx";
+import welcomeBrandMarkSrc from "@/assets/mysnoozepod-logo-welcome.png";
+import { ShowroomBrandMark } from "@/components/showroom/ShowroomPrimitives";
 
 import { useHudRouteVoiceGuard } from "@/hooks/useHudRouteVoiceGuard";
 import {
@@ -110,6 +112,7 @@ function LayoutShell() {
     if (pathname === "/welcome") setDrawerOpen(false);
   }, [pathname]);
 
+  const orientation = pathname === "/what-to-expect";
   const isCenteredRoute = false;
 
   const showBars = pathname.startsWith("/explore-dev");
@@ -327,7 +330,7 @@ function LayoutShell() {
   return (
     <SnoozerContext.Provider value={snoozerCtx}>
       <div
-        className="showroom-app-shell"
+        className={orientation ? "showroom-app-shell orientation-layout" : "showroom-app-shell"}
         style={{
           minHeight: "100vh",
           display: "flex",
@@ -345,15 +348,19 @@ function LayoutShell() {
           onClose={() => setDrawerOpen(false)}
           onHud={sayHud}
         />
-        {shopperId && pathname !== "/welcome" && pathname !== "/checkout" && pathname !== "/cart" && !pageOwnsRewardsControl && (
+        {shopperId && pathname !== "/welcome" && pathname !== "/checkout" && pathname !== "/cart" && !orientation && !pageOwnsRewardsControl && (
           <RewardsPill shopperId={shopperId} onClick={() => setDrawerOpen(true)} />
         )}
 
-        <ShowroomOperations />
+        <header className={orientation ? "orientation-header" : undefined}>
+          {orientation && <ShowroomBrandMark className="orientation-brand" imageSrc={welcomeBrandMarkSrc} loading="eager" />}
+          {orientation && shopperId && <RewardsPill shopperId={shopperId} placement="inline" showBalance={false} onClick={() => setDrawerOpen(true)} />}
+          <ShowroomOperations key="showroom-operations" />
+        </header>
         <main
           style={{
             flex: 1,
-            display: isCenteredRoute ? "grid" : "block",
+            display: orientation ? "flex" : isCenteredRoute ? "grid" : "block",
             placeItems: isCenteredRoute ? "center" : "initial",
             padding: pageOwnsSnoozerVisual || isCenteredRoute ? 0 : "16px",
             height: pageUsesPodViewportShell ? "calc(100dvh - var(--snooze-operations-height, 0px))" : undefined,
@@ -404,7 +411,8 @@ function LayoutShell() {
         {showHumanAssistance ? (
           <div
             data-testid="persistent-human-assistance"
-            style={{
+            className={orientation ? "orientation-help" : undefined}
+            style={orientation ? undefined : {
               position: "fixed",
               left: pageUsesAskStation ? "auto" : 16,
               right: pageUsesAskStation ? 16 : "auto",
