@@ -112,7 +112,7 @@ function LayoutShell() {
     if (pathname === "/welcome") setDrawerOpen(false);
   }, [pathname]);
 
-  const guidedLayout = pathname === "/what-to-expect" || pathname === "/assessment";
+  const guidedLayout = ["/what-to-expect", "/assessment", "/results"].includes(pathname);
   const isCenteredRoute = false;
 
   const showBars = pathname.startsWith("/explore-dev");

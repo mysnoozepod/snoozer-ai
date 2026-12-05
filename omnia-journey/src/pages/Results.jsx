@@ -1,9 +1,12 @@
-import SessionGuide from "@/components/JourneySessionGuide";
-// src/pages/Results.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { generateShowroomRecommendations } from "@/lib/utils/recommendations";
-import { useSessionStore } from "@/state/sessionStore";
+import { getShopperId, useSessionStore } from "@/state/sessionStore";
+import { useNavigate } from "react-router-dom";
+import { useDeviceMode } from "@/device/useDeviceMode";
+import { getDeviceRouteDecision } from "@/device/deviceRouteOwnership";
+import { makePodRoute } from "@/device/podRouteUtils";
+import { showroomPods } from "../../../shared/merchandising.mjs";
 import {
   getResultsRecommendations,
   isCanonicalRecommendationsEnabled,
@@ -11,16 +14,11 @@ import {
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/useStore";
 import { useShowroomHud } from "@/lib/snoozer/hud/useShowroomHud";
-import { getShopperId } from "@/state/sessionStore";
-import { ImageOff } from "lucide-react";
-import welcomeBrandMarkSrc from "@/assets/mysnoozepod-logo-welcome.png";
+import { ArrowRight, ImageOff } from "lucide-react";
 import {
-  ShowroomBrandMark,
   ShowroomEyebrow,
-  ShowroomFrame,
   ShowroomPanel,
   ShowroomPageShell,
-  ShowroomTopRail,
 } from "@/components/showroom/ShowroomPrimitives";
 
 const USE_CANONICAL_RECOMMENDATIONS = isCanonicalRecommendationsEnabled(
@@ -183,46 +181,15 @@ function extractDisplayMattress(p) {
   return simplifyMattressLabel(afterBullet);
 }
 
-function formatPodLabel(podOrId) {
-  return `SnoozePod ${toPodId(
-    typeof podOrId === "object" ? podOrId?.podId ?? podOrId?.id : podOrId
-  )}`;
-}
-
-function joinReadableList(items = []) {
-  const list = items.map((item) => normalizeText(item)).filter(Boolean);
-  if (!list.length) return "";
-  if (list.length === 1) return list[0];
-  if (list.length === 2) return `${list[0]} and ${list[1]}`;
-  return `${list.slice(0, -1).join(", ")}, and ${list[list.length - 1]}`;
-}
-
-function buildHeroLine({ leadPodId }) {
-  if (!leadPodId) return "Preparing your pod matches.";
-  return `Start with SnoozePod ${leadPodId}.`;
-}
-
-function buildHeroSupportLine({ comparePodIds = [] }) {
-  if (comparePodIds.length >= 2) {
-    return "Then compare your next two matches. You can explore other pods later if you want a wider look.";
+function buildRestTestCue(pod) {
+  const reasons = Array.isArray(pod?.diagnostics?.scoreReasons) ? pod.diagnostics.scoreReasons : [];
+  if (reasons.includes("side_sleeper_pressure_relief")) {
+    return "Lie on your side and notice how your shoulder and hip settle.";
   }
-
-  if (comparePodIds.length === 1) {
-    return "Then compare your next match. You can explore other pods later if you want a wider look.";
+  if (reasons.includes("partner_friendly") || reasons.includes("split_requires_dual")) {
+    return "If you’re testing together, notice how much movement you feel when your partner shifts.";
   }
-
-  return "Start here first. You can explore other pods later if you want a wider look.";
-}
-
-function buildResultsVoiceScript({ leadPodId, comparePodIds = [] }) {
-  if (!leadPodId) return "Your results are ready.";
-  if (comparePodIds.length >= 2) {
-    return `Your results are ready. Your first stop is SnoozePod ${leadPodId}. SnoozePod ${comparePodIds[0]} and SnoozePod ${comparePodIds[1]} are also recommended.`;
-  }
-  if (comparePodIds.length === 1) {
-    return `Your results are ready. Your first stop is SnoozePod ${leadPodId}. SnoozePod ${comparePodIds[0]} is also recommended.`;
-  }
-  return `Your results are ready. Your first stop is SnoozePod ${leadPodId}.`;
+  return "Settle into your usual sleep position and notice where you feel supported.";
 }
 
 function buildReasonContext(pod, recommendationMeta = {}) {
@@ -411,58 +378,14 @@ function buildPodReasonText({ pod, recommendedRank, recommendationMeta }) {
   return "Good compare option before you decide.";
 }
 
-function useTypingText(fullText, { enabled = true, speedMs = 18 } = {}) {
-  const [text, setText] = useState("");
-  const idxRef = useRef(0);
-
-  useEffect(() => {
-    const target = String(fullText || "");
-
-    if (!enabled) {
-      setText(target);
-      return;
-    }
-
-    idxRef.current = 0;
-    setText("");
-
-    if (!target) return;
-
-    const t = setInterval(() => {
-      idxRef.current += 1;
-      const next = target.slice(0, idxRef.current);
-      setText(next);
-
-      if (idxRef.current >= target.length) clearInterval(t);
-    }, Math.max(10, Number(speedMs) || 18));
-
-    return () => clearInterval(t);
-  }, [fullText, enabled, speedMs]);
-
-  return text;
-}
-
-function TypingDots() {
-  return (
-    <span className="ml-2 inline-flex items-center gap-1 align-middle">
-      <span
-        className="h-2 w-2 animate-bounce rounded-full bg-gray-400"
-        style={{ animationDelay: "0ms" }}
-      />
-      <span
-        className="h-2 w-2 animate-bounce rounded-full bg-gray-400"
-        style={{ animationDelay: "150ms" }}
-      />
-      <span
-        className="h-2 w-2 animate-bounce rounded-full bg-gray-400"
-        style={{ animationDelay: "300ms" }}
-      />
-    </span>
-  );
-}
-
 export default function Results() {
-  const { muted, say } = useShowroomHud();
+  const { muted, noteUserInteraction, say } = useShowroomHud();
+  const navigate = useNavigate();
+  const device = useDeviceMode();
+  const handoff = useRef(null);
+  const handoffCode = useSessionStore((state) =>
+    state.profileId && /^\d{6}$/.test(state.snoozeCode || "") ? state.snoozeCode : ""
+  );
   const shouldReduceMotion = useReducedMotion();
   const shopperId = getShopperId() || "";
   const storedAssessment = useStore((state) => state.assessment);
@@ -658,15 +581,22 @@ export default function Results() {
   const comparisonPods = rankedPods.slice(1, 3);
 
   const leadPodId = leadPod ? toPodId(leadPod?.podId ?? leadPod?.id) : "";
-  const comparisonPodIds = useMemo(
-    () => comparisonPods.map((pod) => toPodId(pod?.podId ?? pod?.id)),
-    [comparisonPods]
-  );
+  const podRoute = makePodRoute(leadPodId);
+  const canOpenRestTest = podRoute && getDeviceRouteDecision(device, podRoute).allow;
+  const display = showroomPods.find((pod) => pod.podId === leadPodId)?.displayedIn;
+  const restTestCue = buildRestTestCue(leadPod);
+  const voiceScript = podRoute
+    ? `Start with a Rest Test in SnoozePod ${leadPodId}. ${restTestCue}`
+    : "";
 
-  const voiceScript = useMemo(
-    () => buildResultsVoiceScript({ leadPodId, comparePodIds: comparisonPodIds }),
-    [leadPodId, comparisonPodIds]
-  );
+  function continueToRestTest() {
+    noteUserInteraction?.();
+    if (canOpenRestTest) {
+      navigate(podRoute + "?stage=rest");
+      return;
+    }
+    handoff.current?.showModal();
+  }
 
   useEffect(() => {
     if (loading || !voiceScript || muted || !say) return;
@@ -739,112 +669,112 @@ export default function Results() {
     <ShowroomPageShell
       data-results-shell="true"
       data-results-state={resultsState}
-      className="flex min-h-0 flex-col overflow-hidden pb-0"
+      className="orientation-page results-page"
     >
-      <ShowroomTopRail className="justify-center pt-3 md:pt-4">
-        <ShowroomBrandMark
-          imageSrc={welcomeBrandMarkSrc}
-          imageClassName="w-[190px] md:w-[220px]"
-          loading="eager"
-        />
-      </ShowroomTopRail>
-
-      <div className="mx-auto flex min-h-0 w-full max-w-[1380px] flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-3 pt-1 md:px-6 md:pt-2 lg:overflow-hidden">
-        <ShowroomFrame className="flex min-h-0 shrink-0 flex-col p-2 md:p-2.5 lg:flex-1">
-          {loading ? (
-            <ResultsStatusPanel state="loading" />
-          ) : rankedPods.length ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <motion.div
-                data-results-content="true"
-                className="shrink-0"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: shouldReduceMotion ? 0 : 0.25, ease: "easeOut" }}
-              >
-                <ShowroomPanel className="min-h-0 overflow-hidden p-3.5 md:p-4 lg:h-full" tone="soft">
-                  <section
-                    data-results-recommendations="true"
-                    className="grid h-full min-h-0 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)] lg:items-stretch"
-                  >
-                    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(260px,0.95fr)_minmax(280px,1.05fr)] lg:items-center">
-                      <div data-results-lead="true" className="min-w-0">
-                        <ShowroomEyebrow className="text-[0.78rem]">Your First Stop</ShowroomEyebrow>
-                        <h1 className="mt-2 whitespace-nowrap text-[clamp(2rem,3vw,3rem)] font-black leading-[0.95] tracking-tight text-slate-900">
-                          SnoozePod {leadPodId}
-                        </h1>
-                        <div className="mt-3 text-[1.12rem] font-extrabold leading-tight text-slate-700 md:text-[1.28rem]">
-                          {extractDisplayMattress(leadPod)}
-                        </div>
-                        <div
-                          data-results-snoozer-guidance="true"
-                          className="mt-4 flex max-w-md items-center gap-3 rounded-[20px] border border-[var(--showroom-color-brand-border)] bg-white/90 p-3 shadow-[var(--showroom-shadow-card)]"
-                        >
-                          <div className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-[var(--showroom-color-brand-soft)]">
-                            <img
-                              data-results-snoozer="true"
-                              src="/snoozer-avatar.png"
-                              alt="Snoozer"
-                              className="h-[62px] w-[62px] object-contain"
-                              loading="eager"
-                              decoding="async"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="showroom-type-eyebrow text-[0.68rem]">Why This Match</div>
-                            <p
-                              data-results-lead-reason="true"
-                              className="mt-1 text-[0.9rem] font-extrabold leading-[1.35] text-slate-700 md:text-[0.96rem]"
-                            >
-                              {leadReason}
-                            </p>
-                            <SessionGuide surface="results" />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-[26px] border border-white/80 bg-white p-3 shadow-sm">
-                        <ResultImageCard
-                          role="lead"
-                          imageUrl={leadImageUrl}
-                          imageStatus={leadImageStatus}
-                          displayMattress={extractDisplayMattress(leadPod)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex min-h-0 flex-col rounded-[26px] border border-white/80 bg-white/96 p-3.5 shadow-sm">
-                      <ShowroomEyebrow className="text-[0.72rem]">Also Recommended</ShowroomEyebrow>
-                      <div className="mt-3 grid min-h-0 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                        {comparisonPods.map((pod, index) => {
-                          const id = toPodId(pod?.podId ?? pod?.id);
-                          return (
-                            <RecommendedPodTile
-                              key={id}
-                              index={index + 2}
-                              id={id}
-                              displayMattress={extractDisplayMattress(pod)}
-                              imageUrl={resolveImageUrl(pod)}
-                              imageStatus={getImageStatus(pod)}
-                              reason={buildPodReasonText({
-                                pod,
-                                recommendedRank: 0,
-                                recommendationMeta,
-                              })}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </section>
-                </ShowroomPanel>
-              </motion.div>
+      {loading ? (
+        <ResultsStatusPanel state="loading" />
+      ) : rankedPods.length ? (
+        <motion.div
+          data-results-content="true"
+          className="results-content"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.25, ease: "easeOut" }}
+        >
+          <section className="results-first" data-results-recommendations="true">
+            <div className="results-copy" data-results-lead="true">
+              <ShowroomEyebrow>Your First Stop</ShowroomEyebrow>
+              <h1>SnoozePod {leadPodId}</h1>
+              <p className="results-mattress">{extractDisplayMattress(leadPod)}</p>
+              <div className="results-coach" data-results-snoozer-guidance="true">
+                <img
+                  data-results-snoozer="true"
+                  src="/snoozer-avatar.png"
+                  alt="Snoozer"
+                  width="58"
+                  height="58"
+                  loading="eager"
+                />
+                <div>
+                  <p data-results-lead-reason="true">{leadReason}</p>
+                  <p className="results-cue">{restTestCue}</p>
+                </div>
+              </div>
+              {podRoute && (
+                <button
+                  type="button"
+                  className="welcome-arrival__start results-start"
+                  aria-haspopup={canOpenRestTest ? undefined : "dialog"}
+                  onClick={continueToRestTest}
+                >
+                  {canOpenRestTest ? "Open Rest Test" : "How to Start Your Rest Test"}
+                  <ArrowRight aria-hidden="true" size={20} />
+                </button>
+              )}
             </div>
-          ) : (
-            <ResultsStatusPanel state="error" />
+            <figure className="results-display">
+              <ResultImageCard
+                role="lead"
+                imageUrl={leadImageUrl}
+                imageStatus={leadImageStatus}
+                displayMattress={extractDisplayMattress(leadPod)}
+              />
+              {display && (
+                <figcaption data-results-display="true">
+                  <ShowroomEyebrow>On Display</ShowroomEyebrow>
+                  <p>{[display.size, display.firmnessLabels.join(" / "), display.baseLabel].join(" · ")}</p>
+                  <small>Review available sizes, feels and bases after your Rest Test.</small>
+                </figcaption>
+              )}
+            </figure>
+          </section>
+
+          {comparisonPods.length > 0 && (
+            <aside className="results-compare" aria-labelledby="results-comparison-title">
+              <h2 className="showroom-type-eyebrow" id="results-comparison-title">Also Recommended</h2>
+              <div className="results-comparison-list">
+                {comparisonPods.map((pod, index) => {
+                  const id = toPodId(pod?.podId ?? pod?.id);
+                  return (
+                    <RecommendedPodTile
+                      key={id}
+                      index={index + 2}
+                      id={id}
+                      displayMattress={extractDisplayMattress(pod)}
+                      imageUrl={resolveImageUrl(pod)}
+                      imageStatus={getImageStatus(pod)}
+                      reason={buildPodReasonText({
+                        pod,
+                        recommendedRank: 0,
+                        recommendationMeta,
+                      })}
+                    />
+                  );
+                })}
+              </div>
+            </aside>
           )}
-        </ShowroomFrame>
-      </div>
+          {podRoute && !canOpenRestTest && (
+            <dialog ref={handoff} className="showroom-operation-dialog results-handoff" aria-labelledby="results-handoff-title">
+              <h2 id="results-handoff-title">Go to SnoozePod {leadPodId}</h2>
+              {handoffCode ? (
+                <>
+                  <p>On the pod’s tablet, tap <strong>Continue with Snooze Code</strong> and enter this code.</p>
+                  <p className="results-code"><span>Snooze Code</span><strong>{handoffCode}</strong></p>
+                  <p>Once your session opens, choose <strong>Rest Test</strong>.</p>
+                </>
+              ) : (
+                <p>Ask a team member to help you continue your session on the tablet.</p>
+              )}
+              <form method="dialog">
+                <button type="submit" className="showroom-operation-button">Close</button>
+              </form>
+            </dialog>
+          )}
+        </motion.div>
+      ) : (
+        <ResultsStatusPanel state="error" />
+      )}
     </ShowroomPageShell>
   );
 }
@@ -855,7 +785,7 @@ function ResultsStatusPanel({ state }) {
   return (
     <ShowroomPanel
       data-results-status={state}
-      className="flex min-h-[360px] flex-1 items-center justify-center overflow-hidden p-6"
+      className="results-status flex min-h-[360px] items-center justify-center p-6"
       tone="soft"
     >
       <div className="flex max-w-xl flex-col items-center text-center">
@@ -902,15 +832,15 @@ function ResultImageCard({ displayMattress, imageUrl, imageStatus, role }) {
     <div
       data-results-image={role}
       data-results-image-status={resolvedStatus}
-      className="overflow-hidden rounded-[24px] border border-slate-200 bg-slate-50"
+      className="results-product-image"
     >
       <div className="aspect-[16/8.6]">
         {imageUrl && !imgFailed ? (
           <img
             src={imageUrl}
             alt={displayMattress}
-            className="h-full w-full object-cover"
-            loading="lazy"
+            className="h-full w-full object-contain"
+            loading={role === "lead" ? "eager" : "lazy"}
             decoding="async"
             onError={() => setImgFailed(true)}
           />
@@ -940,7 +870,7 @@ function RecommendedPodTile({
   return (
     <div
       data-results-secondary-rank={index}
-      className="grid min-h-[152px] grid-cols-[112px_minmax(0,1fr)] items-center gap-3 rounded-[22px] border border-slate-200 bg-white p-3 text-left shadow-sm"
+      className="results-comparison"
     >
       <div className="min-w-0">
         <ResultImageCard
@@ -951,16 +881,13 @@ function RecommendedPodTile({
         />
       </div>
       <div className="min-w-0">
-        <div className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[var(--showroom-color-brand-soft)] px-2 text-xs font-black text-[var(--showroom-color-brand-primary)]">
-          #{index}
-        </div>
-        <div className="mt-2 whitespace-nowrap text-[1.12rem] font-black tracking-tight text-slate-900">
+        <h3>
           SnoozePod&nbsp;{id}
-        </div>
-        <div className="mt-1 text-[0.78rem] font-semibold leading-4 text-slate-600">{displayMattress}</div>
+        </h3>
+        <div className="results-comparison-mattress">{displayMattress}</div>
         <p
           data-results-secondary-reason="true"
-          className="mt-2 text-[0.76rem] font-bold leading-[1.3] text-slate-600"
+          className="results-comparison-reason"
         >
           {reason}
         </p>

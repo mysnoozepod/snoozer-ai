@@ -138,7 +138,7 @@ function buildCanonicalResultsFixture({ profile = "partner", imageMode = "loaded
 
 async function stubResultsBackend(
   page,
-  { profile = "partner", imageMode = "loaded", recommendationDelayMs = 0, forceFailure = false } = {}
+  { profile = "partner", imageMode = "loaded", recommendationDelayMs = 0, forceFailure = false, verified = false } = {}
 ) {
   const fixture = buildCanonicalResultsFixture({ profile, imageMode });
   const assessment = {
@@ -151,20 +151,21 @@ async function stubResultsBackend(
   };
 
   await page.addInitScript(
-    ({ seededAssessment, shouldFail }) => {
+    ({ seededAssessment, shouldFail, verified }) => {
       sessionStorage.setItem("snooze.assessment", JSON.stringify(seededAssessment));
       sessionStorage.setItem(
         "snooze.sessionState.v1",
         JSON.stringify({
           version: 2,
           shopperId: "987654",
+          ...(verified ? { profileId: "shopper#987654", snoozeCode: "987654" } : {}),
           activeJourney: shouldFail
             ? { canonicalRecommendation: { pods: [{ podId: "broken" }] } }
             : null,
         })
       );
     },
-    { seededAssessment: assessment, shouldFail: forceFailure }
+    { seededAssessment: assessment, shouldFail: forceFailure, verified }
   );
 
   await page.route("**/*", async (route) => {
@@ -874,10 +875,10 @@ test("Results presents deterministic shared-sleep guidance without changing the 
   await expect(page.getByRole("button", { name: "Ask Snoozer" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Talk to Human" })).toHaveCount(0);
 
-  const rankedPodLabels = page.locator("section").getByText(/^SnoozePod\s*\d+$/);
+  const rankedPodLabels = page.locator("[data-results-content]").getByRole("heading", { name: /^SnoozePod\s*\d+$/ });
   await expect(rankedPodLabels).toHaveCount(3);
   await expect(page.locator('[data-testid="persistent-human-assistance"]')).toBeVisible();
-  await expect(page.locator('[data-rewards-placement="floating"]')).toBeVisible();
+  await expect(page.locator('[data-rewards-placement="inline"]')).toBeVisible();
   await expectNoDocumentScroll(page);
 });
 
@@ -909,7 +910,7 @@ test("Results keeps visible loading and unavailable states instead of a blank sh
   await expect(loadingPage.locator('[data-results-snoozer="true"]')).toBeVisible();
   await expect(loadingPage.locator('img[alt="MySnoozePod"]')).toBeVisible();
   await expect(loadingPage.locator('[data-testid="persistent-human-assistance"]')).toBeVisible();
-  await expect(loadingPage.locator('[data-rewards-placement="floating"]')).toBeVisible();
+  await expect(loadingPage.locator('[data-rewards-placement="inline"]')).toBeVisible();
   await expectNoDocumentScroll(loadingPage);
   await expect(loadingPage.locator('[data-results-state="ready"]')).toBeVisible();
   await loadingContext.close();
@@ -924,7 +925,7 @@ test("Results keeps visible loading and unavailable states instead of a blank sh
   await expect(errorPage.locator('[data-results-status="error"]')).toContainText("Results unavailable");
   await expect(errorPage.locator('[data-results-snoozer="true"]')).toBeVisible();
   await expect(errorPage.locator('[data-testid="persistent-human-assistance"]')).toBeVisible();
-  await expect(errorPage.locator('[data-rewards-placement="floating"]')).toBeVisible();
+  await expect(errorPage.locator('[data-rewards-placement="inline"]')).toBeVisible();
   await expectNoDocumentScroll(errorPage);
   expect(pageErrors).toEqual([]);
   await errorContext.close();
@@ -978,7 +979,15 @@ test("Results stays contained across supported kiosk viewports", async ({ browse
       .poll(() => logo.evaluate((node) => ({ complete: node.complete, width: node.naturalWidth })))
       .toMatchObject({ complete: true, width: 2172 });
     await expect(page.locator('[data-testid="persistent-human-assistance"]')).toBeVisible();
-    await expect(page.locator('[data-rewards-placement="floating"]')).toBeVisible();
+    await expect(page.locator('[data-rewards-placement="inline"]')).toBeVisible();
+    for (const element of [
+      page.locator("[data-results-display]"),
+      page.getByRole("button", { name: "Open Rest Test" }),
+      page.locator('[data-results-secondary-rank="3"]'),
+      page.locator('[data-testid="persistent-human-assistance"]'),
+    ]) {
+      await expect(element).toBeInViewport({ ratio: 1 });
+    }
     await expect(page.locator('[data-results-content="true"]')).toHaveCSS("transform", "none");
     const leadHeading = page.locator('[data-results-lead="true"] h1');
     const leadImage = page.locator('[data-results-image="lead"]');
@@ -990,6 +999,45 @@ test("Results stays contained across supported kiosk viewports", async ({ browse
     expect(imageBox).toBeTruthy();
     expect(headingBox.x + headingBox.width).toBeLessThanOrEqual(imageBox.x + 1);
     await expectNoDocumentScroll(page);
+    await context.close();
+  }
+});
+
+test("Results sends an authorized review station to the recommended Rest Test", async ({ page }) => {
+  await stubResultsBackend(page, { profile: "pressure" });
+  await page.goto("/results");
+  await expect(page.locator("[data-results-snoozer-guidance]")).toContainText("notice how your shoulder and hip settle");
+  await page.getByRole("button", { name: "Open Rest Test" }).click();
+  await expect(page).toHaveURL(/\/pod\/pod-2\?stage=rest$/);
+  await expect(page.getByTestId("rest-test-entry")).toBeVisible();
+});
+
+test("Results keeps the kiosk handoff on Results and shows only a verified shopper’s code", async ({ browser }) => {
+  for (const verified of [true, false]) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await stubResultsBackend(page, { verified });
+    await page.goto("/results?station=welcome-01");
+    const button = page.getByRole("button", { name: "How to Start Your Rest Test" });
+    await expect(button).toBeVisible();
+    await expect(page.locator("[data-results-display]")).toContainText(
+      "Split Head King · Medium Soft / Medium Firm · Split Head Motion Base"
+    );
+    await expect(page.getByText("987654", { exact: true })).not.toBeVisible();
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Go to SnoozePod 4" });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/results$/);
+    if (verified) {
+      await expect(dialog).toContainText("Continue with Snooze Code");
+      await expect(dialog.getByText("987654", { exact: true })).toBeVisible();
+    } else {
+      await expect(dialog).toContainText("Ask a team member");
+      await expect(dialog.getByText("987654", { exact: true })).toHaveCount(0);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await expect(button).toBeFocused();
     await context.close();
   }
 });
