@@ -17,8 +17,8 @@ import {
   buildRestTestRecord,
   createInitialRestTestState,
   getRestTestDuration,
-  getRestTestStage,
-  getStageDuration,
+  getRestTestStageForState,
+  requiresRestTestPositionConfirmation,
   isRestTestUnfinished,
   preloadRestTestVisuals,
   restTestReducer,
@@ -59,9 +59,9 @@ function upsertRestTestRecord(record) {
   writeJson(EVENT_STORAGE_KEY, next.slice(-20));
 }
 
-function loadInitialState(storageKey) {
+function loadInitialState({ storageKey, motionAvailable }) {
   const persisted = readJson(storageKey);
-  return persisted ? restoreRestTestState(persisted) : createInitialRestTestState();
+  return persisted ? restoreRestTestState(persisted, motionAvailable) : createInitialRestTestState({ motionAvailable });
 }
 
 function hudPayload(speech, { state = "speaking", priority = "normal", ttlMs = 6500 } = {}) {
@@ -77,13 +77,14 @@ function hudPayload(speech, { state = "speaking", priority = "normal", ttlMs = 6
 
 export function useGuidedRestTest({
   storageKey,
+  motionAvailable = true,
   identity,
   speakPod,
   cancelPodVoice,
   voiceState,
   onEarlyExit,
 } = {}) {
-  const [state, dispatch] = useReducer(restTestReducer, storageKey, loadInitialState);
+  const [state, dispatch] = useReducer(restTestReducer, { storageKey, motionAvailable }, loadInitialState);
   const [visualsReady, setVisualsReady] = useState(false);
   const [visualAvailability, setVisualAvailability] = useState({});
   const audioRef = useRef(null);
@@ -110,7 +111,11 @@ export function useGuidedRestTest({
     });
   }
 
-  const stage = useMemo(() => getRestTestStage(state.stageIndex), [state.stageIndex]);
+  const stage = useMemo(
+    () => getRestTestStageForState({ stageIndex: state.stageIndex, motionAvailable: state.motionAvailable, motionSkipped: state.motionSkipped }),
+    [state.stageIndex, state.motionAvailable, state.motionSkipped]
+  );
+  const requiresPositionConfirmation = requiresRestTestPositionConfirmation(state);
   const duration = useMemo(() => getRestTestDuration(state.durationId), [state.durationId]);
   const unfinished = isRestTestUnfinished(state);
   const isActive = [
@@ -272,13 +277,14 @@ export function useGuidedRestTest({
     if (
       state.phase !== REST_TEST_PHASES.POSITIONING ||
       state.openingSpeechActive ||
+      requiresPositionConfirmation ||
       state.transitionRemainingSeconds <= 0 ||
       voiceState?.loading ||
       voiceState?.playing
     ) return undefined;
     const timerId = window.setInterval(() => dispatch({ type: "TRANSITION_TICK" }), 1000);
     return () => window.clearInterval(timerId);
-  }, [state.openingSpeechActive, state.phase, state.transitionRemainingSeconds, voiceState?.loading, voiceState?.playing]);
+  }, [requiresPositionConfirmation, state.openingSpeechActive, state.phase, state.transitionRemainingSeconds, voiceState?.loading, voiceState?.playing]);
 
   useEffect(() => {
     if (state.phase !== REST_TEST_PHASES.ACTIVE || state.stageActiveElapsedSeconds < 30) return;
@@ -422,6 +428,8 @@ export function useGuidedRestTest({
       key: `guided-rest-base-failure::${state.startedAt}::${state.stageIndex}`,
     });
   }, [speakPod, state.stageIndex, state.startedAt]);
+  const confirmPosition = useCallback(() => dispatch({ type: "CONFIRM_POSITION" }), []);
+  const skipMotion = useCallback(() => dispatch({ type: "SKIP_MOTION" }), []);
   const continueFlat = useCallback(() => dispatch({ type: "CONTINUE_FLAT" }), []);
   const tryBaseAgain = useCallback(() => dispatch({ type: "TRY_BASE_AGAIN" }), []);
   const rate = useCallback((field, value) => dispatch({ type: "RATE", field, value }), []);
@@ -465,6 +473,9 @@ export function useGuidedRestTest({
     restart,
     endEarly,
     reportBaseFailure,
+    requiresPositionConfirmation,
+    confirmPosition,
+    skipMotion,
     continueFlat,
     tryBaseAgain,
     rate,
@@ -473,7 +484,7 @@ export function useGuidedRestTest({
     saveFeedback,
     saveFavorite,
     setLabState,
-    stageTotalSeconds: getStageDuration(state.durationId, state.stageIndex),
+    stageTotalSeconds: state.stageRemainingSeconds + state.stageActiveElapsedSeconds,
     overallRemainingSeconds: Math.max(0, duration.totalSeconds - state.overallActiveElapsedSeconds),
   };
 }

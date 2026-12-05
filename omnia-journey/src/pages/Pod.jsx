@@ -28,6 +28,8 @@ import {
   ShowroomPageShell,
   ShowroomPanel,
 } from "@/components/showroom/ShowroomPrimitives";
+import { getDeviceRouteDecision } from "@/device/deviceRouteOwnership";
+import { showroomPods } from "../../../shared/merchandising.mjs";
 import CommerceHeader from "@/components/showroom/CommerceHeader";
 import { useSnoozer } from "@/Layout";
 import RewardsPill from "@/components/RewardsPill";
@@ -1093,8 +1095,12 @@ function getRestTestLabStateFromSearch(search) {
   return params.get("restTestState") || "";
 }
 
-export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
+export default function Pod(props) {
   const { podId } = useParams();
+  return <PodExperience key={props.labPodId || podId} routePodId={podId} {...props} />;
+}
+
+function PodExperience({ routePodId, labMode = false, labPodId = "", labState = "" }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { openRewards } = useSnoozer() || {};
@@ -1115,7 +1121,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
   const { noteUserInteraction, voiceState, speakPod, cancelPodVoice, resetPodVoiceKeys } =
     usePodHudGuidance({ shopperId });
 
-  const effectivePodId = labPodId || podId;
+  const effectivePodId = labPodId || routePodId;
   const rawLayoutState = labState || getPodLabStateFromSearch(location.search);
   const restTestLabState = getRestTestLabStateFromSearch(location.search);
   const effectiveLabState =
@@ -1126,6 +1132,8 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     effectiveLabState && new URLSearchParams(location.search).get("cartBanner") === "1"
   );
   const pid = normalizeCanonicalPodId(effectivePodId) || "pod-1";
+  const fixture = showroomPods.find((pod) => pod.podId === getPodNumber(pid));
+  const compareDialog = useRef(null);
   const guide = sessionGuidance({ surface: "pod", journey: journeyReady ? activeJourney : null, podId: pid });
   const podNumber = getPodNumber(pid) || "1";
   const currentPodRoute = makePodRoute(pid) || "/pod/pod-1";
@@ -1570,6 +1578,7 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
 
   const guidedRestTest = useGuidedRestTest({
     storageKey: `${storagePrefix}.guidedRestTest.v1`,
+    motionAvailable: fixture?.hasAdjustableBase === true,
     identity: restTestIdentity,
     speakPod,
     cancelPodVoice,
@@ -2714,13 +2723,23 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     setTestComplete(false);
   }, [cancelPodVoice, guidedRestTest, noteUserInteraction, setOpenStage, setShowRestChooser]);
 
+  const focusedRest = openStage === "rest" && !labMode && !effectiveLabState;
+  const canViewResultsHere = getDeviceRouteDecision(deviceState, "/results").allow;
+  const nextPod = journeyReady && activeJourney?.canonicalRecommendation?.topPodIds
+    ?.map(getPodNumber)
+    .find((id) => id && id !== podNumber && !activeJourney.podFeedback?.[normalizeCanonicalPodId(id)]);
+  const compareAnotherMattress = useCallback(() => {
+    if (canViewResultsHere) navigate("/results");
+    else compareDialog.current?.showModal();
+  }, [canViewResultsHere, navigate]);
+
   const stageContent = useMemo(() => {
     if (openStage === "details") {
       return (
         <PodLearnPanel
           noticeItems={learnNoticeItems}
           pricingRows={online ? learnPricingRows : []}
-          recommendation={learnRecommendation}
+          recommendation={journeyReady && activeJourney?.canonicalRecommendation?.snapshotId ? learnRecommendation : ""}
           selectedSize={learnSelectedSize}
           onSelectSize={(size) => { setLearnSelectedSize(size); setLearnCartError(""); }}
           onAddMattress={addLearnMattressToCart}
@@ -2787,18 +2806,27 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
     return (
       <GuidedRestTest
         podLabel={podLabel}
+        mattressTitle={fixture?.mattressTitle || mattressDisplayTitle}
         controller={guidedRestTest}
+        focused={focusedRest}
         physicalControl={{
           baseAutomationAvailable: false,
           status: physicalControl.status,
           fault: physicalControl.fault,
         }}
         onBackHome={() => void goToPodHome()}
-        onTryAnotherMattress={() => navigate("/results")}
+        onTryAnotherMattress={compareAnotherMattress}
+        onReviewSetup={() => void goToBuildStage("size")}
       />
     );
   }, [
     openStage,
+    focusedRest,
+    fixture?.mattressTitle,
+    mattressDisplayTitle,
+    compareAnotherMattress,
+    journeyReady,
+    activeJourney?.canonicalRecommendation?.snapshotId,
     mattressTruth.mattressTitle,
     title,
     assessment,
@@ -2942,7 +2970,8 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
 
   return (
     <ShowroomPageShell
-      className="flex h-[100dvh] max-h-[100dvh] min-h-0 flex-col overflow-hidden pb-0 pt-0 md:pt-0"
+      className={focusedRest ? "pod-trial-shell" : "flex h-[100dvh] max-h-[100dvh] min-h-0 flex-col overflow-hidden pb-0 pt-0 md:pt-0"}
+      data-pod-trial-focused={focusedRest ? "true" : undefined}
       style={podShellVars}
       data-pod-layout-shell="true"
       data-pod-lab-mode={labMode ? "true" : "false"}
@@ -2958,6 +2987,27 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
       data-zone-occupied={zoneExperience.isOccupied ? "true" : "false"}
       data-rest-test-eligible={zoneExperience.restTestEligible ? "true" : "false"}
     >
+      {focusedRest ? (
+        <>
+          <div className="pod-trial-content" data-pod-layout-region="active-content" ref={stagePanelRef}>
+            {guidedRestTest.isActive && <div className="pod-trial-header"><span>{podLabel}</span></div>}
+            {activePanelContent}
+          </div>
+          <footer className="pod-trial-help">
+            <HumanAssistanceControl sourcePage={currentPodRoute} />
+          </footer>
+          <dialog ref={compareDialog} className="showroom-operation-dialog" aria-labelledby="pod-comparison-heading">
+            <h2 id="pod-comparison-heading" className="text-xl font-bold">{nextPod ? "Try SnoozePod " + nextPod : "Compare another mattress"}</h2>
+            <p className="my-3">
+              {nextPod
+                ? "On the next pod’s tablet, choose Continue with Snooze Code to pick up your session."
+                : "Ask the showroom team which pod to try next and use your Snooze Code to continue there."}
+            </p>
+            <form method="dialog"><button type="submit" className="showroom-operation-button">Close</button></form>
+          </dialog>
+        </>
+      ) : (
+        <>
       <div
         data-pod-layout-region="top-header"
         className="mx-auto h-[var(--pod-header-height)] w-full max-w-[1380px] shrink-0 px-[var(--pod-outer-x)] py-[6px]"
@@ -3030,6 +3080,8 @@ export default function Pod({ labMode = false, labPodId = "", labState = "" }) {
           </div>
         </ShowroomFrame>
       </div>
+        </>
+      )}
     </ShowroomPageShell>
   );
 }

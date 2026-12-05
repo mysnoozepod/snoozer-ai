@@ -8,6 +8,7 @@ const vm = require("vm");
 const processor = require("../services/rewards/processor");
 const redemption = require("../services/rewards/redemption");
 const rewardService = require("../services/rewards/service");
+const restExperiences = require("../services/rewards/experiences");
 const rewardRoutes = require("../routes/rewardsRoutes");
 const shopifyWebhook = require("../services/rewards/shopifyWebhook");
 const rewardsOutbox = require("../services/rewards/outbox");
@@ -1018,7 +1019,9 @@ async function main() {
     );
     assert.match(apiSource, /"x-session-id": sessionId/);
     assert.match(apiSource, /await ensureRewardIdentityLink\(\)/);
-    assert.match(welcomeSource, /await checkInSnoozeCode\(/);
+    assert.match(welcomeSource, /await startWelcomeArrival\(/);
+    assert.match(welcomeSource, /activateWelcomeArrival\(arrival\)/);
+    assert.match(apiSource, /request\("\/welcome\/arrival\/start"/);
     assert.doesNotMatch(
       pillSource,
       /Number\(summary\?\.availableSleepPoints \|\| 0\)/
@@ -1103,6 +1106,59 @@ async function main() {
     assert.equal(snapshot.status, "error");
     assert.equal(snapshot.summary, null);
     assert.equal(snapshot.error, "summary down");
+  });
+
+  await test("completed mattress trials retain Rest Test rewards without fabricated motion stages", async () => {
+    class RestTestRepository extends MemoryRewardRepository {
+      async putEntity(item) {
+        this.items.set(this.key(item), item);
+      }
+      async queryByPrefix(profileId, prefix) {
+        return [...this.items.values()].filter((item) => item.PK === "PROFILE#" + profileId && item.SK.startsWith(prefix));
+      }
+      async transactItems([{ Update: { Key, ExpressionAttributeValues: values } }]) {
+        const item = await this.getItem(Key);
+        this.items.set(this.key(Key), {
+          ...item,
+          status: values[":completed"],
+          completedAt: values[":completedAt"],
+          durationSeconds: values[":durationSeconds"],
+          completedStageIds: values[":completedStageIds"],
+        });
+      }
+    }
+    const repository = new RestTestRepository();
+    const shopper = { ...identity, sessionId: "rest-trial-session" };
+    let elapsed = 0;
+    const options = { repository, rules, now: () => new Date(Date.UTC(2026, 11, 4) + elapsed * 1000) };
+    const input = { journeyId: "mattress-trial", podId: "pod-6", durationId: "quick" };
+    const flatIds = ["back_flat", "side_flat", "back_recalibration", "final_flat"];
+    const started = await restExperiences.startRestTest(shopper, input, options);
+    assert.deepEqual(started.requiredStageIds, flatIds);
+    const unavailable = await restExperiences.recordRestTestStage(shopper, { ...input, stageId: "zero_gravity" }, options);
+    assert.equal(unavailable.ignored, true);
+    for (const stageId of flatIds.slice(0, 3)) {
+      await restExperiences.recordRestTestStage(shopper, { ...input, stageId }, options);
+    }
+    elapsed = 419;
+    await assert.rejects(restExperiences.completeRestTest(shopper, input, options), (error) =>
+      error.code === "REWARD_REST_TEST_INCOMPLETE" && error.details.missingStages.includes("final_flat"));
+    await restExperiences.recordRestTestStage(shopper, { ...input, stageId: "final_flat" }, options);
+    await assert.rejects(restExperiences.completeRestTest(shopper, input, options), (error) =>
+      error.code === "REWARD_REST_TEST_INCOMPLETE" && error.details.minimumSeconds === 420);
+    elapsed = 420;
+    const original = rewardService.recordRewardMilestone;
+    rewardService.recordRewardMilestone = (input) => processor.processRewardMilestone({ ...input, rules }, { repository });
+    try {
+      const completed = await restExperiences.completeRestTest(shopper, input, options);
+      assert.deepEqual(completed.experience.completedStageIds, flatIds);
+      assert.equal(completed.awards.restResult.duplicate, false);
+      const repeated = await restExperiences.completeRestTest(shopper, input, options);
+      assert.equal(repeated.experience.completedAt, completed.experience.completedAt);
+      assert.equal(repeated.awards.restResult.duplicate, true);
+    } finally {
+      rewardService.recordRewardMilestone = original;
+    }
   });
 
   await test("rewards browser headers are allowed through CORS preflight", () => {

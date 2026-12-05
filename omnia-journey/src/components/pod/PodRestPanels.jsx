@@ -1,5 +1,5 @@
 import { FEEDBACK_SYNC_EVENT, getPendingRestTestFeedback } from "@/lib/restTestFeedbackSave";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -16,7 +16,6 @@ import snoozerRestChoiceImg from "@/assets/avatars/snoozer-rest-choice.png";
 import {
   REST_TEST_DURATIONS,
   REST_TEST_PHASES,
-  REST_TEST_STAGES,
 } from "@/lib/restTestProgram.mjs";
 import { getRestTestPositioningCopy } from "@/lib/restTestPresentation.mjs";
 
@@ -92,56 +91,66 @@ function ConfirmBar({ action, onCancel, onConfirm }) {
   );
 }
 
-function RestTestEntry({ controller }) {
-  const durations = Object.values(REST_TEST_DURATIONS);
+function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
+  const [choosing, setChoosing] = useState(false);
+  const [selected, setSelected] = useState("quick");
+  const start = () => controller.start(selected);
 
   return (
-    <ShowroomPanel
-      tone="frost"
+    <section
       data-testid="rest-test-entry"
       data-rest-test-state="entry"
-      className="relative h-full min-h-0 overflow-y-auto p-[12px] lg:overflow-hidden"
+      className={focused ? "pod-trial-entry" : "pod-trial-entry pod-trial-entry--lab"}
     >
-      <div className="grid h-full min-h-0 gap-3 rounded-[16px] border border-white/80 bg-white/78 px-5 py-4 md:grid-cols-[minmax(170px,0.42fr)_minmax(0,1.58fr)]">
-        <div className="flex min-h-0 items-center justify-center rounded-[16px] bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#eef4ff_72%,#e4ecfb_100%)]">
-          <img
-            src={snoozerRestChoiceImg}
-            alt="Snoozer ready to guide your Rest Test"
-            data-testid="rest-test-entry-snoozer"
-            className="h-full max-h-[250px] w-full object-contain p-2"
-          />
-        </div>
-        <div className="flex min-h-0 flex-col justify-center">
-          <h2 className="text-[clamp(1.45rem,2.5vw,2.1rem)] font-black leading-[1.02] tracking-tight text-slate-950">
-            Settle in. Snoozer will guide your Rest Test.
-          </h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {durations.map((duration) => (
-            <button
-              type="button"
-              key={duration.id}
-              onClick={() => controller.start(duration.id)}
-              data-testid={`rest-duration-${duration.id}`}
-              className={[
-                "group flex min-h-[112px] items-center justify-between rounded-[16px] border bg-white px-5 text-left transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4",
-                duration.id === "quick"
-                  ? "border-orange-200 shadow-[0_14px_30px_rgba(255,143,31,0.12)] focus-visible:ring-orange-100"
-                  : "border-blue-200 shadow-[0_14px_30px_rgba(53,95,241,0.12)] focus-visible:ring-blue-100",
-              ].join(" ")}
-            >
-              <span>
-                <span className="block text-[clamp(1.1rem,1.7vw,1.4rem)] font-black leading-tight text-slate-950">{duration.label}</span>
-                <span className="mt-1.5 block text-sm font-semibold text-slate-600">
-                  {duration.id === "quick" ? "Quick feel check" : "More time to settle in"}
-                </span>
-              </span>
-              <ArrowRight className={duration.id === "quick" ? "h-6 w-6 shrink-0 text-[#ff8f1f]" : "h-6 w-6 shrink-0 text-[#355ff1]"} />
-            </button>
-          ))}
-          </div>
-        </div>
+      <img
+        src={focused ? "/snoozer-avatar.png" : snoozerRestChoiceImg}
+        alt="Snoozer"
+        data-testid="rest-test-entry-snoozer"
+      />
+      <div className="pod-trial-display">{podLabel}{mattressTitle && " · " + mattressTitle}</div>
+      <h1>Ready to try this bed?</h1>
+      <p>Lie down in your usual sleep position. I’ll guide you from there.</p>
+      {controller.state.motionAvailable && (
+        <small>You’ll try the mattress flat, then see how it feels with the base raised.</small>
+      )}
+      <button
+        type="button"
+        className="welcome-arrival__start pod-trial-start"
+        data-testid={"rest-duration-" + selected}
+        onClick={start}
+      >
+        Start Rest Test <ArrowRight aria-hidden="true" size={21} />
+      </button>
+      <div className="pod-trial-duration">
+        <span>{selected === "quick" ? "7 minutes" : "15 minutes"}</span>
+        <button type="button" aria-expanded={choosing} aria-controls="rest-test-duration-options" onClick={() => setChoosing(!choosing)}>
+          Change duration
+        </button>
       </div>
-    </ShowroomPanel>
+      <div id="rest-test-duration-options" className="pod-trial-duration-options" hidden={!choosing}>
+        {Object.values(REST_TEST_DURATIONS).map((option) => (
+          <button type="button" key={option.id} aria-pressed={selected === option.id} onClick={() => {
+            setSelected(option.id);
+            setChoosing(false);
+          }}>{option.id === "quick" ? "7 minutes" : "15 minutes"}</button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RestTestProgress({ motionAvailable, current }) {
+  const steps = motionAvailable ? ["Mattress", "Motion base", "Feedback"] : ["Mattress", "Feedback"];
+  const currentIndex = steps.indexOf(current);
+  return (
+    <ol className="pod-trial-progress" aria-label="Rest Test progress">
+      {steps.map((step, index) => (
+        <li key={step} aria-current={index === currentIndex ? "step" : undefined}>
+          {index < currentIndex && <Check size={16} aria-hidden="true" />}
+          {step}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -153,7 +162,7 @@ function RestVisual({ stage, paused }) {
   }, [stage.visual]);
 
   return (
-    <div className="relative flex h-full min-h-0 items-center justify-center overflow-hidden rounded-[16px] border border-white/80 bg-[radial-gradient(circle_at_50%_35%,#ffffff_0%,#eef4ff_72%,#e4ecfb_100%)]">
+    <div className="pod-trial-pose">
       {failedSrc !== stage.visual ? (
         <img
           key={stage.id}
@@ -163,30 +172,30 @@ function RestVisual({ stage, paused }) {
           data-rest-test-pose-stage={stage.id}
           onError={() => setFailedSrc(stage.visual)}
           className={[
-            "rest-test-visual-enter h-full max-h-[280px] w-full object-contain p-1",
+            "rest-test-visual-enter",
             paused ? "rest-test-visual-paused" : "rest-test-visual-breathe",
           ].join(" ")}
         />
       ) : (
         <div className="px-4 text-center text-sm font-bold text-slate-600">{stage.positionLabel}</div>
       )}
-      <div className="absolute left-2 top-2 rounded-full border border-white/80 bg-white/90 px-2.5 py-1 text-[0.66rem] font-black uppercase tracking-[0.12em] text-[#355ff1] shadow-sm">
-        {stage.positionLabel}
-      </div>
     </div>
   );
 }
 
-function ActiveRestTest({ controller, physicalControl }) {
+function ActiveRestTest({ controller, physicalControl, focused }) {
   const [confirmAction, setConfirmAction] = useState("");
-  const { state, stage, duration } = controller;
+  const { state, stage } = controller;
   const isPaused = state.phase === REST_TEST_PHASES.PAUSED;
   const isPositioning = [REST_TEST_PHASES.POSITIONING, REST_TEST_PHASES.STARTING].includes(state.phase);
   const isBaseFailure = state.phase === REST_TEST_PHASES.BASE_FAILURE;
-  const stageNumber = state.stageIndex + 1;
-  const progress = Math.min(100, Math.max(0, (state.overallActiveElapsedSeconds / duration.totalSeconds) * 100));
-  const statusLabel = isPaused ? "Paused" : isPositioning ? "Moving Into Position" : isBaseFailure ? "Position Unavailable" : "Testing Now";
+  const motionPosition = state.motionAvailable && stage.baseTarget !== "flat";
+  const inMotionStep = state.motionAvailable && !state.motionSkipped && (motionPosition || stage.id === "final_flat");
+  const seconds = state.stageRemainingSeconds;
+  const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   const positioningCopy = getRestTestPositioningCopy({ stage, physicalControl });
+  const title = stage.id === "zero_gravity" ? "Try Zero Gravity"
+    : stage.id === "snore" ? "Try the head-raised position" : stage.name;
 
   return (
     <ShowroomPanel
@@ -200,97 +209,69 @@ function ActiveRestTest({ controller, physicalControl }) {
       data-rest-test-audio-time={controller.audioSnapshot?.currentTime || state.audioPlaybackPosition || 0}
       data-rest-test-audio-paused={controller.audioSnapshot?.paused ? "true" : "false"}
       data-rest-test-audio-present={controller.audioSnapshot?.hasAudio ? "true" : "false"}
-      className="relative h-full min-h-0 overflow-y-auto p-[8px] lg:overflow-hidden"
+      className={focused ? "pod-trial-active" : "pod-trial-active pod-trial-active--lab"}
     >
-      <div className="grid h-full min-h-[190px] gap-3 lg:grid-cols-[minmax(300px,0.92fr)_minmax(0,1.08fr)]">
+      <RestTestProgress motionAvailable={state.motionAvailable && !state.motionSkipped} current={inMotionStep ? "Motion base" : "Mattress"} />
+      <div className="pod-trial-stage">
         <RestVisual stage={stage} paused={isPaused} />
+        <div className="pod-trial-stage-copy">
+          <h2>{isPaused ? "Rest Test paused" : title}</h2>
+          {isBaseFailure ? (
+            <p role="alert">This base position is unavailable. You can finish the mattress trial flat.</p>
+          ) : isPositioning ? (
+            <>
+              <p data-rest-test-control-mode={state.motionAvailable ? positioningCopy.mode : undefined}>
+                {positioningCopy.instruction}
+              </p>
+              <small>
+                {controller.requiresPositionConfirmation ? "When you’re settled, tap I’m in position."
+                  : state.transitionRemainingSeconds > 0 && !state.openingSpeechActive
+                    ? "The timer starts in " + state.transitionRemainingSeconds + " seconds."
+                    : "The test will begin shortly."}
+              </small>
+            </>
+          ) : (
+            <>
+              <p>{isPaused ? "Continue whenever you’re ready." : stage.quietPrompt}</p>
+              <small className="pod-trial-time"><strong>{time}</strong> remaining in this position</small>
+            </>
+          )}
 
-        <div className="flex min-h-0 min-w-0 flex-col rounded-[16px] border border-white/80 bg-white/78 px-3 py-2">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="min-w-0">
-              <h2 className="text-[clamp(1.4rem,2.4vw,2rem)] font-black leading-tight tracking-tight text-slate-950">
-                {stage.name}
-              </h2>
-              <div className="mt-1 text-[0.66rem] font-black uppercase tracking-[0.18em] text-[#355ff1]">
-                Stage {stageNumber} of {REST_TEST_STAGES.length} · {statusLabel}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#dfe7f8]" aria-label={`${Math.round(progress)} percent complete`}>
-            <div className="h-full rounded-full bg-[linear-gradient(90deg,#355ff1,#6c63ff)] transition-[width]" style={{ width: `${progress}%` }} />
-          </div>
-
-          <div className="mt-2 min-h-0 flex-1 rounded-[14px] border border-[#dbe5ff] bg-[#f7f9ff] px-3 py-2">
+          <div className="pod-trial-controls">
             {isPaused ? (
-              <>
-                <div className="text-lg font-black text-slate-950">Rest Test paused</div>
-                <p className="mt-1 text-base leading-snug text-slate-600">Your exact stage time is saved. Continue whenever you are ready.</p>
-              </>
-            ) : isBaseFailure ? (
-              <>
-                <div className="text-lg font-black text-slate-950">The base position is unavailable right now.</div>
-                <p className="mt-1 text-base leading-snug text-slate-600">You can continue evaluating the mattress while it remains flat.</p>
-              </>
-            ) : isPositioning ? (
-              <>
-                <div className="text-lg font-black text-slate-950" data-rest-test-control-mode={positioningCopy.mode}>{positioningCopy.instruction}</div>
-                <p className="mt-1 text-base leading-snug text-slate-600">
-                  {state.openingSpeechActive
-                    ? positioningCopy.supporting
-                    : state.transitionRemainingSeconds > 0
-                      ? `Active testing starts automatically in ${state.transitionRemainingSeconds} seconds.`
-                      : "Active testing is about to begin automatically."}
-                </p>
-              </>
-            ) : (
-              <div className="text-lg font-black leading-snug text-slate-950">{stage.quietPrompt}</div>
-            )}
-          </div>
-
-          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-            {isPaused ? (
-              <button
-                type="button"
-                data-testid="rest-resume-active"
-                onClick={controller.resume}
-                className="inline-flex min-h-[56px] min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[#355ff1] px-4 text-base font-black text-white"
-              >
-                <Play className="h-4 w-4" /> Resume Test
+              <button type="button" data-testid="rest-resume-active" onClick={controller.resume} className="pod-trial-action">
+                <Play size={19} aria-hidden="true" /> Resume Test
               </button>
             ) : isBaseFailure ? (
               <>
-                <button type="button" onClick={controller.continueFlat} className="min-h-[44px] flex-1 rounded-[12px] bg-[#355ff1] px-3 text-xs font-black text-white">Continue Flat</button>
-                <button type="button" onClick={controller.tryBaseAgain} className="min-h-[44px] flex-1 rounded-[12px] border bg-white px-3 text-xs font-black">Try Again</button>
+                <button type="button" onClick={controller.continueFlat} className="pod-trial-action">Continue flat</button>
+                <button type="button" onClick={controller.tryBaseAgain}>Try again</button>
               </>
             ) : (
-              <button
-                type="button"
-                data-testid="rest-pause-test"
-                onClick={controller.pause}
-                className="inline-flex min-h-[56px] min-w-[150px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#dbe5ff] bg-white px-4 text-base font-black text-[#355ff1]"
-              >
-                <Pause className="h-4 w-4" /> Pause
+              <>
+                {isPositioning && controller.requiresPositionConfirmation && (
+                  <button type="button" onClick={controller.confirmPosition} data-testid="rest-position-ready" className="pod-trial-action">
+                    I’m in position
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="rest-pause-test"
+                  onClick={controller.pause}
+                  className={isPositioning && controller.requiresPositionConfirmation ? undefined : "pod-trial-action"}
+                >
+                  <Pause size={19} aria-hidden="true" /> {focused ? "Pause Rest Test" : "Pause"}
+                </button>
+                {motionPosition && <button type="button" onClick={controller.skipMotion}>Skip motion</button>}
+              </>
+            )}
+            {isPaused && (
+              <button type="button" data-testid="rest-restart-test" onClick={() => setConfirmAction("restart")}>
+                <RotateCcw size={16} aria-hidden="true" /> Restart Test
               </button>
             )}
-
-            {isPaused ? (
-              <button
-                type="button"
-                data-testid="rest-restart-test"
-                onClick={() => setConfirmAction("restart")}
-                className="inline-flex min-h-[56px] min-w-[140px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#dbe5ff] bg-white px-4 text-base font-black text-slate-700"
-              >
-                <RotateCcw className="h-4 w-4" /> Restart Test
-              </button>
-            ) : null}
-            <button
-              type="button"
-              data-testid="rest-end-test"
-              onClick={() => setConfirmAction("end")}
-              className="inline-flex min-h-[56px] min-w-[130px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-red-200 bg-white px-4 text-base font-black text-red-600"
-            >
-              <Square className="h-3.5 w-3.5" /> End Test
+            <button type="button" data-testid="rest-end-test" onClick={() => setConfirmAction("end")}>
+              <Square size={15} aria-hidden="true" /> End Test
             </button>
           </div>
         </div>
@@ -364,7 +345,7 @@ function CompactOptionGroup({ label, options, value, onChange, testId, disabled 
   );
 }
 
-function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMattress }) {
+function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onReviewSetup, focused }) {
   const [saveStatus, setSaveStatus] = useState({ state: "idle", favorite: false });
   const [favoriteSaved, setFavoriteSaved] = useState(false);
   const saving = saveStatus.state === "saving";
@@ -401,26 +382,30 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
     controller.rate(field, value);
     if (saved) setSaveStatus({ state: "idle", favorite: false });
   }
-  const positionOptions = useMemo(
-    () => [
-      { value: "flat", label: "Flat" },
-      { value: "zero_gravity", label: "Zero Gravity" },
-      { value: "snore", label: "Snore preset" },
-    ],
-    []
-  );
+  const completed = controller.state.completedStageIds;
+  const positionOptions = controller.state.motionAvailable ? [
+    { value: "flat", label: "Flat" },
+    ...(completed.includes("zero_gravity") ? [{ value: "zero_gravity", label: "Zero Gravity" }] : []),
+    ...(completed.includes("snore") ? [{ value: "snore", label: "Head raised" }] : []),
+  ] : [];
+  const triedMotion = positionOptions.length > 1;
+  const { comfort, pressureRelief } = controller.state.ratings;
+  const nextAction = comfort > 0 && comfort <= 2 || pressureRelief > 0 && pressureRelief <= 2
+    ? "Compare another mattress in the same sleep position and notice what feels different."
+    : "Use this feel as a reference if you try another mattress.";
+
   return (
     <ShowroomPanel
       tone="frost"
       data-testid="rest-test-completion"
       data-rest-test-state="completed"
-      className="h-full min-h-0 overflow-y-auto p-[9px] lg:overflow-hidden"
+      className="pod-trial-feedback h-full min-h-0 overflow-y-auto p-[9px]"
     >
-      <div className="grid h-full min-h-0 gap-2 lg:grid-cols-[minmax(230px,0.6fr)_minmax(0,1.4fr)]">
-        <section className="flex min-h-0 flex-col justify-center rounded-[16px] border border-emerald-100 bg-[linear-gradient(145deg,#f2fff9,#ffffff)] px-3 py-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-white"><Check className="h-5 w-5" strokeWidth={3} /></div>
-          <h2 className="mt-1 text-[clamp(1.18rem,2vw,1.65rem)] font-black leading-none text-slate-950">Your Rest Test is complete.</h2>
-          <p className="mt-1 text-[0.73rem] leading-snug text-slate-600">Rate how {podLabel} felt while the experience is still fresh.</p>
+      {focused && <RestTestProgress motionAvailable={triedMotion} current="Feedback" />}
+      <div className="grid min-h-0 gap-2 lg:grid-cols-[minmax(230px,0.6fr)_minmax(0,1.4fr)]">
+        <section className="flex min-h-0 flex-col justify-center px-3 py-2">
+          <h2 className="mt-1 text-[clamp(1.5rem,2.65vw,2.3rem)] font-black leading-none text-slate-950">How did this bed feel?</h2>
+          <p className="mt-1 text-[0.73rem] leading-snug text-slate-600">Rate how the mattress felt while you were lying flat.</p>
         </section>
 
         <section className="grid min-h-0 gap-2 lg:grid-cols-2">
@@ -430,14 +415,15 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
             <FivePointRating label="Support" value={controller.state.ratings.support} onChange={(value) => changeRating("support", value)} testId="rest-rating-support" disabled={saving} />
           </div>
           <div className="grid content-center gap-1.5">
-            <CompactOptionGroup label="Best position" options={positionOptions} value={controller.state.preferredPosition} onChange={(value) => {
+            {triedMotion && <CompactOptionGroup label="Which position would you use again?" options={positionOptions} value={controller.state.preferredPosition} onChange={(value) => {
               controller.setPreferredPosition(value);
               if (saved) setSaveStatus({ state: "idle", favorite: false });
-            }} testId="rest-best-position" disabled={saving} />
+            }} testId="rest-best-position" disabled={saving} />}
             {saving ? <p role="status" className="text-[0.7rem] font-bold text-slate-700">Saving feedback…</p> : null}
             {pending ? <p role="status" className="text-[0.7rem] font-bold text-amber-900">Feedback is on this device and waiting to sync.</p> : null}
             {saved ? <p role="status" className="rounded-[11px] bg-emerald-50 px-2.5 py-2 text-[0.7rem] font-bold text-emerald-800">{saveStatus.favorite ? "Feedback and favorite saved." : "Feedback saved."} Snoozer can use it for your next step.</p> : null}
             {failed ? <p role="alert" className="text-[0.7rem] font-bold text-amber-900">Couldn’t save feedback. Your ratings are still here.</p> : null}
+            {saved && <p className="text-sm text-slate-700">{nextAction}</p>}
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -457,11 +443,11 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
               >
                 {favoriteSaved ? <Check className="h-3.5 w-3.5" /> : <Star className="h-3.5 w-3.5" />} {failed && saveStatus.favorite ? "Retry Favorite" : favoriteSaved ? "Saved" : "Favorite"}
               </button>
-              <button type="button" onClick={onBackHome} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-slate-800">
-                <Home className="h-3.5 w-3.5" /> Pod Home
+              <button type="button" onClick={focused ? onReviewSetup : onBackHome} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-slate-800">
+                {focused ? "Review this setup" : <><Home className="h-3.5 w-3.5" /> Pod Home</>}
               </button>
               <button type="button" onClick={onTryAnotherMattress} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] bg-[#355ff1] px-2 text-[0.66rem] font-black text-white">
-                Try Another <ArrowRight className="h-3.5 w-3.5" />
+                Compare another mattress <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
@@ -471,15 +457,15 @@ function RestTestCompletion({ controller, podLabel, onBackHome, onTryAnotherMatt
   );
 }
 
-export function GuidedRestTest({ controller, podLabel = "this pod", onBackHome, onTryAnotherMattress, physicalControl }) {
+export function GuidedRestTest({ controller, podLabel = "this pod", mattressTitle, onBackHome, onTryAnotherMattress, onReviewSetup, physicalControl, focused }) {
   if (!controller) return null;
   if (controller.state.phase === REST_TEST_PHASES.COMPLETED) {
-    return <RestTestCompletion controller={controller} podLabel={podLabel} onBackHome={onBackHome} onTryAnotherMattress={onTryAnotherMattress} />;
+    return <RestTestCompletion controller={controller} onBackHome={onBackHome} onTryAnotherMattress={onTryAnotherMattress} onReviewSetup={onReviewSetup} focused={focused} />;
   }
   if (controller.state.phase === REST_TEST_PHASES.READY || controller.state.phase === REST_TEST_PHASES.ENDED_EARLY) {
-    return <RestTestEntry controller={controller} />;
+    return <RestTestEntry controller={controller} podLabel={podLabel} mattressTitle={mattressTitle} focused={focused} />;
   }
-  return <ActiveRestTest controller={controller} physicalControl={physicalControl} />;
+  return <ActiveRestTest controller={controller} physicalControl={physicalControl} focused={focused} />;
 }
 
 export default GuidedRestTest;

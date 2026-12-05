@@ -27,7 +27,7 @@ async function measure(page) {
     const panel = document.querySelector('[data-rest-test-state]');
     const activeRect = active?.getBoundingClientRect();
     const panelRect = panel?.getBoundingClientRect();
-    const interactive = Array.from(panel?.querySelectorAll('button, input[type="range"]') || []);
+    const interactive = Array.from(panel?.querySelectorAll('button, input[type="range"]') || []).filter((node) => !node.closest('[hidden]'));
     return {
       documentOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       documentOverflowY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
@@ -50,7 +50,7 @@ for (const viewport of VIEWPORTS) {
   for (const state of STATES) {
     test(`${viewport.name} ${state} fits the real Pod route`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.goto(`/pod/pod-4?podLayoutState=rest-selection&restTestState=${state}`);
+      await page.goto(`/pod/pod-4?restTestState=${state}`);
       await waitForPod(page);
       const expectedState = state === "entry" ? "entry" : state === "completion" ? "completed" : state === "paused" ? "paused" : "active";
       await expect(page.locator(`[data-rest-test-state="${expectedState}"]`)).toBeVisible();
@@ -81,7 +81,8 @@ for (const viewport of VIEWPORTS) {
         await expect(host).toBeVisible();
         expect(await host.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
         await expect(page.getByTestId("rest-duration-quick")).toBeVisible();
-        await expect(page.getByTestId("rest-duration-deep")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Change duration" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "15 minutes", exact: true })).not.toBeVisible();
       }
 
       const output = path.join(OUTPUT_ROOT, viewport.name);
@@ -92,7 +93,7 @@ for (const viewport of VIEWPORTS) {
   }
 }
 
-test("duration selection starts the automatic Rest Test flow", async ({ page }) => {
+test("one Start button starts the selected Rest Test", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 585 });
   await page.goto("/pod/pod-4?podLayoutState=rest-selection&restTestState=entry");
   await waitForPod(page);
@@ -236,4 +237,67 @@ test("active Rest Test persists across every Pod experience tab", async ({ page 
     path.join(evidenceDir, "timer-continuity.json"),
     `${JSON.stringify({ startingTime, continuedTime, pausedTime }, null, 2)}\n`
   );
+});
+
+test("the real Pod entry focuses on trying the bed and puts the extended duration behind a choice", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto("/pod/pod-3?station=pod-3-ipad-01");
+  await waitForPod(page);
+  await expect(page.locator("[data-pod-trial-focused]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready to try this bed?" })).toBeVisible();
+  await expect(page.getByText("You’ll try the mattress flat, then see how it feels with the base raised.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Customize|Cart|Learn/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Human Assistance/ })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Change duration" }).click();
+  await page.getByRole("button", { name: "15 minutes", exact: true }).click();
+  await expect(page.getByTestId("rest-duration-deep")).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Start Rest Test" }).click();
+  await expect(page.getByTestId("rest-test-active")).toHaveAttribute("data-rest-test-stage", "back_flat");
+});
+
+test("a motion position waits for confirmation and skipping requires a return to flat", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("snooze.pod.pod-3.guidedRestTest.v1", JSON.stringify({
+      version: 1, startedAt: "2026-12-04T18:00:00.000Z", phase: "positioning", durationId: "quick",
+      stageIndex: 3, stageRemainingSeconds: 90, overallActiveElapsedSeconds: 210,
+      transitionRemainingSeconds: 20, completedStageIds: ["back_flat", "side_flat", "back_recalibration"],
+    }));
+  });
+  await page.goto("/pod/pod-3?station=pod-3-ipad-01");
+  await waitForPod(page);
+  await page.getByRole("button", { name: "Resume Test" }).click();
+  const active = page.getByTestId("rest-test-active");
+  await expect(active).toHaveAttribute("data-rest-test-state", "positioning");
+  await expect(page.locator('[aria-current="step"]')).toHaveText("Motion base");
+  await expect(page.getByText(/remaining in this position/)).toHaveCount(0);
+  await page.getByTestId("rest-position-ready").click();
+  await expect(active).toHaveAttribute("data-rest-test-state", "active");
+  await expect(page.getByText(/remaining in this position/)).toBeVisible();
+  await page.getByRole("button", { name: "Skip motion" }).click();
+  await expect(active).toHaveAttribute("data-rest-test-stage", "final_flat");
+  await expect(page.getByText("Use the base remote to return the mattress to flat.")).toBeVisible();
+  await expect(page.getByTestId("rest-position-ready")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Skip motion" })).toHaveCount(0);
+});
+
+test("Pod 6 offers mattress feedback without motion controls or preference", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("snooze.pod.pod-6.guidedRestTest.v1", JSON.stringify({
+      version: 1, startedAt: "2026-12-04T18:00:00.000Z", phase: "completed", durationId: "quick",
+      stageIndex: 5, stageRemainingSeconds: 0, overallActiveElapsedSeconds: 420,
+      completedStageIds: ["back_flat", "side_flat", "back_recalibration", "final_flat"],
+    }));
+  });
+  await page.goto("/pod/pod-6?station=pod-6-ipad-01");
+  await waitForPod(page);
+  await expect(page.getByRole("heading", { name: "How did this bed feel?" })).toBeVisible();
+  await expect(page.getByRole("list", {name: "Rest Test progress"})).toHaveText("MattressFeedback");
+  await expect(page.getByTestId("rest-best-position")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review this setup" })).toBeVisible();
+  await page.getByRole("button", { name: "Compare another mattress" }).click();
+  await expect(page.getByRole("dialog", { name: "Compare another mattress" })).toBeVisible();
+  await expect(page).toHaveURL(/\/pod\/pod-6$/);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Review this setup" }).click();
+  await expect(page.getByRole("heading", { name: "Customize Your SnoozePod" })).toBeVisible();
 });

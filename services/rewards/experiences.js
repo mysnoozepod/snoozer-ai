@@ -16,6 +16,9 @@ const REQUIRED_REST_TEST_STAGES = Object.freeze([
   "snore",
   "final_flat",
 ]);
+const REQUIRED_FLAT_REST_TEST_STAGES = Object.freeze(
+  REQUIRED_REST_TEST_STAGES.filter((stageId) => stageId !== "zero_gravity" && stageId !== "snore")
+);
 const REQUIRED_SLEEP_ESSENTIAL_CATEGORY_IDS = Object.freeze([
   "pillows",
   "sheets_bedding",
@@ -47,6 +50,10 @@ function experienceKey(journeyId, podId) {
     podId,
     "podId"
   )}`;
+}
+
+function allowedRestTestStages(podId) {
+  return podId === "pod-6" || podId === "6" ? REQUIRED_FLAT_REST_TEST_STAGES : REQUIRED_REST_TEST_STAGES;
 }
 
 function stageKey(journeyId, podId, stageId) {
@@ -95,7 +102,7 @@ async function startRestTest(identity, input = {}, options = {}) {
     mattressId: clean(input.mattressId) || null,
     durationId,
     expectedDurationSeconds: durationSeconds,
-    requiredStageIds: [...REQUIRED_REST_TEST_STAGES],
+    requiredStageIds: [...REQUIRED_FLAT_REST_TEST_STAGES],
     status: "active",
     startedAt: now,
     createdAt: now,
@@ -141,6 +148,7 @@ async function recordRestTestStage(identity, input = {}, options = {}) {
     error.statusCode = 409;
     throw error;
   }
+  if (!allowedRestTestStages(podId).includes(stageId)) return { stageId, ignored: true };
   const now = nowIso(options);
   const item = {
     PK: repository.profilePk(identity.profileId),
@@ -231,9 +239,8 @@ async function completeRestTest(identity, input = {}, options = {}) {
       { ...(options.repositoryOptions || options), limit: 20 }
     );
     const completedStages = new Set(stages.map((item) => item.stageId));
-    const missingStages = REQUIRED_REST_TEST_STAGES.filter(
-      (stageId) => !completedStages.has(stageId)
-    );
+    const completedStageIds = allowedRestTestStages(podId).filter((stageId) => completedStages.has(stageId));
+    const missingStages = REQUIRED_FLAT_REST_TEST_STAGES.filter((stageId) => !completedStages.has(stageId));
     const serverElapsedSeconds = Math.floor(
       (Date.parse(nowIso(options)) - Date.parse(experience.startedAt)) / 1000
     );
@@ -262,7 +269,7 @@ async function completeRestTest(identity, input = {}, options = {}) {
                 ":completed": "completed",
                 ":completedAt": completedAt,
                 ":durationSeconds": minimumSeconds,
-                ":completedStageIds": [...REQUIRED_REST_TEST_STAGES],
+                ":completedStageIds": completedStageIds,
               },
             },
           },
@@ -283,7 +290,7 @@ async function completeRestTest(identity, input = {}, options = {}) {
       status: "completed",
       completedAt,
       durationSeconds: minimumSeconds,
-      completedStageIds: [...REQUIRED_REST_TEST_STAGES],
+      completedStageIds,
     };
   }
 

@@ -354,6 +354,7 @@ function LayoutShell() {
 
         <header className={guidedLayout ? "orientation-header" : undefined}>
           {guidedLayout && <ShowroomBrandMark className="orientation-brand" imageSrc={welcomeBrandMarkSrc} loading="eager" />}
+          {pathname.startsWith("/pod/") && <ShowroomBrandMark className="pod-trial-brand" imageSrc={welcomeBrandMarkSrc} loading="eager" />}
           {guidedLayout && shopperId && <RewardsPill shopperId={shopperId} placement="inline" showBalance={false} onClick={() => setDrawerOpen(true)} />}
           <ShowroomOperations key="showroom-operations" />
         </header>

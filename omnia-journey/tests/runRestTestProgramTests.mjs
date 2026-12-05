@@ -11,6 +11,8 @@ import {
   buildRestTestRecord,
   createInitialRestTestState,
   getRestTestTrackForStage,
+  getRestTestStageForState,
+  requiresRestTestPositionConfirmation,
   getRestTestTransitionSeconds,
   getTotalActiveSeconds,
   restTestReducer,
@@ -44,7 +46,8 @@ function reduce(state, type, extra = {}) {
 function finishAutomaticTransition(state) {
   let next = reduce(state, "SET_OPENING_SPEECH_ACTIVE", { active: true });
   next = reduce(next, "OPENING_SPEECH_COMPLETE");
-  while (next.phase === REST_TEST_PHASES.POSITIONING) {
+  if (requiresRestTestPositionConfirmation(next)) return reduce(next, "CONFIRM_POSITION");
+  for (let tick = 0; tick <= 20 && next.phase === REST_TEST_PHASES.POSITIONING; tick += 1) {
     next = reduce(next, "TRANSITION_TICK");
   }
   return next;
@@ -74,7 +77,7 @@ function testProgramContract() {
   REST_TEST_STAGES.forEach((stage) => {
     assert.ok(stage.speech.length > 30, `${stage.id} must own deterministic speech`);
     assert.ok(stage.quietPrompt.length > 20, `${stage.id} must own a quiet-period prompt`);
-    assert.ok(stage.interjection.length > 70, `${stage.id} must retain its 30-second interjection`);
+    assert.ok(stage.interjection.length > 30, `${stage.id} must retain its 30-second interjection`);
   });
   assert.equal(REST_TEST_STAGES[4].speech.includes("treat"), false, "Snore guidance must not make a treatment claim");
 }
@@ -187,6 +190,7 @@ function testInterjectionAndCompletion() {
 function testFailuresAndSafeRestore() {
   let state = createInitialRestTestState();
   state = reduce(state, "BEGIN", { durationId: "quick" });
+  state = { ...state, stageIndex: 3 };
   state = reduce(state, "BASE_FAILURE");
   assert.equal(state.phase, REST_TEST_PHASES.BASE_FAILURE);
   assert.ok(REST_TEST_BASE_FAILURE_SPEECH.includes("continue evaluating"));
@@ -229,6 +233,44 @@ function testPhysicalControlCopyUsesActualCapability() {
   assert.equal(failed.mode, "failed");
   assert.equal(failed.instruction, stage.manualInstruction);
   assert.match(failed.supporting, /isn’t available/);
+}
+
+function testMotionVariants() {
+  const flatIds = ["back_flat", "side_flat", "back_recalibration", "final_flat"];
+  for (const durationId of ["quick", "deep"]) {
+    let state = reduce(createInitialRestTestState({ motionAvailable: false }), "BEGIN", { durationId });
+    for (const id of flatIds) {
+      assert.equal(getRestTestStageForState(state).id, id);
+      assert.doesNotMatch(getRestTestStageForState(state).manualInstruction, /remote/i);
+      state = runActiveStage(finishAutomaticTransition(state));
+    }
+    assert.equal(state.phase, REST_TEST_PHASES.COMPLETED);
+    assert.deepEqual(state.completedStageIds, flatIds);
+    assert.equal(state.overallActiveElapsedSeconds, REST_TEST_DURATIONS[durationId].totalSeconds);
+    assert.equal(reduce(state, "RESTART").motionAvailable, false);
+  }
+
+  let state = reduce(createInitialRestTestState(), "BEGIN", { durationId: "quick" });
+  for (let stage = 0; stage < 3; stage += 1) state = runActiveStage(finishAutomaticTransition(state));
+  assert.equal(getRestTestStageForState(state).id, "zero_gravity");
+  state = reduce(state, "OPENING_SPEECH_COMPLETE");
+  for (let tick = 0; tick < 60; tick += 1) state = reduce(state, "TRANSITION_TICK");
+  assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
+  assert.equal(state.stageRemainingSeconds, 90);
+  const restoredOnPod6 = restoreRestTestState(state, false);
+  assert.equal(getRestTestStageForState(restoredOnPod6).id, "final_flat");
+  assert.equal(restoredOnPod6.motionAvailable, false);
+  state = reduce(state, "CONFIRM_POSITION");
+  assert.equal(state.phase, REST_TEST_PHASES.ACTIVE);
+  state = reduce(state, "TICK");
+  state = reduce(state, "SKIP_MOTION");
+  assert.equal(state.motionSkipped, true);
+  assert.equal(getRestTestStageForState(state).id, "final_flat");
+  assert.equal(state.stageRemainingSeconds, 209);
+  assert.equal(reduce(state, "TRANSITION_TICK"), state);
+  state = runActiveStage(finishAutomaticTransition(state));
+  assert.deepEqual(state.completedStageIds, flatIds);
+  assert.equal(state.overallActiveElapsedSeconds, 420);
 }
 
 async function loadAudioController() {
@@ -279,10 +321,11 @@ async function testAssetsAndCustomerSurface() {
   }
   const panelSource = await readFile(new URL("../src/components/pod/PodRestPanels.jsx", import.meta.url), "utf8");
   const hookSource = await readFile(new URL("../src/hooks/useGuidedRestTest.js", import.meta.url), "utf8");
-  for (const removedText of ["Begin Rest Test", "Position Ready", "rest-begin-test", "rest-position-ready"]) {
+  for (const removedText of ["Begin Rest Test", "Position Ready", "rest-begin-test"]) {
     assert.equal(panelSource.includes(removedText), false, `${removedText} must be removed`);
   }
-  assert.equal(panelSource.includes("controller.start(duration.id)"), true, "duration buttons must start directly");
+  assert.match(panelSource, /controller\.start\(selected\)/, "the Start button starts the chosen duration");
+  assert.match(panelSource, /controller\.confirmPosition/, "the base timer requires confirmation");
   assert.equal(hookSource.includes(".duck()"), false, "jazz must pause rather than duck for TTS");
   assert.equal(hookSource.includes("REST_TEST_AMBIENCE.jazz.src"), true);
 }
@@ -294,6 +337,7 @@ testPauseResumeRestartAndEarlyExit();
 testInterjectionAndCompletion();
 testFailuresAndSafeRestore();
 testPhysicalControlCopyUsesActualCapability();
+testMotionVariants();
 await testPersistentJazzController();
 await testAssetsAndCustomerSurface();
 

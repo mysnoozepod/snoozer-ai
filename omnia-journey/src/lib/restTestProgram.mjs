@@ -66,7 +66,7 @@ export const REST_TEST_STAGES = Object.freeze([
     visual: REST_TEST_MEDIA.backFlat,
     baseTarget: "flat",
     manualInstruction: "Use the base remote to return the mattress to flat.",
-    speech: "Start on your back. Lie still for a full minute and let the mattress conform to your body.",
+    speech: "Start on your back. Lie still and give your body time to settle into the mattress.",
     quietPrompt: "Notice how your shoulders, lower back, and hips settle into the mattress.",
     interjection: "Let your shoulders, hips, and lower back settle. Give the mattress time to respond to your body.",
     nextStageId: "side_flat",
@@ -109,7 +109,7 @@ export const REST_TEST_STAGES = Object.freeze([
     baseTarget: "zero_gravity",
     manualInstruction: "Use the base remote to select Zero Gravity.",
     speech: "Stay on your back. Now, let's experience Zero Gravity. Notice how the position redistributes pressure and supports your body.",
-    quietPrompt: "Pay attention to your lower back, legs, and overall sense of relaxation.",
+    quietPrompt: "Notice how your lower back feels compared with lying flat.",
     interjection: "Zero Gravity raises your head and legs to redistribute pressure. Notice whether your lower back feels more supported in this position.",
     nextStageId: "snore",
   }),
@@ -124,7 +124,7 @@ export const REST_TEST_STAGES = Object.freeze([
     manualInstruction: "Use the base remote to raise the head while keeping the foot section flat.",
     speech: "Now, let's try the Snore preset. This gently raises your head while keeping the foot section flat. Notice whether the elevation feels natural.",
     quietPrompt: "Notice your neck, upper body, and breathing comfort in this position.",
-    interjection: "The Snore preset gently raises your head while keeping the foot section flat. For some sleepers, a slight incline may help reduce snoring.",
+    interjection: "Notice how it feels to rest with your head slightly raised.",
     nextStageId: "final_flat",
   }),
   Object.freeze({
@@ -157,6 +157,40 @@ export function getRestTestDuration(durationId = "quick") {
 
 export function getRestTestStage(stageIndex = 0) {
   return REST_TEST_STAGES[Math.max(0, Math.min(REST_TEST_STAGES.length - 1, Number(stageIndex) || 0))];
+}
+
+const MOTION_STAGE_INDEX = 3;
+const FINAL_FLAT_INDEX = REST_TEST_STAGES.length - 1;
+
+export function getRestTestStageForState(state) {
+  const stage = getRestTestStage(state.stageIndex);
+  if (state.motionAvailable !== false && !state.motionSkipped) return stage;
+  const noRemote = state.motionAvailable === false;
+  switch (stage.id) {
+    case "back_flat":
+      return noRemote ? { ...stage, name: "Settle on your back", manualInstruction: "Lie on your back and get comfortable." } : stage;
+    case "side_flat":
+      return noRemote ? { ...stage, name: "Try lying on your side", manualInstruction: "Turn onto your side." } : stage;
+    case "back_recalibration":
+      return noRemote ? { ...stage, name: "Return to your back", manualInstruction: "Return to your back." } : stage;
+    case "final_flat":
+      return {
+        ...stage,
+        name: "One last feel check",
+        manualInstruction: noRemote ? "Settle back into a comfortable position." : stage.manualInstruction,
+        speech: noRemote
+          ? "Take one more moment to notice how this mattress supports you."
+          : "Return the base to flat and take one more moment to notice how the mattress supports you.",
+        quietPrompt: "Notice where you feel supported and where you still feel pressure.",
+        interjection: "Think about what you’d want to compare on another mattress.",
+      };
+    default:
+      return stage;
+  }
+}
+
+export function requiresRestTestPositionConfirmation(state) {
+  return state.motionAvailable !== false && state.stageIndex >= MOTION_STAGE_INDEX;
 }
 
 export function getStageDuration(durationId, stageIndex) {
@@ -202,6 +236,8 @@ export function createInitialRestTestState(overrides = {}) {
     stageActiveElapsedSeconds: 0,
     interjectionFiredStageIds: [],
     completedStageIds: [],
+    motionAvailable: true,
+    motionSkipped: false,
     pauseCount: 0,
     degraded: false,
     completionStatus: "not_started",
@@ -215,8 +251,8 @@ export function createInitialRestTestState(overrides = {}) {
   };
 }
 
-export function restoreRestTestState(value) {
-  if (!value || value.version !== 1) return createInitialRestTestState();
+export function restoreRestTestState(value, motionAvailable = true) {
+  if (!value || value.version !== 1) return createInitialRestTestState({ motionAvailable });
   const durationId = REST_TEST_DURATIONS[value.durationId] ? value.durationId : null;
   const stageIndex = Math.max(0, Math.min(REST_TEST_STAGES.length - 1, Number(value.stageIndex) || 0));
   const unfinishedPhases = new Set([
@@ -238,23 +274,32 @@ export function restoreRestTestState(value) {
     : terminalPhases.has(value.phase)
       ? value.phase
       : REST_TEST_PHASES.PAUSED;
+  const moveToFlat = originalPhase && !motionAvailable &&
+    stageIndex >= MOTION_STAGE_INDEX && stageIndex < FINAL_FLAT_INDEX;
   return createInitialRestTestState({
     ...value,
+    motionAvailable,
+    openingSpeechActive: false,
+    preferredPosition: !motionAvailable ? "" : value.preferredPosition,
     durationId,
     ambienceId: "jazz",
     activeTrackId: "jazz",
-    stageIndex,
-    stageRemainingSeconds: Math.max(0, Number(value.stageRemainingSeconds) || getStageDuration(durationId, stageIndex)),
+    stageIndex: moveToFlat ? FINAL_FLAT_INDEX : stageIndex,
+    stageRemainingSeconds: moveToFlat
+      ? Math.max(1, getTotalActiveSeconds(durationId) - (Number(value.overallActiveElapsedSeconds) || 0))
+      : Number.isFinite(value.stageRemainingSeconds) ? Math.max(0, value.stageRemainingSeconds) : getStageDuration(durationId, stageIndex),
     transitionRemainingSeconds: Math.max(0, Number(value.transitionRemainingSeconds) || 0),
     overallActiveElapsedSeconds: Math.max(0, Number(value.overallActiveElapsedSeconds) || 0),
     stageActiveElapsedSeconds: Math.max(0, Number(value.stageActiveElapsedSeconds) || 0),
     interjectionFiredStageIds: Array.isArray(value.interjectionFiredStageIds)
       ? value.interjectionFiredStageIds.filter((id) => REST_TEST_STAGES.some((stage) => stage.id === id))
       : [],
-    completedStageIds: Array.isArray(value.completedStageIds) ? value.completedStageIds.filter(Boolean) : [],
+    completedStageIds: Array.isArray(value.completedStageIds)
+      ? value.completedStageIds.filter((id) => REST_TEST_STAGES.some((stage) => stage.id === id && (motionAvailable || stage.baseTarget === "flat")))
+      : [],
     phase: restoredPhase,
     resumePhase:
-      originalPhase === REST_TEST_PHASES.ACTIVE
+      originalPhase === REST_TEST_PHASES.ACTIVE && !moveToFlat
         ? REST_TEST_PHASES.ACTIVE
         : originalPhase
           ? REST_TEST_PHASES.POSITIONING
@@ -269,8 +314,19 @@ export function isRestTestUnfinished(state) {
   );
 }
 
-function restartState() {
-  return createInitialRestTestState();
+function enterFinalFlat(state, { skipped = false } = {}) {
+  const remaining = getTotalActiveSeconds(state.durationId) - state.overallActiveElapsedSeconds;
+  return {
+    ...state,
+    phase: REST_TEST_PHASES.POSITIONING,
+    resumePhase: null,
+    stageIndex: FINAL_FLAT_INDEX,
+    openingSpeechActive: false,
+    stageRemainingSeconds: Math.max(getStageDuration(state.durationId, FINAL_FLAT_INDEX), remaining),
+    stageActiveElapsedSeconds: 0,
+    transitionRemainingSeconds: getRestTestTransitionSeconds(FINAL_FLAT_INDEX),
+    motionSkipped: state.motionSkipped || skipped,
+  };
 }
 
 export function restTestReducer(state, action = {}) {
@@ -289,7 +345,7 @@ export function restTestReducer(state, action = {}) {
       if (isRestTestUnfinished(state)) return state;
       const durationId = action.durationId;
       return {
-        ...createInitialRestTestState({ durationId }),
+        ...createInitialRestTestState({ durationId, motionAvailable: state.motionAvailable }),
         phase: REST_TEST_PHASES.POSITIONING,
         completionStatus: "in_progress",
         startedAt: action.startedAt || new Date().toISOString(),
@@ -301,12 +357,12 @@ export function restTestReducer(state, action = {}) {
     }
     case "OPENING_SPEECH_COMPLETE":
       if (state.phase !== REST_TEST_PHASES.POSITIONING) return state;
-      if (state.transitionRemainingSeconds > 0) {
+      if (requiresRestTestPositionConfirmation(state) || state.transitionRemainingSeconds > 0) {
         return { ...state, openingSpeechActive: false };
       }
       return { ...state, phase: REST_TEST_PHASES.ACTIVE, resumePhase: null, openingSpeechActive: false };
     case "TRANSITION_TICK":
-      if (state.phase !== REST_TEST_PHASES.POSITIONING || state.openingSpeechActive) return state;
+      if (state.phase !== REST_TEST_PHASES.POSITIONING || state.openingSpeechActive || requiresRestTestPositionConfirmation(state)) return state;
       if (state.transitionRemainingSeconds > 1) {
         return { ...state, transitionRemainingSeconds: state.transitionRemainingSeconds - 1 };
       }
@@ -316,6 +372,13 @@ export function restTestReducer(state, action = {}) {
         resumePhase: null,
         transitionRemainingSeconds: 0,
       };
+    case "CONFIRM_POSITION":
+      if (state.phase !== REST_TEST_PHASES.POSITIONING || !requiresRestTestPositionConfirmation(state)) return state;
+      return { ...state, phase: REST_TEST_PHASES.ACTIVE, openingSpeechActive: false, transitionRemainingSeconds: 0 };
+    case "SKIP_MOTION":
+      if (!isRestTestUnfinished(state) || !state.motionAvailable ||
+        state.stageIndex < MOTION_STAGE_INDEX || state.stageIndex >= FINAL_FLAT_INDEX) return state;
+      return enterFinalFlat(state, { skipped: true });
     case "TICK": {
       if (state.phase !== REST_TEST_PHASES.ACTIVE) return state;
       const elapsed = state.overallActiveElapsedSeconds + 1;
@@ -346,6 +409,9 @@ export function restTestReducer(state, action = {}) {
         };
       }
       const stageIndex = state.stageIndex + 1;
+      if (!state.motionAvailable && stageIndex === MOTION_STAGE_INDEX) {
+        return enterFinalFlat({ ...state, overallActiveElapsedSeconds: elapsed, completedStageIds });
+      }
       return {
         ...state,
         phase: REST_TEST_PHASES.POSITIONING,
@@ -389,7 +455,7 @@ export function restTestReducer(state, action = {}) {
         audioPaused: action.snapshot ? Boolean(action.snapshot.paused) : state.audioPaused,
       };
     case "RESTART":
-      return restartState();
+      return createInitialRestTestState({ motionAvailable: state.motionAvailable });
     case "END_EARLY":
       return {
         ...state,
@@ -399,17 +465,15 @@ export function restTestReducer(state, action = {}) {
         completedAt: action.completedAt || new Date().toISOString(),
       };
     case "BASE_FAILURE":
+      if (!isRestTestUnfinished(state) || !state.motionAvailable ||
+        state.stageIndex < MOTION_STAGE_INDEX || state.stageIndex >= FINAL_FLAT_INDEX) return state;
       return { ...state, phase: REST_TEST_PHASES.BASE_FAILURE, degraded: true };
     case "TRY_BASE_AGAIN":
       if (state.phase !== REST_TEST_PHASES.BASE_FAILURE) return state;
       return { ...state, phase: REST_TEST_PHASES.POSITIONING };
     case "CONTINUE_FLAT":
-      return {
-        ...state,
-        phase: REST_TEST_PHASES.POSITIONING,
-        degraded: true,
-        openingSpeechActive: false,
-      };
+      if (state.phase !== REST_TEST_PHASES.BASE_FAILURE) return state;
+      return enterFinalFlat({ ...state, degraded: true }, { skipped: true });
     case "RATE":
       return {
         ...state,
@@ -429,7 +493,7 @@ export function restTestReducer(state, action = {}) {
           ...createInitialRestTestState(state),
           phase: REST_TEST_PHASES.COMPLETED,
           completionStatus: "completed",
-          completedStageIds: REST_TEST_STAGES.map((stage) => stage.id),
+          completedStageIds: REST_TEST_STAGES.filter((stage) => state.motionAvailable || stage.baseTarget === "flat").map((stage) => stage.id),
           overallActiveElapsedSeconds: getTotalActiveSeconds(state.durationId),
           stageIndex: REST_TEST_STAGES.length - 1,
           stageRemainingSeconds: 0,
@@ -437,7 +501,8 @@ export function restTestReducer(state, action = {}) {
           completedAt: new Date().toISOString(),
         };
       }
-      const stageIndex = stageByName[action.state] ?? 0;
+      const requestedStage = stageByName[action.state] ?? 0;
+      const stageIndex = !state.motionAvailable && requestedStage >= MOTION_STAGE_INDEX ? FINAL_FLAT_INDEX : requestedStage;
       return {
         ...createInitialRestTestState(state),
         phase: action.state === "paused" ? REST_TEST_PHASES.PAUSED : REST_TEST_PHASES.ACTIVE,
