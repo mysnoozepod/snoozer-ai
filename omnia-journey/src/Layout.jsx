@@ -112,7 +112,7 @@ function LayoutShell() {
     if (pathname === "/welcome") setDrawerOpen(false);
   }, [pathname]);
 
-  const orientation = pathname === "/what-to-expect";
+  const guidedLayout = pathname === "/what-to-expect" || pathname === "/assessment";
   const isCenteredRoute = false;
 
   const showBars = pathname.startsWith("/explore-dev");
@@ -330,7 +330,7 @@ function LayoutShell() {
   return (
     <SnoozerContext.Provider value={snoozerCtx}>
       <div
-        className={orientation ? "showroom-app-shell orientation-layout" : "showroom-app-shell"}
+        className={guidedLayout ? "showroom-app-shell orientation-layout" : "showroom-app-shell"}
         style={{
           minHeight: "100vh",
           display: "flex",
@@ -348,19 +348,19 @@ function LayoutShell() {
           onClose={() => setDrawerOpen(false)}
           onHud={sayHud}
         />
-        {shopperId && pathname !== "/welcome" && pathname !== "/checkout" && pathname !== "/cart" && !orientation && !pageOwnsRewardsControl && (
+        {shopperId && pathname !== "/welcome" && pathname !== "/checkout" && pathname !== "/cart" && !guidedLayout && !pageOwnsRewardsControl && (
           <RewardsPill shopperId={shopperId} onClick={() => setDrawerOpen(true)} />
         )}
 
-        <header className={orientation ? "orientation-header" : undefined}>
-          {orientation && <ShowroomBrandMark className="orientation-brand" imageSrc={welcomeBrandMarkSrc} loading="eager" />}
-          {orientation && shopperId && <RewardsPill shopperId={shopperId} placement="inline" showBalance={false} onClick={() => setDrawerOpen(true)} />}
+        <header className={guidedLayout ? "orientation-header" : undefined}>
+          {guidedLayout && <ShowroomBrandMark className="orientation-brand" imageSrc={welcomeBrandMarkSrc} loading="eager" />}
+          {guidedLayout && shopperId && <RewardsPill shopperId={shopperId} placement="inline" showBalance={false} onClick={() => setDrawerOpen(true)} />}
           <ShowroomOperations key="showroom-operations" />
         </header>
         <main
           style={{
             flex: 1,
-            display: orientation ? "flex" : isCenteredRoute ? "grid" : "block",
+            display: guidedLayout ? "flex" : isCenteredRoute ? "grid" : "block",
             placeItems: isCenteredRoute ? "center" : "initial",
             padding: pageOwnsSnoozerVisual || isCenteredRoute ? 0 : "16px",
             height: pageUsesPodViewportShell ? "calc(100dvh - var(--snooze-operations-height, 0px))" : undefined,
@@ -411,8 +411,8 @@ function LayoutShell() {
         {showHumanAssistance ? (
           <div
             data-testid="persistent-human-assistance"
-            className={orientation ? "orientation-help" : undefined}
-            style={orientation ? undefined : {
+            className={guidedLayout ? "orientation-help" : undefined}
+            style={guidedLayout ? undefined : {
               position: "fixed",
               left: pageUsesAskStation ? "auto" : 16,
               right: pageUsesAskStation ? 16 : "auto",

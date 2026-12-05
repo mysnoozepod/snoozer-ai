@@ -207,7 +207,7 @@ async function stubAssessmentBackend(page, submissionsOrOptions = []) {
     : submissionsOrOptions || {};
   const {
     submissions = [],
-    questionDelayMs = 0,
+    questionGate,
     questionStatus = 200,
     questionPayload = { title: "Snooze Assessment", questions: ASSESSMENT_QUESTIONS },
   } = options;
@@ -223,9 +223,7 @@ async function stubAssessmentBackend(page, submissionsOrOptions = []) {
     const request = route.request();
     const url = request.url();
     if (/\/assessment-questions(?:\?|$)/i.test(url)) {
-      if (questionDelayMs > 0) {
-        await new Promise((resolve) => setTimeout(resolve, questionDelayMs));
-      }
+      if (questionGate) await questionGate;
       await route.fulfill({
         status: questionStatus,
         contentType: "application/json",
@@ -603,7 +601,9 @@ test("What To Expect keeps later progress separate from the narrated step", asyn
 test("Assessment keeps a complete recovery shell visible while realistic questions initialize", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await stubAssessmentBackend(page, { questionDelayMs: 1_200 });
+  let finishLoading;
+  const questionGate = new Promise((resolve) => { finishLoading = resolve; });
+  await stubAssessmentBackend(page, { questionGate });
   await page.goto("/assessment", { waitUntil: "domcontentloaded" });
 
   const loadingShell = page.locator('[data-assessment-loading="true"]');
@@ -618,12 +618,13 @@ test("Assessment keeps a complete recovery shell visible while realistic questio
   await expect(page.getByRole("progressbar", { name: "Assessment progress" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Preparing your first question…" })).toBeVisible();
   await expect(page.getByTestId("persistent-human-assistance")).toBeVisible();
-  await expect(page.locator('[data-rewards-placement="floating"]')).toBeVisible();
+  await expect(page.locator('[data-rewards-placement="inline"]')).toBeVisible();
   await expectNoDocumentScroll(page);
 
+  finishLoading();
   await expectAssessmentQuestion(page, 1, 9, "size");
   await expect(page.locator('[data-assessment-choice="true"]')).toHaveCount(4);
-  await expect(page.getByRole("heading", { name: "What size are you shopping for?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What mattress size are you shopping for?" })).toBeVisible();
   await expect(loadingShell).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
@@ -649,7 +650,7 @@ test("Assessment shows an explicit retry state when the questions request fails"
   await expect(page.getByRole("button", { name: "Try Again" })).toBeVisible();
   await expect(page.locator('[data-assessment-question-id]')).toHaveCount(0);
   await expect(page.getByTestId("persistent-human-assistance")).toBeVisible();
-  await expect(page.locator('[data-rewards-placement="floating"]')).toBeVisible();
+  await expect(page.locator('[data-rewards-placement="inline"]')).toBeVisible();
   await expectNoDocumentScroll(page);
   expect(pageErrors).toEqual([]);
 });
@@ -663,8 +664,8 @@ test("Assessment keeps Question 1 contained at all required showroom viewports",
     await stubAssessmentBackend(page);
     await page.goto("/assessment", { waitUntil: "domcontentloaded" });
     await expectAssessmentQuestion(page, 1, 9, "size");
-    await expect(page.getByRole("heading", { name: "One question at a time." })).toBeVisible();
-    await expect(page.getByText("Answer what feels most like you.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What mattress size are you shopping for?" })).toBeVisible();
+    await expect(page.getByText("We’ll use this to match mattress and base options.")).toBeVisible();
     await expect(page.getByText("Choose", { exact: true })).toHaveCount(0);
     await expect(page.locator('img[alt="MySnoozePod"]')).toHaveAttribute(
       "src",
@@ -699,7 +700,7 @@ test("Assessment keeps Question 1 contained at all required showroom viewports",
         rect('[data-assessment-question-panel="true"]'),
       ];
       const human = rect('[data-testid="persistent-human-assistance"]');
-      const rewards = rect('[data-rewards-placement="floating"]');
+      const rewards = rect('[data-rewards-placement="inline"]');
       const logo = rect('img[alt="MySnoozePod"]');
       return {
         snoozer: content[0],
@@ -812,6 +813,37 @@ test("Assessment honors touch input and reduced motion", async ({ browser }) => 
   await expectNoDocumentScroll(page);
   await context.close();
 });
+
+test("Assessment narrates one question at a time and explains King-only motion while Queen is selected", async ({ page }) => {
+  await stubAssessmentBackend(page);
+  const spoken = [];
+  await page.route("**/hud/tts", (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    return route.fulfill({ json: shortOrientationAudio() });
+  });
+  await page.goto("/assessment");
+  const caption = page.locator("[data-assessment-coach] [aria-live]");
+  await expect(caption).toHaveText("Let’s start with bed size. What mattress size are you shopping for?");
+  await expect.poll(() => spoken[0]).toBe("Let’s start with bed size. What mattress size are you shopping for?");
+  await page.getByRole("button", { name: "Queen", exact: true }).dblclick();
+  await expectAssessmentQuestion(page, 2, 9, "baseType");
+  await page.getByRole("button", { name: "Adjustable Base", exact: true }).click();
+  await expectAssessmentQuestion(page, 3, 10, "motionMode");
+  await expect(page.getByRole("heading", { name: "How would you like your bed to move?" })).toBeVisible();
+  await expect(page.getByText("You chose a Queen mattress and an adjustable base.")).toBeVisible();
+  await expect(caption).toContainText("Full Split Motion is available in King.");
+  const full = page.getByRole("button", { name: /Full Split Motion/ });
+  await expect(full).toBeDisabled();
+  await expect(full).toContainText("Available in King");
+  await expect(page.getByRole("button", { name: /Half Split Motion/ })).toBeEnabled();
+  await expect.poll(() => spoken.filter((text) => text.includes("Full Split Motion is available in King.")).length).toBe(1);
+  await page.getByRole("button",{name:"Mute Snoozer"}).click();
+  await expect(page.getByRole("button",{name:"Mute Snoozer"})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("button",{name:"Replay question"}).click();
+  await expect(caption).toContainText("Full Split Motion is available in King.");
+  await expectNoDocumentScroll(page);
+});
+
 
 test("Results presents deterministic shared-sleep guidance without changing the ranked top three", async ({ page }) => {
   await stubResultsBackend(page, { profile: "partner" });
