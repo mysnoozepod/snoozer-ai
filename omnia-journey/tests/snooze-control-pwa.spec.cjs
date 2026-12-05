@@ -69,7 +69,7 @@ for (const [station, route] of stations) {
     await page.goto(`/?station=${station}`);
     await expect(page).toHaveURL(new RegExp(route + "$"));
     if (route.startsWith("/pod/")) {
-      await expect(page.locator("[data-pod-route-header]")).toContainText("SnoozePod " + route.at(-1));
+      await expect(page.getByTestId("rest-test-entry")).toContainText("SnoozePod " + route.at(-1));
     }
     await install(page);
     await page.close();
