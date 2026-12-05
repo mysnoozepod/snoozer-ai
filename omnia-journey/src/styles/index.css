@@ -1556,7 +1556,7 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
   background: radial-gradient(ellipse at 51% 25%, #f1e9fc, transparent 53%), #fcf9f4;
   color: #15264b;
 }
-.pod-trial-header { position: absolute; top: 11px; right: 0; }
+.pod-trial-header { position: absolute; z-index: 1; top: 11px; right: 0; }
 .pod-trial-header span { font-size: .85rem; font-weight: 740; color: #425171; }
 .pod-trial-content { position: relative; display: grid; flex: 1; min-height: 0; width: min(1170px, 100%); margin-inline: auto; overflow: auto; }
 .pod-trial-help { flex: none; align-self: center; padding: 3px 0 10px; }

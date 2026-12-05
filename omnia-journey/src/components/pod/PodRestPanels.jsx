@@ -323,8 +323,9 @@ function CompactOptionGroup({ label, options, value, onChange, testId, disabled 
   return (
     <fieldset className="min-w-0 rounded-[14px] border border-[#dbe5ff] bg-white px-2.5 py-2">
       <legend className="sr-only">{label}</legend>
-      <div className="flex min-w-0 items-center gap-1.5" data-testid={testId}>
-        <span className="mr-auto truncate text-[0.72rem] font-black text-slate-900">{label}</span>
+      <div className="grid min-w-0 gap-1.5" data-testid={testId}>
+        <span className="text-sm font-bold text-slate-900">{label}</span>
+        <div className="flex flex-wrap gap-1.5">
         {options.map((option) => (
           <button
             type="button"
@@ -333,13 +334,14 @@ function CompactOptionGroup({ label, options, value, onChange, testId, disabled 
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={[
-              "min-h-[36px] rounded-[10px] border px-2 text-[0.66rem] font-black",
+              "min-h-[44px] rounded-[10px] border px-2.5 text-xs font-black",
               value === option.value ? "border-[#355ff1] bg-[#eef3ff] text-[#234ee8]" : "border-[#dbe5ff] bg-white text-slate-600",
             ].join(" ")}
           >
             {option.label}
           </button>
         ))}
+        </div>
       </div>
     </fieldset>
   );
@@ -443,10 +445,10 @@ function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onRe
               >
                 {favoriteSaved ? <Check className="h-3.5 w-3.5" /> : <Star className="h-3.5 w-3.5" />} {failed && saveStatus.favorite ? "Retry Favorite" : favoriteSaved ? "Saved" : "Favorite"}
               </button>
-              <button type="button" onClick={focused ? onReviewSetup : onBackHome} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-slate-800">
+              <button type="button" onClick={focused ? onReviewSetup : onBackHome} disabled={saving} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-slate-800">
                 {focused ? "Review this setup" : <><Home className="h-3.5 w-3.5" /> Pod Home</>}
               </button>
-              <button type="button" onClick={onTryAnotherMattress} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] bg-[#355ff1] px-2 text-[0.66rem] font-black text-white">
+              <button type="button" onClick={onTryAnotherMattress} disabled={saving} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-[#2340b8]">
                 Compare another mattress <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
