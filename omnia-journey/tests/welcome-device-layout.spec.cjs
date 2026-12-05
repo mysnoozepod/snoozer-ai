@@ -853,6 +853,7 @@ test("Results presents deterministic shared-sleep guidance without changing the 
   await expect(page.getByText("Your First Stop", { exact: true })).toBeVisible();
   await expect(page.getByText("Also Recommended", { exact: true })).toBeVisible();
   await expect(page.locator('[data-results-lead="true"]')).toContainText("SnoozePod 4");
+  await expect(page.locator('[data-results-lead="true"]')).toContainText('12" Dual Comfort Mattress');
   await expect(page.locator('[data-results-lead-reason="true"]')).toHaveText(
     "Strong shared-sleep option to compare."
   );

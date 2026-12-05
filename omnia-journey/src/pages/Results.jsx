@@ -154,6 +154,9 @@ function simplifyMattressLabel(input) {
 }
 
 function extractDisplayMattress(p) {
+  const fixture = showroomPods.find((pod) => pod.podId === toPodId(p?.podId ?? p?.id));
+  if (fixture) return fixture.mattressTitle;
+
   const direct =
     p?.displayMattress ||
     p?.mattressLabel ||
