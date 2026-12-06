@@ -1,3 +1,11 @@
+const { askSnoozerRestTestStarter } = require("../shared/sessionGuidance.mjs");
+
+function stationStarter(identity, journey, surface) {
+  if (!identity.profileId || surface !== "ask_snoozer") return null;
+  const starter = askSnoozerRestTestStarter(journey);
+  return starter ? { ...starter, journeyId: journey.journeyId, revision: journey.revision } : null;
+}
+
 async function handleActiveJourneyRoutes({ event, method, routePath, traceId, deps = {} }) {
   const {
     response, safeJsonBody, cleanIdentityValue, deriveEffectiveThreadId,
@@ -34,6 +42,7 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
       return response(event, 200, {
         ok: true,
         activeJourney: resolved.journey,
+        restTestStarter: stationStarter(identity, resolved.journey, body?.surface),
         qualitySignals: {
           journeyResolved: true,
           journeyResumed: resolved.resumed,
@@ -59,7 +68,7 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
     });
     log("active-journey.transition", "ok", { traceId, journeyId: transitioned.journey.journeyId, eventType: body?.event?.type, surface: transitioned.journey.currentSurface, revisionBefore: transitioned.revisionBefore, revisionAfter: transitioned.revisionAfter, stateDelta: transitioned.stateDelta, mergedFromStaleRevision: transitioned.mergedFromStaleRevision, writeMs: transitioned.writeMs, totalMs: Date.now() - startedAt });
     const eventType = body?.event?.type;
-    return response(event, 200, { ok: true, activeJourney: transitioned.journey, transition: { stateDelta: transitioned.stateDelta, revisionBefore: transitioned.revisionBefore, revisionAfter: transitioned.revisionAfter, mergedFromStaleRevision: transitioned.mergedFromStaleRevision }, qualitySignals: { journeyResolved: true, journeyResumed: resolved.resumed, journeyHydrated: true, crossSurfaceStatePreserved: true, staleWriteRejected: false, staleClientWriteRejected: false, independentMergeSucceeded: transitioned.mergedFromStaleRevision, surfaceStateConflict: false, conflictResolvedSafely: transitioned.mergedFromStaleRevision, canonicalStatePreserved: true, sessionRecommendationPreserved: true, restTestFeedbackPromoted: eventType === "rest_test_feedback", configurationPreserved: eventType === "configuration_changed", cartAuthorityPreserved: ["cart_linked", "checkout_handoff"].includes(eventType), sessionAndCanonicalSeparated: true, cartSourceVerified: eventType === "cart_linked" ? /^gid:\/\/shopify\/Cart\//.test(String(body?.event?.payload?.cartId || "")) : null }, metrics: { readMs: resolved.readMs, writeMs: transitioned.writeMs, totalMs: Date.now() - startedAt } });
+    return response(event, 200, { ok: true, activeJourney: transitioned.journey, restTestStarter: stationStarter(identity, transitioned.journey, transitioned.journey.currentSurface), transition: { stateDelta: transitioned.stateDelta, revisionBefore: transitioned.revisionBefore, revisionAfter: transitioned.revisionAfter, mergedFromStaleRevision: transitioned.mergedFromStaleRevision }, qualitySignals: { journeyResolved: true, journeyResumed: resolved.resumed, journeyHydrated: true, crossSurfaceStatePreserved: true, staleWriteRejected: false, staleClientWriteRejected: false, independentMergeSucceeded: transitioned.mergedFromStaleRevision, surfaceStateConflict: false, conflictResolvedSafely: transitioned.mergedFromStaleRevision, canonicalStatePreserved: true, sessionRecommendationPreserved: true, restTestFeedbackPromoted: eventType === "rest_test_feedback", configurationPreserved: eventType === "configuration_changed", cartAuthorityPreserved: ["cart_linked", "checkout_handoff"].includes(eventType), sessionAndCanonicalSeparated: true, cartSourceVerified: eventType === "cart_linked" ? /^gid:\/\/shopify\/Cart\//.test(String(body?.event?.payload?.cartId || "")) : null }, metrics: { readMs: resolved.readMs, writeMs: transitioned.writeMs, totalMs: Date.now() - startedAt } });
   } catch (error) {
     const conflict = error?.code === "ACTIVE_JOURNEY_CONFLICT";
     log("active-journey.error", error.code || error.message, { traceId, route: routePath, conflict, conflictingFields: error?.conflictingFields || [] });

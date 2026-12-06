@@ -48,7 +48,7 @@ import {
   SIZE_OPTIONS,
 } from "@/lib/utils/recommendations";
 import { useStore } from "@/lib/useStore";
-import { getSessionState, getShopperId } from "@/state/sessionStore";
+import { getSessionState, getShopperId, useSessionStore } from "@/state/sessionStore";
 import { canViewAdminDiagnostics } from "@/device/deviceActionGuards";
 import { emitDeviceRestTestActive } from "@/device/deviceActivityTracker";
 import { useDeviceMode } from "@/device/useDeviceMode";
@@ -1134,6 +1134,10 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
   const pid = normalizeCanonicalPodId(effectivePodId) || "pod-1";
   const fixture = showroomPods.find((pod) => pod.podId === getPodNumber(pid));
   const compareDialog = useRef(null);
+  const stationHandoff = useRef(null);
+  const handoffCode = useSessionStore((state) =>
+    state.profileId && /^\d{6}$/.test(state.snoozeCode || "") ? state.snoozeCode : ""
+  );
   const guide = sessionGuidance({ surface: "pod", journey: journeyReady ? activeJourney : null, podId: pid });
   const podNumber = getPodNumber(pid) || "1";
   const currentPodRoute = makePodRoute(pid) || "/pod/pod-1";
@@ -2816,6 +2820,7 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
         }}
         onBackHome={() => void goToPodHome()}
         onTryAnotherMattress={compareAnotherMattress}
+        onAskStation={() => stationHandoff.current?.showModal()}
         onReviewSetup={() => void goToBuildStage("size")}
       />
     );
@@ -2996,6 +3001,19 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
           <footer className="pod-trial-help">
             <HumanAssistanceControl sourcePage={currentPodRoute} />
           </footer>
+          <dialog ref={stationHandoff} className="showroom-operation-dialog results-handoff" aria-labelledby="pod-ask-station-heading">
+            <h2 id="pod-ask-station-heading">Continue at Ask Snoozer</h2>
+            {handoffCode ? (
+              <>
+                <p>At the Ask Snoozer tablet, choose <strong>Continue with Snooze Code</strong>.</p>
+                <p className="results-code"><span>Snooze Code</span><strong>{handoffCode}</strong></p>
+                <p>Snoozer will pick up with your saved Rest Tests.</p>
+              </>
+            ) : (
+              <p>Ask the showroom team to help you bring your saved Rest Tests to the Ask Snoozer tablet.</p>
+            )}
+            <form method="dialog"><button type="submit" className="showroom-operation-button">Close</button></form>
+          </dialog>
           <dialog ref={compareDialog} className="showroom-operation-dialog" aria-labelledby="pod-comparison-heading">
             <h2 id="pod-comparison-heading" className="text-xl font-bold">{nextPod ? "Try SnoozePod " + nextPod : "Compare another mattress"}</h2>
             <p className="my-3">

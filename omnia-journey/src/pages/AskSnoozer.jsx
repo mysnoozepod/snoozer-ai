@@ -9,6 +9,8 @@ import { canMutateCart, canNavigateTo, filterDeviceActions, isDeviceActionAllowe
 import { emitDeviceActiveResponse, emitDeviceHumanHelp } from "@/device/deviceActivityTracker";
 import { makePodRoute } from "@/device/podRouteUtils";
 import { useDeviceMode } from "@/device/useDeviceMode";
+import { DEVICE_MODES } from "@/device/deviceModes";
+import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import { getRewardSummary } from "@/lib/api";
 import { REST_TEST_FEEDBACK_SAVE_ERROR } from "@/lib/restTestFeedbackSave";
 import { createShowroomCommand, sendAskSnoozerMessage, sendAskSnoozerQualityTiming } from "@/lib/snoozer/askSnoozerPage";
@@ -135,6 +137,9 @@ export default function AskSnoozer() {
   const navigate = useNavigate();
   const location = useLocation();
   const device = useDeviceMode();
+  const { restTestStarter } = useActiveJourney();
+  const verifiedProfile = useSessionStore((state) => Boolean(state.profileId && /^\d{6}$/.test(state.snoozeCode || "")));
+  const stationStarter = device?.deviceMode === DEVICE_MODES.ASK_SNOOZER_KIOSK && verifiedProfile ? restTestStarter : null;
   const online = useConnection();
   const transcriptRef = useRef(null);
   const textareaRef = useRef(null);
@@ -401,9 +406,30 @@ export default function AskSnoozer() {
                   {!messages.length && !pending ? (
                     <div data-ask-empty-state="true" className="flex h-full min-h-[220px] items-center justify-center px-6 text-center">
                       <div className="max-w-sm">
-                        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#dbe5ff] bg-[#f3f6ff] text-[#2f57e8]"><Search className="h-6 w-6" /></div>
-                        <h2 className="mt-4 text-lg font-black text-slate-900">Ask me anything about your sleep setup.</h2>
-                        <p className="mt-2 text-sm leading-6 text-slate-500">Your answer, helpful next steps, and product options will appear here.</p>
+                        {!stationStarter && <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#dbe5ff] bg-[#f3f6ff] text-[#2f57e8]"><Search className="h-6 w-6" /></div>}
+                        {stationStarter ? (
+                          <section aria-labelledby="ask-rest-test-starter" className="w-full text-left" data-ask-rest-test-starter="true">
+                            <h2 id="ask-rest-test-starter" className="mt-4 text-xl font-black text-slate-900">Pick up where you left off</h2>
+                            <p className="mt-2 text-sm leading-6 text-slate-700">{stationStarter.text}</p>
+                            <p className="mt-3 rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm font-semibold leading-6 text-slate-900">{stationStarter.question}</p>
+                            <button
+                              type="button"
+                              disabled={Boolean(draft.trim())}
+                              className="mt-3 min-h-11 rounded-xl bg-[#2f57e8] px-4 text-sm font-bold text-white focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:opacity-60"
+                              onClick={() => {
+                                setDraft(stationStarter.question);
+                                textareaRef.current?.focus();
+                              }}
+                            >
+                              Use this question
+                            </button>
+                          </section>
+                        ) : (
+                          <>
+                            <h2 className="mt-4 text-lg font-black text-slate-900">Ask me anything about your sleep setup.</h2>
+                            <p className="mt-2 text-sm leading-6 text-slate-500">Your answer, helpful next steps, and product options will appear here.</p>
+                          </>
+                        )}
                       </div>
                     </div>
                   ) : null}

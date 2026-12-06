@@ -26,9 +26,58 @@ export function confirmedPodTests(journey) {
       podId: id, productHandle: feedback.productHandle, size: display.displayedIn.size,
       baseHandle: display.baseHandle, displayedIn: display.displayedIn,
       ratings: feedback.ratings || {}, observations: feedback.observations || [],
-      favorite: feedback.favorite === true, updatedAt: feedback.updatedAt,
+      favorite: feedback.favorite === true,
+      completedAt: feedback.completedAt || null,
+      preferredPosition: display.hasAdjustableBase ? feedback.preferredPosition || null : null,
+      updatedAt: feedback.updatedAt || feedback.completedAt,
     };
   }).filter(Boolean).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 6);
+}
+
+export function askSnoozerRestTestStarter(journey) {
+  const tests = confirmedPodTests(journey).filter((test) => test.completedAt);
+  const [latest, previous] = tests;
+  if (!latest || journey.visitStatus !== "active") return null;
+
+  const label = (test) => "SnoozePod " + test.podId.slice(4);
+  const evidence = assessRestTestEvidence(latest);
+  if (evidence.conflict) {
+    return {
+      text: "Your ratings and observations for " + label(latest) + " tell different stories. A quick clarification can help us decide what to try next.",
+      question: "My Rest Test ratings and observations for " + label(latest) + " differ. What should I clarify before I compare?",
+    };
+  }
+
+  if (previous) {
+    const motionPositions = { zero_gravity: "Zero Gravity", snore: "a head-raised position" };
+    const latestPressure = evidence.ratings.pressureRelief;
+    const previousPressure = assessRestTestEvidence(previous).ratings.pressureRelief;
+    if (latestPressure && previousPressure && latestPressure !== previousPressure) {
+      const [higher, other] = latestPressure > previousPressure ? [latest, previous] : [previous, latest];
+      const position = Object.hasOwn(motionPositions, other.preferredPosition) ? motionPositions[other.preferredPosition] : null;
+      if (higher.productHandle !== other.productHandle && position &&
+          !assessRestTestEvidence(other).conflict && !assessRestTestEvidence(higher).conflict) {
+        return {
+          text: "You rated pressure relief higher on " + label(higher) + " and preferred " + position + " on " + label(other) + ".",
+          question: "Can I pair the " + label(higher) + " mattress with a compatible base that offers " + position + "?",
+        };
+      }
+    }
+    return {
+      text: "You’ve saved Rest Tests for " + label(latest) + " and " + label(previous) + ".",
+      question: "Compare my Rest Tests on " + label(latest) + " and " + label(previous) + ". What should I consider next?",
+    };
+  }
+
+  return evidence.lowPressureRelief
+    ? {
+        text: "You rated pressure relief low on " + label(latest) + ".",
+        question: "Given my low pressure-relief rating on " + label(latest) + ", what should I try next and pay attention to?",
+      }
+    : {
+        text: "Your Rest Test on " + label(latest) + " is saved.",
+        question: "Based on my Rest Test on " + label(latest) + ", what should I pay attention to on the next mattress?",
+      };
 }
 
 export function sessionGuidance({ surface, journey, podId, hasCartItems = false }) {

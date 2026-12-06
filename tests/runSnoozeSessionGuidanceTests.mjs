@@ -4,7 +4,7 @@ import configurationQuote from "../services/askSnoozerConfigurationQuote.js";
 import modelCore from "../services/askSnoozerModelCore.js";
 import showroom from "../services/showroomManifest.js";
 import { showroomPods } from "../shared/merchandising.mjs";
-import { confirmedPodTests, sessionGuidance } from "../shared/sessionGuidance.mjs";
+import { askSnoozerRestTestStarter, confirmedPodTests, sessionGuidance } from "../shared/sessionGuidance.mjs";
 
 const { applyEvent, makeActiveJourney, hydrateAskContextFromActiveJourney } = journeyService;
 const manifest = showroom.loadShowroomManifest();
@@ -54,6 +54,26 @@ assert.equal(envelope.journey.guidance.reason, "compare_tests");
 assert.deepEqual(new Set(envelope.journey.podTests.map(({ size }) => size)), new Set(["Split Head Queen", "Split Head King"]));
 assert.equal(confirmedPodTests(journey).find(({ podId }) => podId === "pod-3").ratings.pressureRelief, 2);
 assert.equal(confirmedPodTests({ restTestState: journey.restTestState }).length, 1, "Legacy visits keep the last identified test");
+
+assert.equal(askSnoozerRestTestStarter(journey), null, "A test without a completion timestamp cannot become an opening prompt");
+const firstPod = showroomPods[2];
+const flatPod = showroomPods[5];
+const visitForStarter = {
+  ...journey,
+  podFeedback: {
+    "pod-3": { productHandle: firstPod.mattressHandle, ratings: { pressureRelief: 2 }, preferredPosition: "zero_gravity", completedAt: "2026-11-29T00:10:00Z" },
+    "pod-6": { productHandle: flatPod.mattressHandle, ratings: { pressureRelief: 5 }, completedAt: "2026-11-29T00:21:00Z" },
+  },
+};
+const suggestion = askSnoozerRestTestStarter(visitForStarter);
+assert.equal(suggestion.text, "You rated pressure relief higher on SnoozePod 6 and preferred Zero Gravity on SnoozePod 3.");
+assert.match(suggestion.question, /SnoozePod 6.*compatible base.*Zero Gravity/);
+assert.equal(askSnoozerRestTestStarter({ ...visitForStarter, visitStatus: "expired" }), null);
+const conflictReview = askSnoozerRestTestStarter({
+  ...visitForStarter,
+  podFeedback: { "pod-6": { ...visitForStarter.podFeedback["pod-6"], ratings: { comfort: 5 }, observations: ["uncomfortable"] } },
+});
+assert.match(conflictReview.question, /What should I clarify before I compare/);
 
 const splitKing = showroomPods[4];
 visit("pod", "pod-5");

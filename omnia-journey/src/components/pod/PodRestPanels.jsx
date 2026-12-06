@@ -347,7 +347,7 @@ function CompactOptionGroup({ label, options, value, onChange, testId, disabled 
   );
 }
 
-function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onReviewSetup, focused }) {
+function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onReviewSetup, onAskStation, focused }) {
   const [saveStatus, setSaveStatus] = useState({ state: "idle", favorite: false });
   const [favoriteSaved, setFavoriteSaved] = useState(false);
   const saving = saveStatus.state === "saving";
@@ -426,6 +426,11 @@ function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onRe
             {saved ? <p role="status" className="rounded-[11px] bg-emerald-50 px-2.5 py-2 text-[0.7rem] font-bold text-emerald-800">{saveStatus.favorite ? "Feedback and favorite saved." : "Feedback saved."} Snoozer can use it for your next step.</p> : null}
             {failed ? <p role="alert" className="text-[0.7rem] font-bold text-amber-900">Couldn’t save feedback. Your ratings are still here.</p> : null}
             {saved && <p className="text-sm text-slate-700">{nextAction}</p>}
+            {saved && focused && (
+              <button type="button" aria-haspopup="dialog" onClick={onAskStation}
+                className="min-h-11 rounded-xl bg-[#2f57e8] px-3 text-sm font-bold text-white focus-visible:ring-4 focus-visible:ring-indigo-200"
+              >Continue at Ask Snoozer</button>
+            )}
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -459,10 +464,10 @@ function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onRe
   );
 }
 
-export function GuidedRestTest({ controller, podLabel = "this pod", mattressTitle, onBackHome, onTryAnotherMattress, onReviewSetup, physicalControl, focused }) {
+export function GuidedRestTest({ controller, podLabel = "this pod", mattressTitle, onBackHome, onTryAnotherMattress, onReviewSetup, onAskStation, physicalControl, focused }) {
   if (!controller) return null;
   if (controller.state.phase === REST_TEST_PHASES.COMPLETED) {
-    return <RestTestCompletion controller={controller} onBackHome={onBackHome} onTryAnotherMattress={onTryAnotherMattress} onReviewSetup={onReviewSetup} focused={focused} />;
+    return <RestTestCompletion controller={controller} onBackHome={onBackHome} onTryAnotherMattress={onTryAnotherMattress} onReviewSetup={onReviewSetup} onAskStation={onAskStation} focused={focused} />;
   }
   if (controller.state.phase === REST_TEST_PHASES.READY || controller.state.phase === REST_TEST_PHASES.ENDED_EARLY) {
     return <RestTestEntry controller={controller} podLabel={podLabel} mattressTitle={mattressTitle} focused={focused} />;
