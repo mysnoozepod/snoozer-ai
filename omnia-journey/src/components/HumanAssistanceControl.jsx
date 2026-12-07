@@ -20,6 +20,7 @@ export default function HumanAssistanceControl({
   sourcePage = "showroom",
   compact = false,
   showNoticeMessage = true,
+  inlineNotice = false,
 }) {
   const [showNotice, setShowNotice] = useState(false);
   const noticeTimerRef = useRef(null);
@@ -68,7 +69,7 @@ export default function HumanAssistanceControl({
   }, [clearHelpRequest, requestHelp]);
 
   return (
-    <>
+    <div className={inlineNotice ? "human-assistance-inline" : "contents"}>
       {!hideTrigger ? (
         <button
           type="button"
@@ -112,8 +113,10 @@ export default function HumanAssistanceControl({
         <div
           role="status"
           aria-live="polite"
-          className="mt-2 flex w-[min(320px,calc(100vw-32px))] items-center gap-3 rounded-[20px] border border-indigo-100 bg-white/98 p-3 text-left shadow-[0_16px_40px_rgba(34,57,112,0.22)]"
+          className={inlineNotice ? "human-assistance-inline__notice" : "mt-2 flex w-[min(320px,calc(100vw-32px))] items-center gap-3 rounded-[20px] border border-indigo-100 bg-white/98 p-3 text-left shadow-[0_16px_40px_rgba(34,57,112,0.22)]"}
         >
+          {inlineNotice ? "Please ask Brandy or a sleep specialist. Your session will stay open." : (
+          <>
           <img
             src={BRANDY_AVATAR_SRC}
             alt="Brandy"
@@ -125,8 +128,10 @@ export default function HumanAssistanceControl({
               Please ask Brandy or a showroom sleep specialist. Your Snooze Session will stay right here.
             </p>
           </div>
+          </>
+          )}
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

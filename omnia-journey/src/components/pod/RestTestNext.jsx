@@ -42,17 +42,14 @@ export function RestTestNext({
   const lines = {
     questions: "Anything you’d like to talk through?",
     compare: "Would you like to try another bed?",
-    best: firstName
-      ? `${firstName}, would you say this mattress felt best so far?`
-      : "Would you say this mattress felt best so far?",
-    confirm: wantsBase ? "Is this the setup you want to review?" : "Would you like to review this mattress at checkout?",
+    confirm: firstName ? firstName + ", is this the " + (wantsBase ? "setup" : "mattress") + " you want to review?"
+      : "Is this the " + (wantsBase ? "setup" : "mattress") + " you want to review?",
     lounge: "Your preference is saved.",
     done: "Take your time.",
   };
   const speech = {
     questions: `I saved your preferences. ${lines.questions}`,
     compare: `${lines.compare} ${needsComparison ? comparePrompt : ""}`.trim(),
-    best: lines.best,
     confirm: `${lines.confirm} ${namedSetup}${wantsBase ? " and a " + requestedBase : ""}.`,
     lounge: confirmed && wantsBase
       ? `Great. I saved your preference for the ${namedSetup} and a ${requestedBase}. We’ll check the exact match at Checkout Lounge.`
@@ -64,7 +61,7 @@ export function RestTestNext({
     heading.current?.focus({ preventScroll: true });
     if (narrated.current === step) return;
     narrated.current = step;
-    void speak?.(speech, { calm: true, force: true, privateAudio: Boolean(step === "best" && firstName), key: `rest-test-next::${controller.state.startedAt}::${step}` });
+      void speak?.(speech, { calm: true, force: true, privateAudio: Boolean(step === "confirm" && firstName), key: `rest-test-next::${controller.state.startedAt}::${step}` });
   }, [controller.state.startedAt, firstName, speech, speak, step]);
 
   async function save(useAssessment) {
@@ -88,7 +85,6 @@ export function RestTestNext({
       <h2 ref={heading} tabIndex={-1}>{lines[step]}</h2>
       {step === "questions" && <p>Snoozer can answer here using what you just saved.</p>}
       {step === "compare" && <p>{comparePrompt}</p>}
-      {step === "best" && <p>Think about the feel you would want to come back to.</p>}
       {step === "confirm" && (
         <>
           <p><strong>{namedSetup}</strong>{wantsBase && <><br />{requestedBase}</>}</p>
@@ -109,11 +105,7 @@ export function RestTestNext({
         </>}
         {step === "compare" && <>
           <button type="button" onClick={onTryAnotherMattress}>Compare another bed <ArrowRight size={17} aria-hidden="true" /></button>
-          <button type="button" onClick={() => setStep("best")}>Stay with this one</button>
-        </>}
-        {step === "best" && <>
-          <button type="button" onClick={() => setStep("confirm")}>Yes, this one <ArrowRight size={17} aria-hidden="true" /></button>
-          <button type="button" onClick={() => setStep("done")}>I’m still deciding</button>
+          <button type="button" onClick={() => setStep("confirm")}>Stay with this one</button>
         </>}
         {step === "confirm" && <>
           <button type="button" disabled={saving} onClick={() => void save(true)}>{saving ? "Saving…" : "Yes, save this setup"} <ArrowRight size={17} aria-hidden="true" /></button>

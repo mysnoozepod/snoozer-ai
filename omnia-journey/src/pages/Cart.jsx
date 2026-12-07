@@ -15,7 +15,7 @@ import { getPodNumber, makePodRoute, normalizePodId } from "@/device/podRouteUti
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { useStore } from "@/lib/useStore";
 import { useSnoozer } from "@/Layout";
-import { getShopperId } from "@/state/sessionStore";
+import { getShopperId, useSessionStore } from "@/state/sessionStore";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import {
   refreshRewardsState,
@@ -28,6 +28,9 @@ import {
   ShowroomPanel,
 } from "@/components/showroom/ShowroomPrimitives";
 import CommerceHeader from "@/components/showroom/CommerceHeader";
+import CheckoutLounge from "@/components/showroom/CheckoutLounge";
+import { checkoutReviewKey } from "@/lib/cart/checkoutLounge.mjs";
+import { DEVICE_MODES } from "@/device/deviceModes";
 import { isSafeCommercePath, resolveCommerceOrigin } from "@/lib/commerceNavigation";
 
 function safeGet(key) {
@@ -179,7 +182,7 @@ function cartLineConfiguration(item) {
 
   if (!pieces.length && base) pieces.push(base);
   if (!pieces.length && motion) pieces.push(motion);
-  return pieces.filter(Boolean).join(" · ") || "Configured for your SnoozePod";
+  return pieces.filter(Boolean).join(" · ") || item?.variantTitle || "Configured for your SnoozePod";
 }
 
 function originatingPodFromCart(items) {
@@ -251,10 +254,12 @@ export default function Cart() {
   const [confirmClear, setConfirmClear] = useState(false);
   const checkoutLockRef = useRef(false);
   const cartJourneyRef = useRef("");
-  const { recordEvent: recordJourneyEvent } = useActiveJourney();
+  const { activeJourney, ready: journeyReady, recordEvent: recordJourneyEvent } = useActiveJourney();
 
   const shopperId = getShopperId() || "guest";
+  const sessionId = useSessionStore((state) => state.sessionId);
   const checkoutAllowed = canInitiateCheckout(device);
+  const lounge = checkoutAllowed && device.deviceMode === DEVICE_MODES.CHECKOUT_KIOSK;
   const financingAllowed = canViewFinancing(device);
   const showCheckoutHandoff =
     shouldShowCheckoutLoungeHandoff(device) || Boolean(location.state?.checkoutHandoff);
@@ -339,6 +344,7 @@ export default function Cart() {
 
     syncCartFromShopify?.({ sourcePage: "cart-page" })
       .catch((err) => {
+        if (alive && lounge) setCheckoutFailed(true);
         console.warn("[cart] cart page restore failed", {
           operation: "cart_fetch",
           sourcePage: "cart-page",
@@ -353,7 +359,7 @@ export default function Cart() {
     return () => {
       alive = false;
     };
-  }, [cartId, syncCartFromShopify]);
+  }, [cartId, lounge, syncCartFromShopify]);
 
   useEffect(() => {
     if (shopperId && shopperId !== "guest") void refreshRewardsState();
@@ -372,7 +378,7 @@ export default function Cart() {
     });
   }, [cartId, recordJourneyEvent]);
 
-  async function handleCheckout() {
+  async function handleCheckout(reviewedKey) {
     if (checkoutLockRef.current || checkoutLoading) return;
 
     if (!checkoutAllowed) {
@@ -384,6 +390,7 @@ export default function Cart() {
       setToast("Your cart is empty.");
       return;
     }
+    if (lounge && reviewedKey !== checkoutReviewKey(cartId, cartItems, useStore.getState().cartPricing)) return;
 
     checkoutLockRef.current = true;
     setCheckoutLoading(true);
@@ -397,7 +404,11 @@ export default function Cart() {
         // Session creation is best-effort; checkout prep still owns the final contract.
       }
 
-      const prepared = await prepareCheckoutCart?.({ sourcePage: "cart-page" });
+      const prepared = await prepareCheckoutCart?.({ sourcePage: "cart-page", requireCurrentCart: lounge });
+      if (lounge && reviewedKey !== checkoutReviewKey(prepared?.cartId, prepared?.items || [], useStore.getState().cartPricing)) {
+        setToast("Your cart changed. Review your savings and total again before continuing.");
+        return;
+      }
       const newCheckoutUrl = prepared?.checkoutUrl || null;
 
       if (!newCheckoutUrl) {
@@ -429,8 +440,10 @@ export default function Cart() {
 
       void Promise.resolve(
         snoozer?.sayHud?.({
-          speech: "Your setup is ready. I’m taking you to secure checkout to complete your purchase.",
-          captions: "Your setup is ready. Continuing to secure Shopify checkout.",
+          speech: lounge
+            ? "Your cart is ready. Let’s continue to payment."
+            : "Your setup is ready. I’m taking you to secure checkout to complete your purchase.",
+          captions: lounge ? "Your cart is ready. Continuing to payment." : "Your cart is ready. Continuing to checkout.",
           state: "celebrate",
           priority: "high",
           ttlMs: 5000,
@@ -512,6 +525,26 @@ export default function Cart() {
       emitDeviceHumanHelp(false, { reason: "humanHelp", sourcePage: "cart-page" });
     }, 90000);
     setToast("Please ask a showroom sleep specialist for checkout help. Your cart is saved.");
+  }
+
+  if (lounge) {
+    return <CheckoutLounge
+      key={[shopperId, sessionId].join(":")}
+      journey={journeyReady ? activeJourney : null}
+      shopperId={shopperId === "guest" ? "" : shopperId}
+      cartId={cartId}
+      items={cartItems.map((item) => ({ ...item, configurationLabel: cartLineConfiguration(item) }))}
+      rewards={rewards.identityKey === [shopperId, sessionId].filter(Boolean).join(":") ? rewards : { status: "idle", offers: [] }}
+      busy={busy}
+      checkoutLoading={checkoutLoading}
+      onCheckout={handleCheckout}
+      onQuantity={handleQuantity}
+      onRemove={handleRemove}
+      onRetry={retryCartRefresh}
+      onFinancing={financingAllowed}
+      notice={toast}
+      error={cartError || (checkoutFailed ? "Checkout couldn’t verify your cart." : "")}
+    />;
   }
 
   return (

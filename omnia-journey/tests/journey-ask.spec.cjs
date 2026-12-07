@@ -213,6 +213,140 @@ test("direct Pod review saves an existing preference draft to Alex's visit and c
   await expect(frame.getByText(/SnoozePod 1/i).first()).toBeVisible();
 });
 
+test("Checkout Lounge shows the suggestions section before the shopper has any matches", async ({ page }) => {
+  await page.goto("/walkthrough");
+  const { frame } = journeyScreen(page);
+  await page.getByRole("button", { name: "4 · Checkout Lounge" }).click();
+  const suggestions = frame.getByRole("region", { name: "You may also need…" });
+  await expect(suggestions.getByRole("heading", { name: "You may also need…" })).toBeVisible();
+  await expect(suggestions.getByText("Connect your Snooze Session to see suggestions based on your visit.")).toBeVisible();
+  await expect(suggestions.getByRole("article")).toHaveCount(0);
+});
+
+test("help sits beside the other control and leaves motion guidance and the Ask composer visible", async ({ page }) => {
+  await page.goto("/walkthrough");
+  await page.getByLabel("Kiosk viewport").selectOption("1024 × 768");
+  const { frame, ask, help } = journeyScreen(page);
+  await checkIn(frame);
+  await page.getByRole("button", { name: "2 · Pod iPad" }).click();
+  await frame.getByRole("button", { name: "Start Rest Test" }).click();
+  await frame.getByRole("button", { name: "Motion base", exact: true }).click();
+  await ask.click();
+  await expect(frame.getByTestId("rest-motion-visual")).toBeInViewport({ ratio: 1 });
+  const motion = await frame.locator(".pod-trial-shell").evaluate((shell) => {
+    const rect = (selector) => shell.querySelector(selector).getBoundingClientRect();
+    return {
+      gap: rect(".journey-ask-trigger").left - rect(".journey-help-human button").right,
+      caption: rect(".rest-motion-figure figcaption").bottom,
+      help: rect(".journey-ask-panel").top,
+    };
+  });
+  expect(motion.gap).toBeGreaterThanOrEqual(0);
+  expect(motion.gap).toBeLessThan(30);
+  expect(motion.caption).toBeLessThanOrEqual(motion.help);
+  await page.getByRole("button", { name: "3 · Ask Snoozer" }).click();
+  await expect(frame.locator("[data-ask-snoozer-workspace]")).toBeVisible();
+  await help.click();
+  const notice = frame.getByText("Please ask Brandy or a sleep specialist. Your session will stay open.", { exact: true });
+  await expect(notice).toBeVisible();
+  const { composerBottom, noticeTop } = await notice.evaluate((element) => ({
+    composerBottom: element.ownerDocument.querySelector("[data-ask-section=composer]").getBoundingClientRect().bottom,
+    noticeTop: element.getBoundingClientRect().top,
+  }));
+  expect(composerBottom).toBeLessThanOrEqual(noticeTop);
+});
+
+test("Checkout Lounge keeps saved products, shows compatible bedding, and confirms savings before handoff", async ({ page }) => {
+  await page.goto("/walkthrough");
+  const { frame, ask, help } = journeyScreen(page);
+  await checkIn(frame);
+  const fixtureVisit = await page.evaluate(() => sessionStorage.getItem("walkthrough.visit"));
+  const assessment = await page.request.post("/fixture/" + fixtureVisit + "/dev/assessment", {
+    data: { shopperId: "246810", answers: { size: "Queen", sleepPosition: "Side", painPoints: ["Shoulders"] } },
+  });
+  expect(assessment.ok()).toBe(true);
+  await page.getByRole("button", { name: "4 · Checkout Lounge" }).click();
+  await expect(frame.getByRole("heading", { name: "Checkout Lounge" })).toBeVisible();
+  await expect(ask).toBeVisible();
+  await expect(help).toBeVisible();
+  const proceed = frame.getByRole("button", { name: "Continue to Payment", exact: true });
+  await expect(proceed).toBeDisabled();
+  await frame.getByRole("link", { name: "Browse all products" }).click();
+  await frame.getByRole("button", { name: 'Quick View 12" Memory Foam Mattress', exact: true }).click();
+  await frame.getByRole("button", { name: "Save product", exact: true }).click();
+  await expect(frame.getByRole("button", { name: "Remove from Saved Products" })).toBeVisible();
+  await frame.getByRole("button", { name: "Close Quick View" }).click();
+  await frame.getByRole("button", { name: /Back to Checkout Lounge/ }).click();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Load sample cart" }).click();
+  const saved = frame.getByRole("region", { name: "Saved Products" });
+  await expect(saved.getByText('12" Memory Foam Mattress', { exact: true })).toBeVisible();
+  await expect(frame.getByRole("region", { name: "In Cart" })).toContainText("Split Head Queen");
+  const suggestions = frame.getByRole("region", { name: "You may also need…" });
+  await expect(suggestions).toContainText("You chose Split Head Queen");
+  await expect(suggestions).toContainText("You sleep on your side and mentioned shoulder discomfort");
+  for (const viewport of ["1180 × 820", "1024 × 768", "1366 × 768"]) {
+    await page.getByLabel("Kiosk viewport").selectOption(viewport);
+    const width = await frame.locator("[data-checkout-lounge]").evaluate((element) => ({
+      visible: element.clientWidth, content: element.scrollWidth,
+    }));
+    expect(width.content).toBeLessThanOrEqual(width.visible + 1);
+    await expect(proceed).toBeInViewport({ ratio: .999 });
+    await expect(frame.getByText("Cart total", { exact: true })).toBeInViewport({ ratio: .999 });
+  }
+  await suggestions.getByRole("link", { name: "Choose options" }).click();
+  const details = frame.getByRole("dialog");
+  await expect(details.getByRole("option").first()).toContainText("Split Head Queen");
+  await expect(details.getByRole("option", { name: /^Size: Queen/ })).toHaveCount(0);
+  await details.getByRole("button", { name: "Close Quick View" }).click();
+  await frame.getByRole("button", { name: /Back to Checkout Lounge/ }).click();
+
+  const inCart = frame.getByRole("region", { name: "In Cart" });
+  async function changeOption(current, next) {
+    await inCart.getByRole("button", { name: "Edit", exact: true }).click();
+    await inCart.getByRole("link", { name: "Change options" }).click();
+    const edit = frame.getByRole("dialog");
+    const options = edit.getByRole("combobox");
+    await expect(options.locator("option:checked")).toContainText(current);
+    await expect(edit.getByRole("button", { name: "Save options" })).toBeDisabled();
+    await options.selectOption({ label: next });
+    await edit.getByRole("button", { name: "Save options" }).click();
+    await expect(inCart.locator("[data-cart-line]")).toHaveCount(1);
+  }
+  await changeOption("Split Head Queen", "Size: Queen — $1,199.00");
+  await expect(inCart).toContainText("Queen · Qty 1");
+  await changeOption("Size: Queen ", "Size: Split Head Queen — $1,199.00");
+  await expect(inCart).toContainText("Split Head Queen · Qty 1");
+
+  const checklist = frame.getByRole("list", { name: "Purchase checklist" });
+  await expect(checklist.getByRole("listitem").last().getByRole("button", { name: "Continue to Payment" })).toBeDisabled();
+  await checklist.getByRole("button", { name: "Review savings", exact: true }).click();
+  await checklist.getByRole("button", { name: "Apply sample $25 reward" }).click();
+  await expect(checklist.getByText("Reward applied.", { exact: true })).toBeVisible();
+  await checklist.getByLabel("Discount code").fill("WRONG");
+  await checklist.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(checklist.getByRole("alert")).toHaveText(/doesn’t apply/);
+  await expect(checklist.getByRole("button", { name: "Done with rewards & discounts" })).toBeDisabled();
+  await checklist.getByLabel("Discount code").fill("SNOOZE10");
+  await checklist.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(checklist.getByText("Applied to cart · 2 codes")).toBeVisible();
+  await expect(frame.getByText("$1,164.00", { exact: true })).toBeVisible();
+  await expect(proceed).toBeDisabled();
+  await checklist.getByRole("button", { name: "Done with rewards & discounts" }).click();
+  await checklist.getByRole("button", { name: "Confirm total" }).click();
+  await expect(proceed).toBeEnabled();
+  await inCart.getByRole("button", { name: "Edit", exact: true }).click();
+  await inCart.getByRole("button", { name: /Increase.*quantity/ }).click();
+  await expect(inCart).toContainText("Qty 2");
+  await expect(proceed).toBeDisabled();
+  await checklist.getByRole("button", { name: "Review savings", exact: true }).click();
+  await checklist.getByRole("button", { name: "Done with rewards & discounts" }).click();
+  await checklist.getByRole("button", { name: "Confirm total" }).click();
+  await proceed.click();
+  await expect(frame.getByRole("heading", { name: "Ready for Shopify checkout" })).toBeVisible();
+});
+
 test("a station reset clears an unread nudge for the next shopper", async ({ page }) => {
   await page.clock.install();
   await page.goto("/walkthrough");

@@ -262,7 +262,9 @@ async function handleRewardsRoutes(event = {}, options = {}) {
     if (method === "GET" && routePath === "/rewards/offers") {
       const identity = await resolvePublicIdentity(event, options);
       return success(requestId, {
-        offers: await rewardsService.getRewardOffers(identity, options),
+        offers: (await rewardsService.getRewardOffers(identity, options)).map((offer) => ({
+          ...offer, cartRedemptionAvailable: rewardsRedemption.canRedeemOfferInCart(offer.id, options),
+        })),
       });
     }
     if (method === "GET" && routePath === "/rewards/gift") {

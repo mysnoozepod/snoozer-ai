@@ -1321,6 +1321,14 @@ export async function prepareShopperCheckout() {
   });
 }
 
+export async function applyShopperCartDiscount(code, expectedCartId) {
+  return rewardRequest("/shopify/cart/owned/applyDiscount", { method: "POST", body: { code, expectedCartId } });
+}
+
+export async function changeShopperCartLineVariant(payload) {
+  return rewardRequest("/shopify/cart/owned/changeLineVariant", { method: "POST", body: payload });
+}
+
 export async function addLinesToShopperCart({ lines = [] } = {}) {
   return rewardRequest("/shopify/cart/owned/addLines", {
     method: "POST",

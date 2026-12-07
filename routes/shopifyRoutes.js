@@ -884,6 +884,10 @@ async function handleShopifyRoute({ event, method, routePath }) {
         result = await shopperCart.resolveShopperCart(event);
       } else if (routePath === "/shopify/cart/owned/prepareCheckout") {
         result = await shopperCart.prepareShopperCheckout(event);
+      } else if (routePath === "/shopify/cart/owned/applyDiscount") {
+        result = await shopperCart.applyShopperCartDiscount(event, body.code, { expectedCartId: body.expectedCartId });
+      } else if (routePath === "/shopify/cart/owned/changeLineVariant") {
+        result = await shopperCart.changeShopperCartLineVariant(event, body);
       } else if (routePath === "/shopify/cart/owned/addLines") {
         const normalized = normalizeLinesFromBody(body);
         if (!normalized.lines) {

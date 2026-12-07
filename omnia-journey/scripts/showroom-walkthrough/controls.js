@@ -14,7 +14,7 @@ const locations = {
   welcome: { station: "welcome-01", path: "/welcome", tip: "Review Welcome, What to Expect, Assessment, and Results. Select Pod iPad to move to the next station." },
   pod: { tip: "Choose any SnoozePod. Use Skip to sample feedback to review the save and handoff without running the timer." },
   ask: { station: "ask-snoozer-01", path: "/ask-snoozer", tip: "Your checked-in visit carries forward here. Replies use sample data." },
-  checkout: { station: "checkout-01", path: "/cart", tip: "Review the current cart or load a sample setup for the payment handoff." },
+  checkout: { station: "checkout-01", path: "/cart", tip: "Load a sample cart to try the purchase checklist. Use SNOOZE10 for a sample discount." },
 };
 const visitKey = "walkthrough.visit";
 const sectionKey = "walkthrough.section";
@@ -169,7 +169,7 @@ cart.addEventListener("click", async () => {
     instruction.textContent = "Start the sample visit at Welcome before loading a cart.";
     return;
   }
-  if (!window.confirm("Load the sample mattress and base in this test cart? This replaces the current sample cart.")) return;
+  if (!window.confirm("Load a sample Split Head Queen mattress? This replaces the current sample cart.")) return;
   cart.disabled = true;
   try {
     const result = await fetch("/fixture/" + sessionStorage.getItem(visitKey) + "/dev/review/sample-cart", {

@@ -1084,7 +1084,7 @@ async function getCart({ cartId } = {}) {
   return data.cart;
 }
 
-async function applyDiscountCodes({ cartId, discountCodes = [] } = {}) {
+async function applyDiscountCodes({ cartId, discountCodes = [], allowEmpty = false } = {}) {
   await requireShopifyConfig();
 
   if (!cartId || !isValidCartGid(String(cartId))) {
@@ -1096,7 +1096,7 @@ async function applyDiscountCodes({ cartId, discountCodes = [] } = {}) {
   const safeCodes = [...new Set(discountCodes.map((code) => String(code || "").trim()))]
     .filter(Boolean)
     .slice(0, 5);
-  if (!safeCodes.length) {
+  if (!safeCodes.length && !allowEmpty) {
     throw buildShopifyError(
       "At least one discount code is required.",
       "NO_DISCOUNT_CODES"
@@ -1231,7 +1231,13 @@ async function updateCartLines({ cartId, lines = [] } = {}) {
       const lineId = l.id || l.lineId || null;
       const quantity = Number(l.quantity);
       if (!lineId || !Number.isFinite(quantity) || quantity < 0) return null;
-      return { id: String(lineId), quantity: Math.floor(quantity) };
+      const merchandiseId = l.merchandiseId ? toVariantGid(l.merchandiseId) : null;
+      if (l.merchandiseId && !merchandiseId) return null;
+      return {
+        id: String(lineId), quantity: Math.floor(quantity),
+        ...(merchandiseId ? { merchandiseId } : {}),
+        ...(Array.isArray(l.attributes) ? { attributes: l.attributes } : {}),
+      };
     })
     .filter(Boolean);
 

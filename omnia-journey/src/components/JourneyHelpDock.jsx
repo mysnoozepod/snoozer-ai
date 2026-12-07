@@ -168,7 +168,7 @@ export default function JourneyHelpDock({ children, restTest, compact = false })
   return (
     <div className={compact ? "journey-help-dock journey-help-dock--compact" : "journey-help-dock"} data-journey-help={surface} data-ask-open={panelOpen || undefined}>
       <div className="journey-help-human">
-        {children || <HumanAssistanceControl sourcePage={pathname} compact={compact} />}
+        {children || <HumanAssistanceControl sourcePage={pathname} compact={compact} inlineNotice={!compact} />}
       </div>
       <div className="journey-help-ask">
         <button ref={trigger} type="button" className="journey-ask-trigger"

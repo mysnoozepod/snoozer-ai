@@ -22,10 +22,13 @@ import {
 } from "@/components/showroom/ShowroomPrimitives";
 import { canNavigateTo } from "@/device/deviceActionGuards";
 import { useDeviceMode } from "@/device/useDeviceMode";
+import { DEVICE_MODES } from "@/device/deviceModes";
 import { getShowroomCommerceCatalog } from "@/lib/api";
 import { confirmedCartItemCount } from "@/lib/cart/cartAuthority.mjs";
 import { commerceNavigationState, resolveCommerceOrigin } from "@/lib/commerceNavigation";
 import { useStore } from "@/lib/useStore";
+import { savedCheckoutProducts } from "@/lib/cart/checkoutLounge.mjs";
+import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import { useSnoozer } from "@/Layout";
 import { getShopperId } from "@/state/sessionStore";
 
@@ -115,9 +118,10 @@ function CatalogSkeleton() {
   );
 }
 
-function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, inCart, canViewDetails }) {
+function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, cartVariantIds, canViewDetails, initialSize, saved, saving, onSave, editLine }) {
   const images = useMemo(() => productImages(product), [product]);
-  const variants = useMemo(() => variantsFor(product), [product]);
+  const variants = useMemo(() => variantsFor(product).filter((variant) => !initialSize ||
+    variant.selectedOptions?.some((option) => option.name.toLowerCase() === "size" && option.value === initialSize)), [product, initialSize]);
   const firstAvailable = useMemo(
     () => variants.find(variantAvailable) || null,
     [variants]
@@ -127,15 +131,17 @@ function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, 
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
-    setSelectedVariantId(firstAvailable ? variantId(firstAvailable, product) : "");
+    setSelectedVariantId(editLine?.merchandiseId || (firstAvailable ? variantId(firstAvailable, product) : ""));
     setActiveImage(0);
     setImageFailed(false);
-  }, [firstAvailable, product]);
+  }, [firstAvailable, product, editLine]);
 
-  const selectedVariant = variants.find((variant) => variantId(variant, product) === selectedVariantId) || firstAvailable;
+  const selectedVariant = variants.find((variant) => variantId(variant, product) === selectedVariantId) || (editLine ? null : firstAvailable);
   const selectedPrice = selectedVariant?.price ?? product?.priceRange?.min ?? product?.price;
   const selectedCurrency = selectedVariant?.currencyCode || product?.priceRange?.currencyCode || "USD";
   const selectedAvailable = Boolean(selectedVariant && variantAvailable(selectedVariant));
+  const inCart = cartVariantIds.has(variantId(selectedVariant, product)) && Boolean(selectedVariant);
+  const unchanged = editLine && selectedVariantId === editLine.merchandiseId;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -147,7 +153,7 @@ function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, 
         >
           <div className="flex items-center justify-between border-b border-[#dce5fb] bg-white/90 px-5 py-4">
             <div>
-              <div className="text-[0.68rem] font-black uppercase tracking-[0.2em] text-[#2f57e8]">Quick View</div>
+              <div className="text-[0.68rem] font-black uppercase tracking-[0.2em] text-[#2f57e8]">{editLine ? "Edit cart item" : "Quick View"}</div>
               <Dialog.Title className="mt-1 text-xl font-black text-slate-950">{product?.title || "Product"}</Dialog.Title>
             </div>
             <Dialog.Close className="flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9db2ff]" aria-label="Close Quick View">
@@ -196,17 +202,19 @@ function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, 
             </div>
 
             <Dialog.Description className="mt-3 text-sm font-semibold leading-6 text-slate-600">
-              {product?.description || "Select an available option to add this product to your showroom cart."}
+              {editLine ? "Choose a different option to update the item in your cart."
+                : product?.description || "Select an available option to add this product to your showroom cart."}
             </Dialog.Description>
 
             <label className="mt-5 block text-sm font-black text-slate-800" htmlFor="shop-quick-view-variant">Choose an available option</label>
             <select
               id="shop-quick-view-variant"
-              value={selectedVariantId}
+              value={selectedVariant ? selectedVariantId : ""}
               onChange={(event) => setSelectedVariantId(event.target.value)}
               className="mt-2 min-h-12 w-full rounded-2xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9db2ff]"
               disabled={!variants.length}
             >
+              {!selectedVariant && <option value="" disabled>Choose an option</option>}
               {variants.map((variant) => (
                 <option key={variantId(variant, product)} value={variantId(variant, product)} disabled={!variantAvailable(variant)}>
                   {variantLabel(variant)} — {variantAvailable(variant) ? money(variant.price, variant.currencyCode) : "Unavailable"}
@@ -223,12 +231,18 @@ function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, 
             <button
               type="button"
               onClick={() => onAdd(product, selectedVariant)}
-              disabled={!selectedAvailable || adding}
+              disabled={!selectedAvailable || adding || unchanged}
               className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-[18px] bg-[#2f57e8] px-5 text-base font-black text-white shadow-[0_18px_38px_rgba(47,87,232,0.24)] transition hover:bg-[#203fc1] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9db2ff] disabled:opacity-55"
             >
               {adding ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShoppingCart className="h-5 w-5" />}
-              {adding ? "Adding to Cart..." : "Add to Cart"}
+              {adding ? (editLine ? "Saving options…" : "Adding to Cart...") : (editLine ? "Save options" : "Add to Cart")}
             </button>
+            {onSave && (
+              <button type="button" onClick={onSave} disabled={saving} aria-pressed={saved}
+                className="mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-[18px] border border-[#b7c8ff] px-4 text-sm font-black text-[#2f57e8]">
+                {saving ? "Saving…" : saved ? "Remove from Saved Products" : "Save product"}
+              </button>
+            )}
             {canViewDetails ? (
               <button
                 type="button"
@@ -251,10 +265,12 @@ export default function Shop() {
   const device = useDeviceMode();
   const { openRewards } = useSnoozer() || {};
   const shopperId = getShopperId() || "";
+  const { activeJourney, ready: journeyReady, recordEvent } = useActiveJourney();
   const cart = useStore((state) => state.cart || []);
   const recommendations = useStore((state) => state.recommendations);
   const recommendedProductHandles = useStore((state) => state.recommendedProductHandles || []);
   const addLinesToAuthoritativeCart = useStore((state) => state.addLinesToAuthoritativeCart);
+  const changeCheckoutLineVariant = useStore((state) => state.changeCheckoutLineVariant);
   const syncCartFromShopify = useStore((state) => state.syncCartFromShopify);
 
   const [catalog, setCatalog] = useState(null);
@@ -264,10 +280,15 @@ export default function Shop() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [quickViewSize, setQuickViewSize] = useState("");
+  const [editLine, setEditLine] = useState(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
   const [failedImages, setFailedImages] = useState(() => new Set());
   const quickViewTriggerRef = useRef(null);
+  const openedProduct = useRef("");
 
   const hydrate = useCallback(async () => {
     setLoading(true);
@@ -322,7 +343,41 @@ export default function Shop() {
     });
   }, [activeCategory, allProducts, query, sort]);
 
-  const origin = resolveCommerceOrigin(location.state, "/results");
+  const fromCheckout = device.deviceMode === DEVICE_MODES.CHECKOUT_KIOSK;
+  const origin = resolveCommerceOrigin(location.state, fromCheckout ? "/cart" : "/results");
+  const saved = savedCheckoutProducts(journeyReady ? activeJourney : null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const handle = params.get("product");
+    const product = catalog?.products?.find((entry) => entry.handle === handle);
+    if (!catalog || !handle || openedProduct.current === location.key) return;
+    openedProduct.current = location.key;
+    if (!product) {
+      setError("This product’s options are unavailable right now. Ask a showroom specialist for help.");
+      return;
+    }
+    setQuickViewSize(params.get("size") || "");
+    setEditLine(fromCheckout ? location.state?.editCartLine || null : null);
+    setQuickViewProduct(product);
+  }, [catalog, fromCheckout, location.key, location.search, location.state]);
+
+  async function toggleSavedProduct() {
+    const productHandle = quickViewProduct?.handle;
+    if (!productHandle || !journeyReady || !activeJourney?.journeyId || savingProduct) return;
+    const next = !saved.includes(productHandle);
+    setSavingProduct(true);
+    setSaveError("");
+    try {
+      const result = await recordEvent({ type: "product_save_changed", payload: { productHandle, saved: next } },
+        { expectedJourneyId: activeJourney.journeyId });
+      if (result?.activeJourney?.savedProducts?.[productHandle] !== next) throw new Error();
+    } catch {
+      setSaveError("Couldn’t update Saved Products. Try again.");
+    } finally {
+      setSavingProduct(false);
+    }
+  }
 
   async function addProduct(product, variant) {
     const merchandiseId = variantId(variant, product);
@@ -331,6 +386,11 @@ export default function Shop() {
     setError("");
     setNotice("");
     try {
+      if (editLine) {
+        await changeCheckoutLineVariant({ lineId: editLine.lineId, expectedMerchandiseId: editLine.merchandiseId, merchandiseId });
+        navigate("/cart", { replace: true });
+        return;
+      }
       const isEssential = ["pillows", "sheets_bedding", "protectors"].includes(product.commerceCategoryId);
       await addLinesToAuthoritativeCart({
         sourcePage: "shop",
@@ -346,6 +406,7 @@ export default function Shop() {
       });
       setNotice(`${product.title} added to your Shopify cart.`);
       setQuickViewProduct(null);
+      setQuickViewSize("");
     } catch (mutationError) {
       setError(mutationError?.message || "We could not add that product to your cart.");
     } finally {
@@ -377,14 +438,14 @@ export default function Shop() {
                 </button>
               ) : null}
             </div>
-            <button type="button" onClick={() => navigate("/ask-snoozer", { state: commerceNavigationState(location) })} className="group flex min-h-[120px] items-center gap-4 rounded-[28px] border border-white/90 bg-white/82 px-5 text-left shadow-[0_18px_50px_rgba(40,63,126,0.1)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9db2ff]">
+            {!fromCheckout && <button type="button" onClick={() => navigate("/ask-snoozer", { state: commerceNavigationState(location) })} className="group flex min-h-[120px] items-center gap-4 rounded-[28px] border border-white/90 bg-white/82 px-5 text-left shadow-[0_18px_50px_rgba(40,63,126,0.1)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9db2ff]">
               <img src="/snoozer-avatar.png" alt="Snoozer" className="h-24 w-24 shrink-0 object-contain" />
               <span className="min-w-0 flex-1">
                 <span className="block text-lg font-black text-slate-950">Need help choosing?</span>
                 <span className="mt-1 block text-sm font-semibold leading-5 text-slate-600">Ask Snoozer for guidance grounded in your sleep profile.</span>
               </span>
               <ChevronRight className="h-5 w-5 text-[#2f57e8] transition group-hover:translate-x-1" />
-            </button>
+            </button>}
           </div>
         </ShowroomPanel>
 
@@ -460,7 +521,7 @@ export default function Shop() {
                     const productVariants = variantsFor(product);
                     const availableVariant = productVariants.find(variantAvailable);
                     const inCart = productVariants.some((variant) => cartVariantIds.has(variantId(variant, product)));
-                    const recommended = recommendedHandles.has(product.handle);
+                    const recommended = !fromCheckout && recommendedHandles.has(product.handle);
                     return (
                       <ShowroomPanel key={product.handle} className="flex min-h-[420px] flex-col overflow-hidden p-0" data-shop-product-card={product.handle}>
                         <button type="button" onClick={(event) => { quickViewTriggerRef.current = event.currentTarget; setQuickViewProduct(product); }} className="relative flex h-52 items-center justify-center bg-[linear-gradient(145deg,#f8faff,#edf3ff)] p-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#9db2ff]" aria-label={`Quick View ${product.title}`}>
@@ -506,6 +567,9 @@ export default function Shop() {
           onOpenChange={(open) => {
             if (open) return;
             setQuickViewProduct(null);
+            setQuickViewSize("");
+            setEditLine(null);
+            setSaveError("");
             window.requestAnimationFrame(() => quickViewTriggerRef.current?.focus());
           }}
           onAdd={addProduct}
@@ -514,10 +578,17 @@ export default function Shop() {
             navigate(`/products/${product.handle}`, { state: commerceNavigationState(location) });
           }}
           adding={adding}
+          initialSize={quickViewSize}
+          editLine={editLine}
+          saved={saved.includes(quickViewProduct.handle)}
+          saving={savingProduct}
+          onSave={journeyReady && activeJourney?.visitStatus === "active" ? toggleSavedProduct : null}
           canViewDetails={canNavigateTo(device, `/products/${quickViewProduct.handle}`)}
-          inCart={variantsFor(quickViewProduct).some((variant) => cartVariantIds.has(variantId(variant, quickViewProduct)))}
+          cartVariantIds={cartVariantIds}
         />
       ) : null}
+      {editLine && quickViewProduct && error && <p role="alert" className="fixed bottom-4 left-4 z-[130] rounded-xl bg-amber-50 p-4 font-semibold text-amber-950">{error}</p>}
+      {saveError && <p role="alert" className="fixed bottom-4 left-4 z-[130] rounded-xl bg-amber-50 p-4 font-semibold text-amber-950">{saveError}</p>}
     </ShowroomPageShell>
   );
 }

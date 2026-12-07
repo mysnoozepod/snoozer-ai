@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   claimRewardGift,
-  createRewardRedemption,
-  previewRewardRedemption,
 } from "@/lib/api";
+import { redeemCartReward } from "@/lib/cart/redeemCartReward";
 import { getCartSession } from "@/state/sessionStore";
 import {
   refreshRewardsState,
@@ -51,21 +50,8 @@ export default function RewardsDrawer({ shopperId, open, onClose, onHud }) {
     setWorkingOfferId(offer.id);
     setActionError("");
     try {
-      const preview = await previewRewardRedemption({ offerId: offer.id, cartId });
-      if (!preview?.eligible) {
-        setActionError(preview?.reason || "This cart is not eligible for that offer yet.");
-        return;
-      }
       const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${offer.id}`;
-      const result = await createRewardRedemption(
-        {
-          offerId: offer.id,
-          cartId,
-          cartFingerprint: preview.cartFingerprint,
-          idempotencyKey,
-        },
-        idempotencyKey
-      );
+      const result = await redeemCartReward(offer.id, cartId, idempotencyKey);
       if (result?.hud && typeof onHud === "function") onHud(result.hud);
       await refreshRewardsState({ force: true });
     } catch (error) {
@@ -198,11 +184,11 @@ export default function RewardsDrawer({ shopperId, open, onClose, onHud }) {
                     </small>
                     <button
                       type="button"
-                      disabled={workingOfferId === offer.id}
+                      disabled={workingOfferId === offer.id || offer.cartRedemptionAvailable === false}
                       onClick={() => applyOffer(offer)}
                       style={{ width: "100%", minHeight: 46, marginTop: 10 }}
                     >
-                      {workingOfferId === offer.id ? "Checking cart..." : "Check offer for this cart"}
+                      {offer.cartRedemptionAvailable === false ? "Cart redemption unavailable" : workingOfferId === offer.id ? "Checking cart..." : "Check offer for this cart"}
                     </button>
                   </div>
                 ))}

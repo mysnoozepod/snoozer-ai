@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
-import { getAssessment, getRewardAccessoriesProgress } from "@/lib/api";
+import { getAssessment } from "@/lib/api";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import { useShowroomHud } from "@/lib/snoozer/hud/useShowroomHud";
 import { getWhatToExpectNarration, WHAT_TO_EXPECT_STEPS } from "@/lib/snoozer/hud/whatToExpectFallbacks";
@@ -56,7 +56,6 @@ export default function WhatToExpect() {
   const { activeJourney } = useActiveJourney();
   const shopperId = useSessionStore((session) => session.shopperId || "");
   const [snapshot, setSnapshot] = useState(() => readAssessment(shopperId));
-  const [accessories, setAccessories] = useState(null);
   const {
     currentJob, queue, say, voiceState, clearAll, noteUserInteraction, muted, setMuted,
   } = useShowroomHud();
@@ -77,12 +76,12 @@ export default function WhatToExpect() {
     snapshot?.assessment || ["ASSESSED", "PROFILED"].includes(snapshot?.shopperState));
   const checking = Boolean(shopperId && !assessment && !snapshot);
   const restTest = completedRestTest(activeJourney);
-  const journeyId = activeJourney?.journeyId;
-  const essentials = Boolean(accessories?.journeyId === journeyId && accessories?.completed);
+  const askedSnoozer = Boolean(activeJourney?.fieldRevisions?.currentGoal);
   const setup = Boolean(activeJourney?.visitStatus === "completed" || activeJourney?.cartReference?.checkoutUrl);
-  const progress = { assessment, restTest, essentials, setup };
-  const completed = [assessment, restTest, essentials, setup];
-  const nextStep = checking ? -1 : completed.findIndex((step) => !step);
+  const progress = { assessment, restTest, setup };
+  const completed = [assessment, restTest, askedSnoozer, setup];
+  const nextStep = checking || setup ? -1 : !assessment ? 0 : !restTest ? 1
+    : askedSnoozer || activeJourney?.cartReference?.cartId ? 3 : 2;
   const [caption, setCaption] = useState(greeting);
   const segment = currentJob?.metadata?.presentationSource === "what-to-expect" ? currentJob : null;
   const spoken = segment?.status === "playing" || segment?.status === "captions-only" ? segment : null;
@@ -90,9 +89,8 @@ export default function WhatToExpect() {
   const lead = !assessment
     ? "I’ll ask a few questions about how you sleep, then show you which SnoozePods to try first."
     : setup ? "Your sleep setup is ready. You can review your recommended SnoozePods."
-      : essentials ? "You’ve explored Sleep Essentials. I’ll reopen your matches so you can pick up with your setup."
-        : restTest ? "You’ve completed a Rest Test. I’ll reopen your matches so you can continue to Sleep Essentials."
-          : "Your sleep profile is ready. Let’s see which SnoozePods to try first.";
+      : restTest ? "You’ve completed a Rest Test. I’ll reopen your matches so you can compare your options."
+        : "Your sleep profile is ready. Let’s see which SnoozePods to try first.";
 
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -111,22 +109,10 @@ export default function WhatToExpect() {
   }, [shopperId, snapshot]);
 
   useEffect(() => {
-    if (!shopperId || !journeyId || !restTest) return;
-    let cancelled = false;
-    getRewardAccessoriesProgress({ journeyId }).then((data) => {
-      if (!cancelled) setAccessories({ journeyId, completed: data?.complete === true });
-    }).catch(() => {
-      if (!cancelled) setAccessories({ journeyId, completed: false });
-    });
-    return () => { cancelled = true; };
-  }, [shopperId, journeyId, restTest]);
-
-  useEffect(() => {
     if (started.current || leaving.current || checking || !say) return;
-    if (shopperId && journeyId && restTest && accessories?.journeyId !== journeyId) return;
     started.current = true;
-    void Promise.all(getWhatToExpectNarration({ assessment, restTest, essentials, setup }).map(say));
-  }, [accessories, assessment, checking, essentials, journeyId, restTest, say, setup, shopperId]);
+    void Promise.all(getWhatToExpectNarration({ assessment, restTest, setup }).map(say));
+  }, [assessment, checking, restTest, say, setup]);
 
   useEffect(() => {
     if (spoken) setCaption(spoken.captions);

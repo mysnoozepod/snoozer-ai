@@ -436,6 +436,7 @@ function LayoutShell() {
             <HumanAssistanceControl
               hideTrigger={pathname.startsWith("/welcome")}
               sourcePage={pathname}
+              inlineNotice={pageUsesAskStation}
             />
           </div>
         ) : null}

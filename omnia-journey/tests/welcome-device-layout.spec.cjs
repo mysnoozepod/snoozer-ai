@@ -533,7 +533,7 @@ for (const returning of [false, true]) {
 
     for (const [index, phrase] of ([
       returning ? "Your sleep profile is ready" : "First, we’ll build your sleep profile",
-      "guided Rest Test", "Sleep Essentials", "bring your favorites together",
+      "guided Rest Test", "Ask Snoozer", "Checkout Lounge",
     ]).entries()) {
       await expect(page.getByTestId("what-step-" + (index + 1))).toHaveAttribute("data-narrating", "true");
       await expect(page.locator("[data-what-to-expect-guidance]")).toContainText(phrase);

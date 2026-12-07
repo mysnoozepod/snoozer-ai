@@ -171,6 +171,77 @@ async function testCheckoutPreparationCallsCorrelationBridge() {
   assert(route.includes("shopperCart.prepareShopperCheckout(event)"));
 }
 
+async function testDiscountUsesOwnedCartAndPreservesExistingSavings() {
+  const cartId = "gid://shopify/Cart/discount-test";
+  const prior = { code: "REWARD", applicable: true };
+  const calls = [];
+  const options = {
+    resolveIdentity: async () => ({ shopperId: "589424", profileId: "shopper#589424", profile: { shopifyCartId: cartId } }),
+    customerProfileService: { upsertCustomerProfile: async () => ({}) },
+    shopify: {
+      getCart: async () => ({ id: cartId, discountCodes: [prior] }),
+      applyDiscountCodes: async (input) => {
+        calls.push(input);
+        const discountCodes = input.discountCodes.includes("CONFLICT")
+          ? [{ code: "CONFLICT", applicable: true }, { ...prior, applicable: false }]
+          : input.discountCodes.map((code) => ({ code, applicable: true }));
+        return { id: cartId, discountCodes };
+      },
+    },
+  };
+  const result = await shopperCart.applyShopperCartDiscount({ body: JSON.stringify({ cartId: "gid://shopify/Cart/other" }) }, "PROMO", options);
+  assert.strictEqual(result.discountApplied, true);
+  assert.deepStrictEqual(calls[0], { cartId, discountCodes: ["REWARD", "PROMO"] });
+  const conflict = await shopperCart.applyShopperCartDiscount({}, "CONFLICT", options);
+  assert.strictEqual(conflict.discountApplied, false);
+  assert.strictEqual(conflict.discountConflict, true);
+  assert.deepStrictEqual(calls.at(-1).discountCodes, ["REWARD"]);
+}
+
+async function testVariantEditKeepsExistingLineAndQuantity() {
+  const { productFor } = require("../shared/merchandising.mjs");
+  const product = productFor("12-inch-hybrid-mattress");
+  const current = product.variants.find((variant) => variant.size === "Split Head Queen");
+  const next = product.variants.find((variant) => variant.size === "Queen");
+  const cartId = "gid://shopify/Cart/edit-variant";
+  const lineId = "gid://shopify/CartLine/existing";
+  const line = {
+    id: lineId, quantity: 2, merchandise: { id: current.variantGid, product: { id: product.productGid, handle: product.handle } },
+    attributes: [{ key: "Size", value: "Split Head Queen" }, { key: "_Source", value: "Shop" }],
+  };
+  const mutations = [];
+  const event = { lineId, merchandiseId: next.variantGid, expectedCartId: cartId, expectedMerchandiseId: current.variantGid };
+  const options = {
+    resolveIdentity: async () => ({ shopperId: "589424", profileId: "shopper#589424", profile: { shopifyCartId: cartId } }),
+    customerProfileService: { upsertCustomerProfile: async () => ({}) },
+    shopify: {
+      getCart: async () => ({ id: cartId, lines: { nodes: [line] } }),
+      fetchProduct: async () => ({ product: { id: product.productGid, variants: [
+        { id: next.variantGid, available: true, selectedOptions: [{ name: "Size", value: "Queen" }] },
+      ] } }),
+      updateCartLines: async (input) => { mutations.push(input); return { id: cartId }; },
+    },
+  };
+  await shopperCart.changeShopperCartLineVariant({}, event, options);
+  assert.deepStrictEqual(mutations, [{ cartId, lines: [{
+    id: lineId, quantity: 2, merchandiseId: next.variantGid,
+    attributes: [{ key: "Size", value: "Queen" }, { key: "_Source", value: "Shop" }],
+  }] }]);
+  await assert.rejects(() => shopperCart.changeShopperCartLineVariant({}, { ...event, expectedMerchandiseId: "stale" }, options),
+    (error) => error.code === "SHOPPER_CART_LINE_CHANGED");
+  await assert.rejects(() => shopperCart.changeShopperCartLineVariant({}, { ...event, merchandiseId: "gid://shopify/ProductVariant/9999" }, options),
+    (error) => error.code === "SHOPPER_CART_VARIANT_UNAVAILABLE");
+  const base = productFor("bedgear-flex-sh-adjustable-base") || productFor("Flex SH");
+  assert(base, "contract contains the matching split-head base");
+  const baseVariant = base.variants.find((variant) => variant.size === "Split Head Queen");
+  const pairedOptions = { ...options, shopify: { ...options.shopify, getCart: async () => ({ id: cartId, lines: { nodes: [line, {
+    id: "base", quantity: 2, merchandise: { id: baseVariant.variantGid, product: { id: base.productGid, handle: base.handle } },
+  }] } }) } };
+  await assert.rejects(() => shopperCart.changeShopperCartLineVariant({}, event, pairedOptions),
+    (error) => error.code === "SHOPPER_CART_PAIR_MISMATCH");
+  assert.strictEqual(mutations.length, 1);
+}
+
 async function main() {
   const tests = [
     ["checkin_assessment_refresh_canonical_identity", testCanonicalIdentityAndRefreshContract],
@@ -178,6 +249,8 @@ async function main() {
     ["results_pod_essentials_ask_cart_identity_continuity", testJourneySurfacesConsumeCanonicalIdentity],
     ["shopify_private_order_correlation", testShopifyCheckoutCorrelationIsPrivateAndAuthoritative],
     ["checkout_preparation_uses_correlation_bridge", testCheckoutPreparationCallsCorrelationBridge],
+    ["discount_uses_owned_cart_and_preserves_savings", testDiscountUsesOwnedCartAndPreservesExistingSavings],
+    ["variant_edit_keeps_line_and_checks_pairing", testVariantEditKeepsExistingLineAndQuantity],
   ];
 
   for (const [name, test] of tests) {

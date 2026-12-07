@@ -2,6 +2,7 @@ import { isCanonicalPodRoute } from "../device/podRouteUtils.js";
 
 const SAFE_COMMERCE_PATHS = [
   /^\/shop$/,
+  /^\/cart$/,
   /^\/sleep-essentials$/,
   /^\/ask-snoozer$/,
   /^\/results$/,
@@ -29,6 +30,7 @@ export function isSafeCommercePath(value) {
 export function commerceReturnLabel(pathname) {
   const path = String(pathname || "");
   if (path === "/shop") return "Continue Shopping";
+  if (path === "/cart") return "Back to Checkout Lounge";
   if (path === "/sleep-essentials") return "Back to Sleep Essentials";
   if (path === "/ask-snoozer") return "Back to Ask Snoozer";
   if (path.startsWith("/pod/")) return "Back to SnoozePod";

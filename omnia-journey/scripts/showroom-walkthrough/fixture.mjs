@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { synthesizeWalkthroughSpeech } from "./local-voice.mjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { merchandising, showroomPods } from "../../../shared/merchandising.mjs";
+import { merchandising } from "../../../shared/merchandising.mjs";
 import { askSnoozerRestTestStarter, confirmedPodTests } from "../../../shared/sessionGuidance.mjs";
 
 const require = createRequire(import.meta.url);
@@ -11,6 +11,7 @@ const { createActiveJourneyService } = require("../../../services/activeJourney"
 const { handleActiveJourneyRoutes } = require("../../../routes/activeJourneyRoutes");
 const { resolveRecommendation } = require("../../../services/recommendationResolver");
 const { loadShowroomManifest } = require("../../../services/showroomManifest");
+const { getShowroomCommerceCatalog } = require("../../../services/showroomCommerceCatalog");
 const questions = JSON.parse(await readFile(new URL("../../../s3 files/snoozerassetsprod/sleep_assessment.json", import.meta.url), "utf8"));
 const manifest = loadShowroomManifest();
 
@@ -66,15 +67,20 @@ export function makeFixture(visitId, origin) {
   let lines = [];
   let answers = null;
   let snapshot = null;
+  const discounts = new Map();
+  const rewardOffer = { id: "review-mattress-reward", label: "sample $25 reward", unlocked: true, status: "unlocked", cartRedemptionAvailable: true };
+  const sampleRewardCode = "REVIEW-REWARD";
   const resolve = (surface) => journeyService.resolve({ identity, surface, canonicalRecommendation: snapshot });
 
   function cart() {
     if (!lines.length) return null;
     const subtotal = lines.reduce((sum, item) => sum + Number(item.cost.totalAmount.amount), 0);
+    const discounted = [...discounts.values()].reduce((sum, amount) => sum + amount, 0);
     return {
       id: cartId, checkoutUrl: origin + "/walkthrough-payment", lines: { nodes: lines },
       totalQuantity: lines.reduce((sum, line) => sum + line.quantity, 0),
-      cost: { subtotalAmount: money(subtotal), totalAmount: money(subtotal) },
+      cost: { subtotalAmount: money(subtotal), totalAmount: money(Math.max(0, subtotal - discounted)) },
+      discountCodes: [...discounts.keys()].map((code) => ({ code, applicable: true })),
     };
   }
 
@@ -136,7 +142,7 @@ export function makeFixture(visitId, origin) {
       const current = await resolve("assessment");
       const { journey } = await journeyService.transition({
         ...current, expectedRevision: current.journey.revision, manifest, trusted: true,
-        event: { type: "assessment_completed", payload: { canonicalRecommendation: snapshot, assessmentContext: {} } },
+        event: { type: "assessment_completed", payload: { canonicalRecommendation: snapshot, assessmentContext: answers } },
       });
       return success({ ok: true, shopperId: sampleCode, activeJourney: journey });
     }
@@ -152,18 +158,53 @@ export function makeFixture(visitId, origin) {
       const product = products.find((item) => [item.id, item.handle].includes(body.idOrHandle));
       return product ? success({ product }) : failed(404, "The sample catalog has no matching item.");
     }
+    if (path === "/shopify/showroom/catalog") {
+      const catalog = await getShowroomCommerceCatalog({}, {
+        showroomManifest: manifest,
+        shopify: { fetchProductsByHandles: async ({ handles }) => ({ items: products.filter((item) => handles.includes(item.handle)) }) },
+      });
+      return success({ catalog });
+    }
     if (path === "/review/sample-cart") {
       if (!ownsVisit(body)) return failed(401, "Start the sample visit first.");
-      const display = showroomPods.find((pod) => pod.podId === "1");
       lines = [];
-      addLines([{ merchandiseId: display.mattressVariantGid, quantity: 1 }, { merchandiseId: display.baseVariantGid, quantity: 1 }]);
+      discounts.clear();
+      const hybrid = products.find((item) => item.handle === "12-inch-hybrid-mattress");
+      const splitHead = hybrid?.variants.find((variant) => variant.selectedOptions?.some((option) => option.name === "Size" && option.value === "Split Head Queen"));
+      addLines([{ merchandiseId: splitHead?.id, quantity: 1 }]);
       return success({ cart: cart() });
+    }
+    if (path === "/rewards/offers") return success({ offers: discounts.has(sampleRewardCode) ? [] : [rewardOffer] });
+    if (path === "/rewards/redemptions/preview") return success({ preview: {
+      eligible: body.offerId === rewardOffer.id && body.cartId === cartId && lines.length > 0,
+      cartFingerprint: "review-cart",
+    } });
+    if (path === "/rewards/redemptions" && body.offerId === rewardOffer.id && body.cartId === cartId && lines.length) {
+      discounts.set(sampleRewardCode, 25);
+      return success({ redemption: { status: "cart_bound", discountCode: sampleRewardCode } });
     }
     if (path.startsWith("/shopify/cart/") || path === "/shopify/createCart") {
       switch (path.split("/").at(-1)) {
+        case "changeLineVariant": {
+          const line = lines.find((item) => item.id === body.lineId);
+          const target = variantById(body.merchandiseId);
+          if (body.expectedCartId !== cartId || line?.merchandise?.id !== body.expectedMerchandiseId ||
+              !target || target.product.handle !== line?.merchandise?.product?.handle) {
+            return failed(409, "The sample cart or selected option changed.");
+          }
+          line.merchandise = { ...line.merchandise, ...target.variant, price: target.variant.priceV2 };
+          line.cost = { amountPerQuantity: target.variant.priceV2, totalAmount: money(line.quantity * Number(target.variant.price)) };
+          return success({ cart: cart() });
+        }
+        case "applyDiscount": {
+          const code = String(body.code || "").toUpperCase();
+          if (code === "SNOOZE10" && lines.length) discounts.set(code, 10);
+          return success({ cart: cart(), discountApplied: discounts.has(code) });
+        }
         case "createCart":
         case "replace":
           lines = [];
+          discounts.clear();
           addLines(body.lines || []);
           break;
         case "addLines":
@@ -174,6 +215,7 @@ export function makeFixture(visitId, origin) {
           break;
         case "clear":
           lines = [];
+          discounts.clear();
           break;
         case "updateLines":
           for (const update of body.lines || []) {

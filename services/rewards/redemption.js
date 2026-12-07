@@ -200,9 +200,18 @@ function verifiedApplication(offerId, options = {}) {
   return mapping;
 }
 
+function redemptionEnabled(options) {
+  return String(process.env.REWARDS_REDEMPTION_ENABLED).toLowerCase() === "true" || options.redemptionEnabled === true;
+}
+
+function canRedeemOfferInCart(offerId, options = {}) {
+  if (!redemptionEnabled(options)) return false;
+  try { return Boolean(verifiedApplication(offerId, options)); }
+  catch { return false; }
+}
+
 async function createRedemption(input, options = {}) {
-  if (String(process.env.REWARDS_REDEMPTION_ENABLED).toLowerCase() !== "true" &&
-      options.redemptionEnabled !== true) {
+  if (!redemptionEnabled(options)) {
     throw rewardError(
       "REWARD_REDEMPTION_DISABLED",
       "Reward application is not enabled. Normal checkout is still available.",
@@ -651,6 +660,7 @@ async function reverseRedemption(input, options = {}) {
 }
 
 module.exports = {
+  canRedeemOfferInCart,
   createRedemption,
   fingerprintCart,
   previewOffer,

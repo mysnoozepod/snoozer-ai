@@ -1,6 +1,7 @@
 const { resolveRewardsIdentity } = require("./rewards/identity");
 const customerProfile = require("./customerProfile");
 const shopify = require("./shopify");
+const { productFor, variantFor, assessVariantPair } = require("../shared/merchandising.mjs");
 
 const SHOPPER_CORRELATION_ATTRIBUTE_KEYS = Object.freeze({
   snoozeCode: "snooze_code__",
@@ -125,6 +126,40 @@ async function prepareShopperCheckout(event, options = {}) {
   });
 }
 
+async function applyShopperCartDiscount(event, code, options = {}) {
+  const discountCode = clean(code);
+  if (!discountCode || discountCode.length > 100 || /[\x00-\x1f\x7f]/.test(discountCode)) {
+    throw Object.assign(new Error("Enter a valid discount code."), { statusCode: 400, code: "INVALID_DISCOUNT_CODE" });
+  }
+  const identity = await identityFor(event, options);
+  const cartId = clean(identity.profile?.shopifyCartId);
+  if (!validCartId(cartId)) {
+    throw Object.assign(new Error("Add a product to your cart before applying a code."), { statusCode: 404, code: "SHOPPER_CART_NOT_FOUND" });
+  }
+  if (options.expectedCartId && clean(options.expectedCartId) !== cartId) {
+    throw Object.assign(new Error("Your cart changed. Refresh it before applying a code."), { statusCode: 409, code: "SHOPPER_CART_CHANGED" });
+  }
+
+  const client = options.shopify || shopify;
+  const cart = await client.getCart({ cartId });
+  const applied = (cart?.discountCodes || []).filter((entry) => entry.applicable === true).map((entry) => entry.code);
+  const hasCode = (codes, value) => codes.some((entry) => entry.toLowerCase() === value.toLowerCase());
+  if (hasCode(applied, discountCode)) return cartResponse(identity, cart, { discountApplied: true });
+  if (applied.length >= 5) {
+    throw Object.assign(new Error("This cart already has the maximum number of discount codes."), { statusCode: 409, code: "CART_DISCOUNT_LIMIT" });
+  }
+
+  const updated = await client.applyDiscountCodes({ cartId, discountCodes: [...applied, discountCode] });
+  const confirmed = (updated?.discountCodes || []).filter((entry) => entry.applicable === true).map((entry) => entry.code);
+  const discountConflict = !applied.every((value) => hasCode(confirmed, value));
+  if (discountConflict || !hasCode(confirmed, discountCode)) {
+    const restored = await client.applyDiscountCodes({ cartId, discountCodes: applied, allowEmpty: true });
+    return cartResponse(identity, restored, { discountApplied: false, discountConflict });
+  }
+  await persistCart(identity, updated, options);
+  return cartResponse(identity, updated, { discountApplied: true });
+}
+
 async function addShopperCartLines(event, lines, options = {}) {
   const identity = await identityFor(event, options);
   const client = options.shopify || shopify;
@@ -201,7 +236,61 @@ const updateShopperCartLines = (event, lines, options) =>
 const removeShopperCartLines = (event, lineIds, options) =>
   mutateOwnedCart(event, "removeCartLines", { lineIds }, options);
 
+async function changeShopperCartLineVariant(event, { lineId, merchandiseId, expectedMerchandiseId, expectedCartId } = {}, options = {}) {
+  const fail = (message, code = "SHOPPER_CART_LINE_CHANGED") => Object.assign(new Error(message), { code, statusCode: 409 });
+  if (!clean(lineId) || !/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(clean(merchandiseId))) {
+    throw Object.assign(new Error("Choose a valid product option."), { code: "SHOPPER_CART_LINE_INVALID", statusCode: 400 });
+  }
+  const identity = await identityFor(event, options);
+  const cartId = clean(identity.profile?.shopifyCartId);
+  if (!validCartId(cartId) || cartId !== expectedCartId) throw fail("Your cart changed. Return to Checkout Lounge and try again.");
+
+  const client = options.shopify || shopify;
+  const cart = await client.getCart({ cartId });
+  const lines = cart?.lines?.nodes || cart?.lines?.edges?.map((edge) => edge.node) || [];
+  const line = lines.find((entry) => entry.id === lineId);
+  const original = line?.merchandise;
+  if (!original?.id || !original.product?.id) throw fail("This item is no longer in your cart.");
+  if (original.id === merchandiseId) return cartResponse(identity, cart, { restored: true });
+  if (original.id !== expectedMerchandiseId) throw fail("This item changed. Return to Checkout Lounge and review the current option.");
+
+  const { product } = await client.fetchProduct({ idOrHandle: original.product.id });
+  const variant = product?.variants?.find((entry) => entry.id === merchandiseId);
+  if (product?.id !== original.product.id || (variant?.availableForSale ?? variant?.available) !== true) {
+    throw fail("That option is unavailable for this product.", "SHOPPER_CART_VARIANT_UNAVAILABLE");
+  }
+  const definition = productFor(original.product.handle);
+  if (definition?.merchandising.configurationReadiness === "PENDING_VENDOR_CONFIGURATION_MAP") {
+    throw fail("A showroom specialist can help verify changes to this configuration.", "SHOPPER_CART_CONFIGURATION_HELD");
+  }
+  const isMattress = definition?.category === "mattress";
+  const isBase = definition?.category === "adjustable_base";
+  if (isMattress || isBase) {
+    const pairedCategory = isMattress ? "adjustable_base" : "mattress";
+    const pairedLines = lines.filter((entry) => productFor(entry?.merchandise?.product?.handle)?.category === pairedCategory);
+    const next = variantFor(merchandiseId);
+    const other = variantFor(pairedLines[0]?.merchandise?.id);
+    const status = isMattress ? assessVariantPair(next, other) : assessVariantPair(other, next);
+    if (pairedLines.length && (pairedLines.length !== 1 || pairedLines[0].quantity !== line.quantity || status !== "pass_exact_variant_geometry_and_size")) {
+      throw fail("This option doesn’t match the mattress and base in your cart. Ask a showroom specialist to change the pair.", "SHOPPER_CART_PAIR_MISMATCH");
+    }
+  }
+
+  const selections = new Map(variant.selectedOptions?.map(({ name, value }) => [name.toLowerCase(), value]));
+  const attributes = (line.attributes || []).map((entry) => {
+    const key = entry.key.toLowerCase().replace(/^_/, "");
+    const nextValue = ["setup size", "variant option", "pillow size"].includes(key)
+      ? selections.get("size") : selections.get(key);
+    return { key: entry.key, value: nextValue || entry.value };
+  });
+  const updated = await client.updateCartLines({ cartId, lines: [{ id: lineId, quantity: line.quantity, merchandiseId, attributes }] });
+  await persistCart(identity, updated, options);
+  return cartResponse(identity, updated, { restored: true });
+}
+
 module.exports = {
+  applyShopperCartDiscount,
+  changeShopperCartLineVariant,
   addShopperCartLines,
   clearShopperCart,
   removeShopperCartLines,

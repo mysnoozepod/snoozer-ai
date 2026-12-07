@@ -152,7 +152,7 @@ export const DEVICE_REGISTRY_MANIFEST = Object.freeze({
     zoneId: "checkout-zone",
     podId: null,
     defaultRoute: "/cart",
-    allowedRoutePatterns: ["/cart", "/checkout/:id", "/checkout/guest", "/financing"],
+    allowedRoutePatterns: ["/cart", "/shop", "/checkout/:id", "/checkout/guest", "/financing"],
     blockedRoutePatterns: [
       "/welcome",
       "/what-to-expect",

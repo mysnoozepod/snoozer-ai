@@ -1,10 +1,11 @@
 import SessionGuide from "@/components/JourneySessionGuide";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import React, { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CHECKOUT_LOUNGE_MESSAGE, canInitiateCheckout } from "@/device/deviceActionGuards";
 import { useDeviceMode } from "@/device/useDeviceMode";
+import { DEVICE_MODES } from "@/device/deviceModes";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/useStore";
 import { getShopperId } from "@/state/sessionStore";
@@ -31,6 +32,7 @@ export default function Checkout() {
   useParams(); // Route compatibility for /checkout/:id.
   const device = useDeviceMode();
   const checkoutAllowed = canInitiateCheckout(device);
+  const checkoutLounge = checkoutAllowed && device.deviceMode === DEVICE_MODES.CHECKOUT_KIOSK;
   const cartItems = useStore((state) => state.cart || []);
   const cartId = useStore((state) => state.cartId || null);
   const syncCartFromShopify = useStore((state) => state.syncCartFromShopify);
@@ -53,6 +55,7 @@ export default function Checkout() {
   );
 
   useEffect(() => {
+    if (checkoutLounge) return;
     syncCartFromShopify?.({ sourcePage: "checkout-lounge" }).catch((err) => {
       console.warn("[cart]", {
         operation: "cart_fetch",
@@ -61,7 +64,7 @@ export default function Checkout() {
         errorCode: err?.code || err?.name || err?.status || "CART_FETCH_FAILED",
       });
     });
-  }, [cartId, syncCartFromShopify]);
+  }, [cartId, checkoutLounge, syncCartFromShopify]);
 
   async function createCheckout() {
     if (loading || cartMutationPending) return;
@@ -126,6 +129,8 @@ export default function Checkout() {
       setLoading(false);
     }
   }
+
+  if (checkoutLounge) return <Navigate to="/cart" replace />;
 
   return (
     <div className="mx-auto max-w-3xl rounded-2xl bg-white p-6 shadow">

@@ -1,6 +1,6 @@
 // src/lib/useStore.js
 import { create } from "zustand";
-import { api } from "@/lib/api";
+import { api, applyShopperCartDiscount, changeShopperCartLineVariant } from "@/lib/api";
 import { getSessionState, getShopperId } from "@/state/sessionStore";
 import { emitDeviceCartMutation } from "@/device/deviceActivityTracker";
 import {
@@ -421,6 +421,8 @@ function shopifyCartToItems(cart) {
         lineId: line?.id || null,
         merchandiseId,
         title,
+        productTitle,
+        variantTitle: /^default title$/i.test(variantTitle) ? "" : variantTitle,
         imageUrl: lineImageUrl(line, merchandise),
         unitPrice: lineUnitPrice(line, quantity),
         quantity,
@@ -511,6 +513,7 @@ export const useStore = create((set, get) => ({
   cart: mergeItems(load(STORAGE_KEYS.cart, [])),
   cartId: initialCartId || null,
   checkoutUrl: initialCheckoutUrl || null,
+  cartPricing: null,
   cartOwnerShopperId: null,
   cartMutationPending: false,
   cartMutationOperation: null,
@@ -552,6 +555,7 @@ export const useStore = create((set, get) => ({
       filters: {},
       exploreItems: [],
       cart: [],
+      cartPricing: null,
       cartOwnerShopperId: null,
       snoozepod: [],
       snoozepodMeta: { ...DEFAULT_SNOOZEPOD_META },
@@ -629,7 +633,7 @@ export const useStore = create((set, get) => ({
   },
 
   clearCartMeta: () => {
-    set({ cartId: null, checkoutUrl: null });
+    set({ cartId: null, checkoutUrl: null, cartPricing: null });
     clearStoredShopifyCartIdentity();
     track("snoozer_cart_meta_clear");
   },
@@ -657,6 +661,11 @@ export const useStore = create((set, get) => ({
 
     set((state) => ({
       cart: items,
+      cartPricing: cart ? {
+        subtotal: cart.cost?.subtotalAmount || null,
+        total: cart.cost?.totalAmount || null,
+        codes: (cart.discountCodes || []).filter((entry) => entry.applicable === true).map((entry) => entry.code),
+      } : state.cartPricing,
       cartOwnerShopperId: cartOwnerShopperId || state.cartOwnerShopperId,
       badges: { ...state.badges, Cart: cartTotalQuantity(cart, items) > 0 },
     }));
@@ -692,7 +701,7 @@ export const useStore = create((set, get) => ({
     const syncToken = cartAuthorityCoordinator.beginSync();
 
     if (shopperId && state.cartOwnerShopperId !== shopperId) {
-      set((s) => ({ cart: [], cartOwnerShopperId: shopperId, badges: { ...s.badges, Cart: false } }));
+      set((s) => ({ cart: [], cartPricing: null, cartOwnerShopperId: shopperId, badges: { ...s.badges, Cart: false } }));
       saveJSON(STORAGE_KEYS.cart, []);
     }
 
@@ -1113,7 +1122,26 @@ export const useStore = create((set, get) => ({
     }
   }),
 
-  prepareCheckoutCart: async ({ sourcePage = "checkout" } = {}) =>
+  applyCheckoutDiscount: (code) =>
+    serializeCartMutation(set, "checkout_discount", async () => {
+      const shopper = currentShopperId();
+      const result = await applyShopperCartDiscount(code, get().cartId);
+      if (shopper !== currentShopperId()) throw new Error("The current shopper changed.");
+      if (result?.cart) get().applyAuthoritativeCartPayload(result, { sourcePage: "checkout-lounge", operation: "checkout_discount" });
+      return result;
+    }),
+
+  changeCheckoutLineVariant: ({ lineId, merchandiseId, expectedMerchandiseId }) =>
+    serializeCartMutation(set, "cart_line_update", async () => {
+      const shopperId = currentShopperId();
+      const cartId = get().cartId;
+      const response = await changeShopperCartLineVariant({ lineId, merchandiseId, expectedMerchandiseId, expectedCartId: cartId });
+      return applyConfirmedMutationPayload(get, response, {
+        shopperId, fallbackCartId: cartId, sourcePage: "checkout-lounge", operation: "cart_line_update", requestedLineCount: 1,
+      });
+    }),
+
+  prepareCheckoutCart: async ({ sourcePage = "checkout", requireCurrentCart = false } = {}) =>
     serializeCartMutation(set, "checkout_prepare", async () => {
       const startedAt = Date.now();
       const desiredLines = cartItemsToMutationLines(get().cart);
@@ -1166,6 +1194,7 @@ export const useStore = create((set, get) => ({
       }
 
       if (!reusable) {
+        if (requireCurrentCart) throw Object.assign(new Error("Your cart needs to be refreshed before checkout."), { code: "CART_REVIEW_REQUIRED" });
         const replacement = shopperId
           ? await api.replaceShopperCart({ lines: desiredLines })
           : await api.createCart({ lines: desiredLines });

@@ -14,7 +14,7 @@ const VALID_SURFACES = new Set([
 const CLIENT_EVENT_TYPES = new Set([
   "journey_surface_changed", "rest_test_feedback", "product_selected",
   "product_rejected", "configuration_changed", "cart_linked", "checkout_handoff",
-  "preference_retained", "desired_direction_changed",
+  "preference_retained", "desired_direction_changed", "product_save_changed",
 ]);
 const TRUSTED_EVENT_TYPES = new Set([
   ...CLIENT_EVENT_TYPES, "assessment_completed", "ask_state_committed",
@@ -89,6 +89,7 @@ function makeActiveJourney({ recordId, identity = {}, canonicalRecommendation = 
     sessionRecommendation: null,
     rejectedProducts: [],
     productFeedback: {},
+    savedProducts: {},
     retainedPreferences: {},
     desiredDirection: {},
     activeConfiguration: {},
@@ -154,6 +155,7 @@ function eventTouchedFields(event = {}) {
       "sessionRecommendation",
     ]);
     case "product_selected": return ["activeConfiguration.productHandle", "activeConfiguration.comfortLeft", "activeConfiguration.comfortRight", "sessionRecommendation", "journeyStage"];
+    case "product_save_changed": return [`savedProducts.${normalizeHandle(p.productHandle)}`];
     case "product_rejected": return unique([
       "rejectedProducts",
       "activeConfiguration.productHandle", "activeConfiguration.comfortLeft", "activeConfiguration.comfortRight", "sessionRecommendation", "activeQuote",
@@ -222,7 +224,7 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
   const p = event.payload;
   const timestamp = iso(now);
   const handle = validateHandle(p.productHandle, allowedProductHandles);
-  if (["rest_test_feedback", "product_selected", "product_rejected"].includes(event.type) && !handle) {
+  if (["rest_test_feedback", "product_selected", "product_rejected", "product_save_changed"].includes(event.type) && !handle) {
     const error = new Error("A valid product is required for this journey update.");
     error.code = "ACTIVE_JOURNEY_PRODUCT_REQUIRED";
     throw error;
@@ -287,6 +289,11 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       productHandle: handle,
       status: clean(p.status) || "observed",
     };
+  } else if (event.type === "product_save_changed") {
+    if (typeof p.saved !== "boolean" || !productFor(handle)) {
+      throw Object.assign(new Error("Choose a valid product and saved state."), { code: "ACTIVE_JOURNEY_SAVED_PRODUCT_INVALID" });
+    }
+    next.savedProducts = { ...next.savedProducts, [handle]: p.saved };
   } else if (event.type === "product_selected") {
     const changed = next.activeConfiguration?.productHandle !== handle;
     next.activeConfiguration = { ...next.activeConfiguration, ...(changed ? { comfortLeft: null, comfortRight: null } : {}),
