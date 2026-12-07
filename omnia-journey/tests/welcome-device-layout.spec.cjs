@@ -482,7 +482,8 @@ for (const viewport of WELCOME_VIEWPORTS) {
     expect(host.x + host.width).toBeLessThan(content.x);
     await expect(page.getByRole("list", { name: "Your Snooze Session stages" }).getByRole("listitem")).toHaveCount(4);
     await expect(page.getByTestId("what-step-1")).toHaveAttribute("aria-current","step");
-    await expect(page.getByTestId("what-step-4")).toContainText("prepare for checkout");
+    await expect(page.getByTestId("what-step-3")).toContainText("Ask Snoozer");
+    await expect(page.getByTestId("what-step-4")).toContainText("Visit Checkout Lounge");
     await expectNoDocumentScroll(page);
   });
 }
@@ -567,7 +568,7 @@ test("What To Expect keeps captions, reduced motion, and Human Assistance availa
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-what-to-expect-guidance]")).toContainText("Your sleep profile is ready");
   await page.getByRole("button", { name: /Human Assistance/ }).click();
-  await expect(page.getByText("Your Snooze Session will stay right here.")).toBeVisible();
+  await expect(page.getByText("Please ask Brandy or a sleep specialist. Your session will stay open.")).toBeVisible();
   await expect(page.locator("[data-narrating=true]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "See Your Recommended Pods" })).toBeEnabled();
 });
@@ -579,6 +580,7 @@ test("What To Expect keeps later progress separate from the narrated step", asyn
     journeyId: "confirmed-progress", revision: 8, currentSurface: "what_to_expect",
     canonicalRecommendation: { snapshotId: "confirmed-assessment" },
     podFeedback: { "pod-1": { completedAt: "2026-12-04T01:00:00Z" } },
+    fieldRevisions: { currentGoal: 8 },
   };
   await page.addInitScript((journey) => {
     sessionStorage.setItem("snooze.sessionState.v1", JSON.stringify({
@@ -587,9 +589,6 @@ test("What To Expect keeps later progress separate from the narrated step", asyn
   }, activeJourney);
   await page.route("**/journey/resolve", (route) => route.fulfill({ json: { activeJourney } }));
   await page.route("**/identity/check-in", (route) => route.fulfill({ json: { ok: true, shopperId: "246810", snoozeCode: "246810" } }));
-  await page.route("**/rewards/experiences/accessories/status", (route) => route.fulfill({
-    json: { progress: { journeyId: "confirmed-progress", complete: true } },
-  }));
   await page.goto("/what-to-expect");
   await expect(page.getByTestId("what-step-1")).toHaveAttribute("data-narrating", "true");
   for (const index of [1, 2, 3]) {
