@@ -195,7 +195,10 @@ function testInterjectionAndCompletion() {
 
 function testDirectMotionAndSectionNavigation() {
   let state = createInitialRestTestState();
-  state = reduce(state, "BEGIN", { durationId: "quick", startWithMotion: true });
+  state = reduce(state, "BEGIN", { durationId: "quick" });
+  assert.equal(getRestTestStageForState(state).id, "back_flat");
+  assert.equal(requiresRestTestPositionConfirmation(state), false);
+  state = reduce(state, "CHANGE_SECTION", { section: "motion" });
   assert.equal(getRestTestStageForState(state).id, "zero_gravity");
   assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
   assert.equal(requiresRestTestPositionConfirmation(state), true);
@@ -206,13 +209,16 @@ function testDirectMotionAndSectionNavigation() {
   assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
   assert.equal(requiresRestTestPositionConfirmation(state), true);
   assert.deepEqual(state.completedStageIds, ["zero_gravity"]);
+  const finishing = reduce(state, "FINISH_GUIDE");
+  assert.equal(getRestTestStageForState(finishing).id, "final_flat");
+  assert.equal(requiresRestTestPositionConfirmation(finishing), true);
   state = reduce(state, "CHANGE_SECTION", { section: "motion" });
   assert.equal(getRestTestStageForState(state).id, "zero_gravity");
   assert.deepEqual(state.completedStageIds, ["zero_gravity"]);
 
-  const mattressOnly = createInitialRestTestState({ motionAvailable: false });
-  assert.equal(reduce(mattressOnly, "BEGIN", { durationId: "quick", startWithMotion: true }), mattressOnly);
-  let motionOnly = reduce(createInitialRestTestState(), "BEGIN", { durationId: "quick", startWithMotion: true });
+  const mattressOnly = reduce(createInitialRestTestState({ motionAvailable: false }), "BEGIN", { durationId: "quick" });
+  assert.equal(reduce(mattressOnly, "CHANGE_SECTION", { section: "motion" }), mattressOnly);
+  let motionOnly = reduce(reduce(createInitialRestTestState(), "BEGIN", { durationId: "quick" }), "CHANGE_SECTION", { section: "motion" });
   while (motionOnly.phase !== REST_TEST_PHASES.COMPLETED) {
     motionOnly = reduce(motionOnly, motionOnly.phase === REST_TEST_PHASES.POSITIONING ? "CONFIRM_POSITION" : "NEXT_STAGE");
   }

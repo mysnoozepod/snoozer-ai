@@ -7,6 +7,7 @@ const OUTBOX_KEY = "snooze.feedbackOutbox.v2";
 const LEGACY_KEY = "snooze.pod.restTestFeedbackDraft.v1";
 const RETENTION_MS = 4 * 60 * 60_000;
 export const REST_TEST_FEEDBACK_SAVE_ERROR = "REST_TEST_FEEDBACK_SAVE_ERROR";
+export const REST_TEST_VISIT_REQUIRED = "REST_TEST_VISIT_REQUIRED";
 export const FEEDBACK_SYNC_EVENT = "snooze:feedback-sync";
 let memory = [];
 const inFlight = new Map();
@@ -135,7 +136,11 @@ function persist(draft, visit) {
 
 export function saveRestTestFeedback(feedback, rewardJourneyId) {
   const visit = currentVisit();
-  if (!feedback || !visit.owner || !visit.journeyId) return Promise.reject(feedbackSaveError());
+  if (!feedback) return Promise.reject(feedbackSaveError());
+  if (!visit.owner) {
+    return Promise.reject(Object.assign(new Error("Connect a Snooze Session to save preferences."), { code: REST_TEST_VISIT_REQUIRED }));
+  }
+  if (!visit.journeyId) return Promise.reject(feedbackSaveError());
   const current = inFlight.get(visit.journeyId);
   if (current) return current.then(() => {
     if (!belongsToVisit(visit, currentVisit())) throw feedbackSaveError();

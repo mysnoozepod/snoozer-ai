@@ -106,7 +106,7 @@ export function makeFixture(visitId, origin) {
       return success({ ok: true, identity, activeJourney: (await resolve("welcome")).journey, firstName: "Alex", returning: false });
     }
     if (path === "/identity/check-in" && ownsVisit(body)) {
-      return success({ ok: true, ...identity, activeJourney: (await resolve("unknown")).journey });
+      return success({ ok: true, ...identity, activeJourney: (await resolve("unknown")).journey, firstName: "Alex" });
     }
     if (path === "/journey/resolve" || path === "/journey/event") {
       if (!ownsVisit(body)) return failed(401, "Start the sample visit first.");

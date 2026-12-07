@@ -65,7 +65,7 @@ export const REST_TEST_STAGES = Object.freeze([
     transitionState: "starting",
     visual: REST_TEST_MEDIA.backFlat,
     baseTarget: "flat",
-    manualInstruction: "Use the base remote to return the mattress to flat.",
+    manualInstruction: "Lie on your back and give yourself a moment to settle.",
     speech: "Start on your back. Lie still and give your body time to settle into the mattress.",
     quietPrompt: "Notice how your shoulders, lower back, and hips settle into the mattress.",
     interjection: "Let your shoulders, hips, and lower back settle. Give the mattress time to respond to your body.",
@@ -79,7 +79,7 @@ export const REST_TEST_STAGES = Object.freeze([
     transitionState: "transition_to_side",
     visual: REST_TEST_MEDIA.sideFlat,
     baseTarget: "flat",
-    manualInstruction: "Keep the base flat, then turn onto your side.",
+    manualInstruction: "Turn onto your side and give your shoulder and hip a moment to settle.",
     speech: "Now, turn onto your side. Pay attention to how your shoulders and hips feel as the mattress supports you.",
     quietPrompt: "Notice whether pressure builds around your shoulder or hip.",
     interjection: "Side sleepers need pressure relief around the shoulders and hips while staying comfortably aligned.",
@@ -93,7 +93,7 @@ export const REST_TEST_STAGES = Object.freeze([
     transitionState: "transition_to_recalibration",
     visual: REST_TEST_MEDIA.backFlat,
     baseTarget: "flat",
-    manualInstruction: "Keep the base flat, then return to your back.",
+    manualInstruction: "Return to your back and notice how the mattress feels now.",
     speech: "Return to your back. Take a moment to recalibrate and notice the mattress again while it is completely flat.",
     quietPrompt: "Notice your alignment and whether your lower back feels evenly supported.",
     interjection: "To judge your comfort clearly, relax and give your muscles and joints time to settle back into this flat position.",
@@ -108,7 +108,7 @@ export const REST_TEST_STAGES = Object.freeze([
     visual: REST_TEST_MEDIA.zeroGravity,
     baseTarget: "zero_gravity",
     manualInstruction: "Use the base remote to select Zero Gravity.",
-    speech: "Watch how the head and knees rise together. Now it’s your turn. Use the remote to try Zero Gravity, then adjust it to see what feels best.",
+    speech: "Watch the head rise first, then the legs. Now try Zero Gravity on the handheld remote and see how it feels.",
     quietPrompt: "Notice how your lower back feels compared with lying flat.",
     interjection: "Zero Gravity raises your head and legs to redistribute pressure. Notice whether your lower back feels more supported in this position.",
     nextStageId: "snore",
@@ -121,7 +121,7 @@ export const REST_TEST_STAGES = Object.freeze([
     transitionState: "transition_to_snore",
     visual: REST_TEST_MEDIA.snore,
     baseTarget: "snore",
-    manualInstruction: "Lower the foot to flat and select Snore on the remote, or use the head control to raise only the head.",
+    manualInstruction: "Select Snore on the handheld remote to rest with your legs flat and your head slightly raised.",
     speech: "Now, let's try the Snore preset. This gently raises your head while keeping the foot section flat. Notice whether the elevation feels natural.",
     quietPrompt: "Notice your neck, upper body, and breathing comfort in this position.",
     interjection: "Notice how it feels to rest with your head slightly raised.",
@@ -217,7 +217,7 @@ export function getRestTestStageForState(state) {
 }
 
 export function requiresRestTestPositionConfirmation(state) {
-  return state.motionAvailable !== false && (state.stageIndex === 0 || state.stageIndex >= MOTION_STAGE_INDEX);
+  return state.motionAvailable !== false && (state.returningToFlat || state.stageIndex >= MOTION_STAGE_INDEX);
 }
 
 export function getStageDuration(durationId, stageIndex) {
@@ -265,6 +265,7 @@ export function createInitialRestTestState(overrides = {}) {
     completedStageIds: [],
     motionAvailable: true,
     motionSkipped: false,
+    returningToFlat: false,
     finishRequested: false,
     observations: [],
     pauseCount: 0,
@@ -417,7 +418,6 @@ export function restTestReducer(state, action = {}) {
     case "BEGIN": {
       if (!REST_TEST_DURATIONS[action.durationId]) return state;
       if (isRestTestUnfinished(state)) return state;
-      if (action.startWithMotion && !state.motionAvailable) return state;
       const durationId = action.durationId;
       const initial = createInitialRestTestState({
         durationId,
@@ -427,7 +427,7 @@ export function restTestReducer(state, action = {}) {
         startedAt: action.startedAt || new Date().toISOString(),
         audioPlaybackPosition: Math.max(0, Number(action.audioSnapshot?.currentTime) || 0),
       });
-      return enterPosition(initial, action.startWithMotion ? MOTION_STAGE_INDEX : 0);
+      return enterPosition(initial, 0);
     }
     case "OPENING_SPEECH_COMPLETE":
       if (state.phase !== REST_TEST_PHASES.POSITIONING) return state;
@@ -449,7 +449,7 @@ export function restTestReducer(state, action = {}) {
     case "CONFIRM_POSITION":
       if (state.phase !== REST_TEST_PHASES.POSITIONING || !requiresRestTestPositionConfirmation(state)) return state;
       if (state.finishRequested) return completeRestTest(state, action.completedAt, true);
-      return { ...state, phase: REST_TEST_PHASES.ACTIVE, openingSpeechActive: false, transitionRemainingSeconds: 0 };
+      return { ...state, phase: REST_TEST_PHASES.ACTIVE, openingSpeechActive: false, transitionRemainingSeconds: 0, returningToFlat: false };
     case "SKIP_MOTION":
       if (!isRestTestUnfinished(state) || !state.motionAvailable ||
         state.stageIndex < MOTION_STAGE_INDEX || state.stageIndex >= FINAL_FLAT_INDEX) return state;
@@ -466,7 +466,13 @@ export function restTestReducer(state, action = {}) {
       const motionTried = stage.baseTarget !== "flat" &&
         (state.phase === REST_TEST_PHASES.ACTIVE || state.resumePhase === REST_TEST_PHASES.ACTIVE);
       const completedStageIds = motionTried ? [...new Set([...state.completedStageIds, stage.id])] : state.completedStageIds;
-      return enterPosition({ ...state, completedStageIds, motionSkipped: false, audioPaused: false }, movingToMotion ? MOTION_STAGE_INDEX : 0);
+      return enterPosition({
+        ...state,
+        completedStageIds,
+        motionSkipped: false,
+        returningToFlat: !movingToMotion && state.stageIndex >= MOTION_STAGE_INDEX,
+        audioPaused: false,
+      }, movingToMotion ? MOTION_STAGE_INDEX : 0);
     }
     case "MORE_TIME":
       if (state.phase !== REST_TEST_PHASES.ACTIVE) return state;
@@ -482,7 +488,7 @@ export function restTestReducer(state, action = {}) {
       const triedMotion = active && stage.baseTarget !== "flat";
       const completedStageIds = triedMotion ? [...new Set([...state.completedStageIds, stage.id])] : state.completedStageIds;
       const updated = { ...state, completedStageIds };
-      if (state.motionAvailable && state.stageIndex >= MOTION_STAGE_INDEX && !(stage.id === "final_flat" && active)) {
+      if (state.motionAvailable && (state.returningToFlat || state.stageIndex >= MOTION_STAGE_INDEX) && !(stage.id === "final_flat" && active)) {
         return { ...enterFinalFlat(updated), finishRequested: true };
       }
       return completeRestTest(updated, action.completedAt, true);

@@ -20,6 +20,8 @@ const visitKey = "walkthrough.visit";
 const sectionKey = "walkthrough.section";
 const selectedPodKey = "walkthrough.pod";
 let active = "";
+let navigationId = 0;
+let sampleConnection = null;
 
 function visitState() {
   try { return JSON.parse(sessionStorage.getItem("snooze.sessionState.v1") || "{}"); }
@@ -35,8 +37,31 @@ function welcomePath(state) {
   return state.activeJourney?.canonicalRecommendation ? "/results" : "/what-to-expect";
 }
 
-function enter(step) {
+function connectSampleVisit() {
+  const visit = sessionStorage.getItem(visitKey);
+  if (sampleConnection?.visit === visit) return sampleConnection.promise;
+  const promise = Promise.all([
+    import("/src/lib/api.js"),
+    fetch("/fixture/" + visit + "/dev/identity/check-in", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ snoozeCode: "246810", sourceSurface: "pod" }),
+    }),
+  ]).then(async ([{ activateWelcomeArrival }, response]) => {
+    if (!response.ok) throw new Error("Sample visit unavailable");
+    const { activeJourney, firstName, ...identity } = await response.json();
+    if (sessionStorage.getItem(visitKey) !== visit) return;
+    activateWelcomeArrival({ identity, activeJourney, firstName });
+  }).finally(() => {
+    if (sampleConnection?.visit === visit) sampleConnection = null;
+  });
+  sampleConnection = { visit, promise };
+  return promise;
+}
+
+async function enter(step) {
   if (!Object.hasOwn(locations, step)) return;
+  const id = ++navigationId;
   if (active === "welcome" && /^\/(?:what-to-expect|assessment|results)$/.test(frame.contentWindow?.location.pathname || "")) {
     sessionStorage.setItem("walkthrough.welcomePath", frame.contentWindow.location.pathname);
   }
@@ -62,6 +87,20 @@ function enter(step) {
   cart.hidden = step !== "checkout";
   instruction.textContent = locations[step].tip;
   frame.title = navigation.find((button) => button.dataset.step === step).textContent;
+  if (step === "pod" && !state.profileId) {
+    feedback.disabled = true;
+    instruction.textContent = "Connecting Alex’s sample visit…";
+    try {
+      await connectSampleVisit();
+      if (id !== navigationId) return;
+      instruction.textContent = locations[step].tip;
+    } catch {
+      if (id !== navigationId) return;
+      instruction.textContent = "The sample visit couldn’t connect. Select Pod iPad to try again.";
+    }
+  }
+  if (id !== navigationId) return;
+  feedback.disabled = false;
   frame.src = route;
 }
 

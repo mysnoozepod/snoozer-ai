@@ -118,8 +118,8 @@ export function useGuidedRestTest({
     () => getRestTestStageForState({ stageIndex: state.stageIndex, motionAvailable: state.motionAvailable, motionSkipped: state.motionSkipped }),
     [state.stageIndex, state.motionAvailable, state.motionSkipped]
   );
-  const stageSpeech = stage.id === "back_flat" && state.motionAvailable
-    ? "Use the remote to bring the bed to flat. Lie on your back and tell me when you’re comfortable."
+  const stageSpeech = stage.id === "back_flat" && state.returningToFlat
+    ? "Use the handheld remote to bring the bed back to flat. Then settle onto your back."
     : stage.id === "side_flat" && String(sleepPosition).toLowerCase() === "side"
       ? "Turn onto your side, the way you usually sleep. Give your shoulder and hip a moment to settle, and notice any pressure."
       : stage.speech;
@@ -370,8 +370,8 @@ export function useGuidedRestTest({
 
   useEffect(() => () => audioRef.current?.stop(), []);
 
-  const start = useCallback((durationId, { startWithMotion = false } = {}) => {
-    if (!REST_TEST_DURATIONS[durationId] || (startWithMotion && !state.motionAvailable)) return false;
+  const start = useCallback((durationId) => {
+    if (!REST_TEST_DURATIONS[durationId]) return false;
     if (startLockRef.current || isRestTestUnfinished(state)) return false;
     if (![REST_TEST_PHASES.READY, REST_TEST_PHASES.ENDED_EARLY].includes(state.phase)) return false;
     startLockRef.current = true;
@@ -383,7 +383,6 @@ export function useGuidedRestTest({
     dispatch({
       type: "BEGIN",
       durationId,
-      startWithMotion,
       startedAt,
       audioSnapshot: audioRef.current?.getSnapshot(),
     });

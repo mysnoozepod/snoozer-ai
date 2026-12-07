@@ -1,4 +1,4 @@
-import { FEEDBACK_SYNC_EVENT, getPendingRestTestFeedback } from "@/lib/restTestFeedbackSave";
+import { FEEDBACK_SYNC_EVENT, REST_TEST_VISIT_REQUIRED, getPendingRestTestFeedback } from "@/lib/restTestFeedbackSave";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -115,9 +115,6 @@ function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
       <div className="pod-trial-display">{podLabel}{mattressTitle && " · " + mattressTitle}</div>
       <h1>See how this bed feels.</h1>
       <p>Lie down in your usual sleep position. I’ll guide you from there.</p>
-      {controller.state.motionAvailable && (
-        <small>Start flat, then try the motion base with the remote.</small>
-      )}
       <button
         type="button"
         className="welcome-arrival__start pod-trial-start"
@@ -126,11 +123,6 @@ function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
       >
         Start Rest Test <ArrowRight aria-hidden="true" size={21} />
       </button>
-      {focused && controller.state.motionAvailable && (
-        <button type="button" className="pod-trial-motion-start" onClick={() => controller.start(selected, { startWithMotion: true })}>
-          Try the motion base <ArrowRight aria-hidden="true" size={18} />
-        </button>
-      )}
       <div className="pod-trial-duration">
         <span>{selected === "quick" ? "7 minutes" : "15 minutes"}</span>
         <button type="button" aria-expanded={choosing} aria-controls="rest-test-duration-options" onClick={() => setChoosing(!choosing)}>
@@ -207,6 +199,11 @@ function ActiveRestTest({ controller, physicalControl, focused, sleepPosition })
   const seconds = state.stageRemainingSeconds;
   const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   const positioningCopy = getRestTestPositioningCopy({ stage, physicalControl });
+  const positionInstruction = stage.id === "zero_gravity"
+    ? "The head rises first, then the legs. Try Zero Gravity with the handheld remote."
+    : stage.id === "back_flat" && state.returningToFlat
+      ? "Use the handheld remote to bring the bed back to flat. Then settle onto your back."
+      : positioningCopy.instruction;
   const isActive = state.phase === REST_TEST_PHASES.ACTIVE;
   const title = stage.id === "zero_gravity" ? (isPositioning ? "See Zero Gravity in motion" : "Now it’s your turn")
     : stage.id === "snore" ? "Try the Snore preset"
@@ -249,7 +246,7 @@ function ActiveRestTest({ controller, physicalControl, focused, sleepPosition })
           ) : isPositioning ? (
             <>
               <p data-rest-test-control-mode={state.motionAvailable ? positioningCopy.mode : undefined}>
-                {stage.id === "zero_gravity" ? "Watch how the head and knees rise together. Then use the remote to select Zero Gravity." : positioningCopy.instruction}
+                {positionInstruction}
               </p>
               <small>
                 {controller.requiresPositionConfirmation ? "When you’re settled, tap I’m in position."
@@ -408,6 +405,7 @@ function RestTestCompletion({
   const saved = saveStatus === "saved";
   const failed = saveStatus === "failed";
   const pending = saveStatus === "pending";
+  const needsVisit = saveStatus === "visit-required";
   const { startedAt, completedAt, completedStageIds, motionAvailable, observations, ratings } = controller.state;
 
   useEffect(() => {
@@ -439,7 +437,7 @@ function RestTestCompletion({
       await controller.saveFeedback({ favorite, narrate: !focused });
       setSaveStatus("saved");
     } catch (error) {
-      setSaveStatus(error?.pending ? "pending" : "failed");
+      setSaveStatus(error?.code === REST_TEST_VISIT_REQUIRED ? "visit-required" : error?.pending ? "pending" : "failed");
     }
   }
 
@@ -485,10 +483,11 @@ function RestTestCompletion({
             {saving && <p role="status">Saving your preferences…</p>}
             {pending && <p role="status">Your preferences are on this iPad and waiting to sync.</p>}
             {failed && <p role="alert">Couldn’t save your preferences. Your choices are still here.</p>}
+            {needsVisit && <p role="alert">Choose Continue with Snooze Code at the top to connect your visit. Your choices are still here.</p>}
             {saved && <p role="status">Preferences saved.</p>}
             <div className="pod-rest-preferences__actions">
               <button type="button" data-testid="rest-save-feedback" disabled={!hasPreferences || saving} onClick={() => void save()}>
-                {failed || pending ? "Try saving again" : "Save my preferences"}
+                {failed || pending || needsVisit ? "Try saving again" : "Save my preferences"}
               </button>
               <button type="button" data-testid="rest-save-favorite" aria-pressed={favorite} disabled={saving} onClick={() => setFavorite(!favorite)}>
                 <Star size={17} aria-hidden="true" /> {favorite ? "Favorite selected" : "Mark as favorite"}

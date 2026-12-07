@@ -100,7 +100,7 @@
 @media (min-width: 700px) {
   .pod-trial-shell:has(.journey-ask-panel) .pod-trial-stage { align-items: start; padding-top: clamp(18px, 6vh, 58px); }
   .pod-trial-shell:has(.journey-ask-panel) .pod-trial-pose { height: min(31vh, 220px); }
-  .pod-trial-shell:has(.journey-ask-panel) .rest-motion-figure { min-height: 0; max-height: 226px; padding: 12px 18px; }
+  .pod-trial-shell:has(.journey-ask-panel) .rest-motion-figure { min-height: 0; padding: 12px 18px; }
 }
 
 @media (max-width: 420px) {
