@@ -193,6 +193,33 @@ function testInterjectionAndCompletion() {
   assert.deepEqual(state.completedStageIds, EXPECTED_STAGE_IDS);
 }
 
+function testDirectMotionAndSectionNavigation() {
+  let state = createInitialRestTestState();
+  state = reduce(state, "BEGIN", { durationId: "quick", startWithMotion: true });
+  assert.equal(getRestTestStageForState(state).id, "zero_gravity");
+  assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
+  assert.equal(requiresRestTestPositionConfirmation(state), true);
+  assert.deepEqual(state.completedStageIds, []);
+  state = reduce(state, "CONFIRM_POSITION");
+  state = reduce(state, "CHANGE_SECTION", { section: "mattress" });
+  assert.equal(getRestTestStageForState(state).id, "back_flat");
+  assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
+  assert.equal(requiresRestTestPositionConfirmation(state), true);
+  assert.deepEqual(state.completedStageIds, ["zero_gravity"]);
+  state = reduce(state, "CHANGE_SECTION", { section: "motion" });
+  assert.equal(getRestTestStageForState(state).id, "zero_gravity");
+  assert.deepEqual(state.completedStageIds, ["zero_gravity"]);
+
+  const mattressOnly = createInitialRestTestState({ motionAvailable: false });
+  assert.equal(reduce(mattressOnly, "BEGIN", { durationId: "quick", startWithMotion: true }), mattressOnly);
+  let motionOnly = reduce(createInitialRestTestState(), "BEGIN", { durationId: "quick", startWithMotion: true });
+  while (motionOnly.phase !== REST_TEST_PHASES.COMPLETED) {
+    motionOnly = reduce(motionOnly, motionOnly.phase === REST_TEST_PHASES.POSITIONING ? "CONFIRM_POSITION" : "NEXT_STAGE");
+  }
+  assert.equal(motionOnly.completionStatus, "incomplete");
+  assert.equal(motionOnly.completedStageIds.includes("back_flat"), false);
+}
+
 function testShopperControlsAndLegacyRestore() {
   let state = createInitialRestTestState({
     durationId: "quick", startedAt: "2026-11-27T10:00:00.000Z",
@@ -367,6 +394,7 @@ testFeedbackContract();
 testDirectStartAndAutomaticTransitions();
 testPauseResumeRestartAndEarlyExit();
 testInterjectionAndCompletion();
+testDirectMotionAndSectionNavigation();
 testShopperControlsAndLegacyRestore();
 testFailuresAndSafeRestore();
 testPhysicalControlCopyUsesActualCapability();

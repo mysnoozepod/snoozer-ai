@@ -370,8 +370,8 @@ export function useGuidedRestTest({
 
   useEffect(() => () => audioRef.current?.stop(), []);
 
-  const start = useCallback((durationId) => {
-    if (!REST_TEST_DURATIONS[durationId]) return false;
+  const start = useCallback((durationId, { startWithMotion = false } = {}) => {
+    if (!REST_TEST_DURATIONS[durationId] || (startWithMotion && !state.motionAvailable)) return false;
     if (startLockRef.current || isRestTestUnfinished(state)) return false;
     if (![REST_TEST_PHASES.READY, REST_TEST_PHASES.ENDED_EARLY].includes(state.phase)) return false;
     startLockRef.current = true;
@@ -383,6 +383,7 @@ export function useGuidedRestTest({
     dispatch({
       type: "BEGIN",
       durationId,
+      startWithMotion,
       startedAt,
       audioSnapshot: audioRef.current?.getSnapshot(),
     });
@@ -453,6 +454,10 @@ export function useGuidedRestTest({
   }, [speakPod, state.stageIndex, state.startedAt]);
   const moreTime = useCallback(() => dispatch({ type: "MORE_TIME" }), []);
   const nextStage = useCallback(() => dispatch({ type: "NEXT_STAGE" }), []);
+  const changeSection = useCallback((section) => {
+    if ([REST_TEST_PHASES.PAUSED, REST_TEST_PHASES.BASE_FAILURE].includes(state.phase)) audioRef.current?.resume();
+    dispatch({ type: "CHANGE_SECTION", section });
+  }, [state.phase]);
   const finishGuide = useCallback(() => dispatch({ type: "FINISH_GUIDE" }), []);
   const toggleObservation = useCallback((value) => dispatch({ type: "TOGGLE_OBSERVATION", value }), []);
   const confirmPosition = useCallback(() => dispatch({ type: "CONFIRM_POSITION" }), []);
@@ -501,6 +506,7 @@ export function useGuidedRestTest({
     endEarly,
     moreTime,
     nextStage,
+    changeSection,
     finishGuide,
     toggleObservation,
     reportBaseFailure,

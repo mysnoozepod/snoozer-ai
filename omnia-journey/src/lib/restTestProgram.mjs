@@ -360,18 +360,11 @@ function enterFinalFlat(state, { skipped = false } = {}) {
   };
 }
 
-function advanceRestTest(state, completedAt) {
-  const stage = getRestTestStage(state.stageIndex);
-  const completedStageIds = Array.from(new Set([...state.completedStageIds, stage.id]));
-  const updated = { ...state, completedStageIds };
-  if (state.stageIndex === FINAL_FLAT_INDEX) {
-    return completeRestTest(updated, completedAt);
-  }
-  const stageIndex = state.stageIndex + 1;
-  if (!state.motionAvailable && stageIndex === MOTION_STAGE_INDEX) return enterFinalFlat(updated);
+function enterPosition(state, stageIndex) {
   return {
-    ...updated,
+    ...state,
     phase: REST_TEST_PHASES.POSITIONING,
+    resumePhase: null,
     stageIndex,
     openingSpeechActive: false,
     stageRemainingSeconds: getStageDuration(state.durationId, stageIndex),
@@ -379,6 +372,21 @@ function advanceRestTest(state, completedAt) {
     transitionRemainingSeconds: getRestTestTransitionSeconds(stageIndex),
     activeTrackId: "jazz",
   };
+}
+
+function advanceRestTest(state, completedAt) {
+  const stage = getRestTestStage(state.stageIndex);
+  const completedStageIds = Array.from(new Set([...state.completedStageIds, stage.id]));
+  const updated = { ...state, completedStageIds };
+  if (state.stageIndex === FINAL_FLAT_INDEX) {
+    const skippedMattressTrial = REST_TEST_STAGES.some((position) =>
+      position.baseTarget === "flat" && !completedStageIds.includes(position.id)
+    );
+    return completeRestTest(updated, completedAt, skippedMattressTrial);
+  }
+  const stageIndex = state.stageIndex + 1;
+  if (!state.motionAvailable && stageIndex === MOTION_STAGE_INDEX) return enterFinalFlat(updated);
+  return enterPosition(updated, stageIndex);
 }
 
 function completeRestTest(state, completedAt, early = false) {
@@ -409,17 +417,17 @@ export function restTestReducer(state, action = {}) {
     case "BEGIN": {
       if (!REST_TEST_DURATIONS[action.durationId]) return state;
       if (isRestTestUnfinished(state)) return state;
+      if (action.startWithMotion && !state.motionAvailable) return state;
       const durationId = action.durationId;
-      return {
-        ...createInitialRestTestState({ durationId, motionAvailable: state.motionAvailable }),
-        phase: REST_TEST_PHASES.POSITIONING,
+      const initial = createInitialRestTestState({
+        durationId,
+        motionAvailable: state.motionAvailable,
         completionStatus: "in_progress",
-        startedAt: action.startedAt || new Date().toISOString(),
         audioPaused: false,
-        activeTrackId: "jazz",
+        startedAt: action.startedAt || new Date().toISOString(),
         audioPlaybackPosition: Math.max(0, Number(action.audioSnapshot?.currentTime) || 0),
-        transitionRemainingSeconds: getRestTestTransitionSeconds(0),
-      };
+      });
+      return enterPosition(initial, action.startWithMotion ? MOTION_STAGE_INDEX : 0);
     }
     case "OPENING_SPEECH_COMPLETE":
       if (state.phase !== REST_TEST_PHASES.POSITIONING) return state;
@@ -448,6 +456,18 @@ export function restTestReducer(state, action = {}) {
       return enterFinalFlat(state.phase === REST_TEST_PHASES.ACTIVE
         ? { ...state, completedStageIds: [...new Set([...state.completedStageIds, getRestTestStage(state.stageIndex).id])] }
         : state, { skipped: true });
+    case "CHANGE_SECTION": {
+      if (!isRestTestUnfinished(state) || state.finishRequested || !state.motionAvailable ||
+          !["mattress", "motion"].includes(action.section)) return state;
+      const movingToMotion = action.section === "motion";
+      const isMotionSection = state.stageIndex >= MOTION_STAGE_INDEX && !state.motionSkipped;
+      if (movingToMotion ? isMotionSection : state.stageIndex === 0) return state;
+      const stage = getRestTestStage(state.stageIndex);
+      const motionTried = stage.baseTarget !== "flat" &&
+        (state.phase === REST_TEST_PHASES.ACTIVE || state.resumePhase === REST_TEST_PHASES.ACTIVE);
+      const completedStageIds = motionTried ? [...new Set([...state.completedStageIds, stage.id])] : state.completedStageIds;
+      return enterPosition({ ...state, completedStageIds, motionSkipped: false, audioPaused: false }, movingToMotion ? MOTION_STAGE_INDEX : 0);
+    }
     case "MORE_TIME":
       if (state.phase !== REST_TEST_PHASES.ACTIVE) return state;
       return { ...state, stageRemainingSeconds: state.stageRemainingSeconds + 30 };

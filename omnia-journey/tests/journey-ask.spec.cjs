@@ -100,6 +100,45 @@ test("the Pod nudge waits sixty idle seconds, never opens the panel, and offers 
   await expect(panel.getByRole("button", { name: /Zero Gravity|skip motion/i })).toHaveCount(0);
 });
 
+test("motion is available immediately and the full Snoozer pose fits a short desktop window", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/walkthrough");
+  const { frame } = journeyScreen(page);
+  await checkIn(frame);
+  await page.getByRole("button", { name: "2 · Pod iPad" }).click();
+  await page.getByLabel("Choose a SnoozePod").selectOption("3");
+  await frame.getByRole("button", { name: "Try the motion base" }).click();
+  await expect(frame.getByRole("heading", { name: "See Zero Gravity in motion" })).toBeVisible();
+  await expect(frame.getByRole("button", { name: "I’m in position" })).toBeVisible();
+  await frame.getByRole("button", { name: "Mattress", exact: true }).click();
+  const pose = frame.getByTestId("rest-test-pose");
+  await expect(pose).toBeVisible();
+  await expect(pose).toHaveAttribute("data-rest-test-pose-stage", "back_flat");
+  await expect(frame.getByRole("button", { name: "I’m in position" })).toBeVisible();
+
+  await page.locator("iframe").evaluate((iframe) => {
+    Object.assign(iframe.style, { width: "1280px", height: "530px", transform: "none" });
+  });
+  const bounds = await pose.evaluate(async (image) => {
+    await image.decode();
+    const outer = image.parentElement.getBoundingClientRect();
+    const inner = image.getBoundingClientRect();
+    return { clipped: inner.bottom > outer.bottom + 1 || inner.top < outer.top - 1 || inner.width > outer.width + 1, fit: getComputedStyle(image).objectFit };
+  });
+  expect(bounds).toEqual({ clipped: false, fit: "contain" });
+
+  await frame.getByRole("button", { name: "Motion base", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "See Zero Gravity in motion" })).toBeVisible();
+  await frame.getByRole("button", { name: "Preferences", exact: true }).click();
+  await expect(frame.getByRole("button", { name: "I’m flat" })).toBeVisible();
+  await frame.getByRole("button", { name: "I’m flat" }).click();
+  await expect(frame.getByRole("heading", { name: "How did this bed feel?" })).toBeVisible();
+
+  await page.getByLabel("Choose a SnoozePod").selectOption("6");
+  await expect(frame.getByRole("button", { name: "Start Rest Test" })).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Try the motion base" })).toHaveCount(0);
+});
+
 test("a station reset clears an unread nudge for the next shopper", async ({ page }) => {
   await page.clock.install();
   await page.goto("/walkthrough");

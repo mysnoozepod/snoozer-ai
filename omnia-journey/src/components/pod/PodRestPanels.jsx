@@ -126,6 +126,11 @@ function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
       >
         Start Rest Test <ArrowRight aria-hidden="true" size={21} />
       </button>
+      {focused && controller.state.motionAvailable && (
+        <button type="button" className="pod-trial-motion-start" onClick={() => controller.start(selected, { startWithMotion: true })}>
+          Try the motion base <ArrowRight aria-hidden="true" size={18} />
+        </button>
+      )}
       <div className="pod-trial-duration">
         <span>{selected === "quick" ? "7 minutes" : "15 minutes"}</span>
         <button type="button" aria-expanded={choosing} aria-controls="rest-test-duration-options" onClick={() => setChoosing(!choosing)}>
@@ -144,15 +149,18 @@ function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
   );
 }
 
-function RestTestProgress({ motionAvailable, current }) {
+function RestTestProgress({ motionAvailable, current, controls }) {
   const steps = motionAvailable ? ["Mattress", "Motion base", "Preferences"] : ["Mattress", "Preferences"];
   const currentIndex = steps.indexOf(current);
   return (
     <ol className="pod-trial-progress" aria-label="Rest Test progress">
       {steps.map((step, index) => (
         <li key={step} aria-current={index === currentIndex ? "step" : undefined}>
-          {index < currentIndex && <Check size={16} aria-hidden="true" />}
-          {step}
+          {index !== currentIndex && controls?.[step] ? (
+            <button type="button" onClick={controls[step]}>{step}</button>
+          ) : (
+            <>{index < currentIndex && <Check size={16} aria-hidden="true" />}{step}</>
+          )}
         </li>
       ))}
     </ol>
@@ -224,7 +232,12 @@ function ActiveRestTest({ controller, physicalControl, focused, sleepPosition })
       data-rest-test-audio-present={controller.audioSnapshot?.hasAudio ? "true" : "false"}
       className={focused ? "pod-trial-active" : "pod-trial-active pod-trial-active--lab"}
     >
-      <RestTestProgress motionAvailable={state.motionAvailable && !state.motionSkipped} current={inMotionStep ? "Motion base" : "Mattress"} />
+      <RestTestProgress motionAvailable={state.motionAvailable} current={inMotionStep ? "Motion base" : "Mattress"}
+        controls={focused && !isBaseFailure && !state.finishRequested ? {
+          Mattress: () => controller.changeSection("mattress"),
+          "Motion base": () => controller.changeSection("motion"),
+          Preferences: controller.finishGuide,
+        } : undefined} />
       <div className="pod-trial-stage">
         {state.motionAvailable && (motionPosition || stage.id === "final_flat")
           ? <RestMotionVisual key={stage.id} stageId={stage.id} paused={isPaused} />

@@ -1568,6 +1568,20 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
 .pod-trial-entry p { max-width: 57ch; margin: 0; color: #283d61; font-size: clamp(.96rem, 1.75vw, 1.23rem); line-height: 1.4; }
 .pod-trial-entry small { color: #485a77; font-size: clamp(.82rem, 1.2vw, .97rem); }
 .pod-trial-start { width: min(100%, 430px); min-height: 52px; margin-top: 3px; justify-content: center; text-transform: none; }
+.pod-trial-motion-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 430px);
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid #c1ccea;
+  border-radius: 13px;
+  background: #fff;
+  color: #2639a1;
+  font-weight: 750;
+}
 .pod-trial-duration { display: flex; align-items: center; gap: 14px; font-size: .93rem; font-weight: 650; }
 .pod-trial-duration button { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; color: #253aa4; }
 .pod-trial-duration-options:not([hidden]) { display: flex; gap: 10px; }
@@ -1596,8 +1610,25 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
 .pod-trial-stage p { max-width: 39ch; margin: 10px 0 0; font-size: clamp(.95rem, 1.8vw, 1.27rem); line-height: 1.35; color: #283d61; }
 .pod-trial-stage small { display: block; margin: 8px 0 0; color: #334567; font-size: .93rem; line-height: 1.3; }
 .pod-trial-time { font-variant-numeric: tabular-nums; }
-.pod-trial-pose { display: grid; align-items: center; height: min(50vh, 470px); min-height: 130px; overflow: hidden; border-radius: 25px; background: #eee7f8; }
-.pod-trial-pose img { height: 100%; max-height: 100%; width: 100%; object-fit: contain; }
+.pod-trial-pose {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(50vh, 470px);
+  min-height: 130px;
+  overflow: hidden;
+  border-radius: 25px;
+  background: #f8f7fb;
+}
+.pod-trial-pose > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  object-fit: contain;
+}
 .pod-trial-active--lab .pod-trial-stage h2 { font-size: clamp(1.55rem, 3vw, 2.05rem); }
 .pod-trial-active--lab .pod-trial-pose { height: min(34vh, 270px); }
 .pod-trial-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
@@ -1616,6 +1647,17 @@ html[data-snooze-standalone] .showroom-app-shell :is(input, textarea) {
 .pod-trial-controls button.pod-trial-action { background: #2639b7; border-color: #2639b7; color: #fff; }
 .pod-trial-progress { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pod-trial-progress li { display: inline-flex; align-items: center; gap: 5px; padding: 5px 13px; color: #344969; font-size: clamp(.84rem, 1.4vw, 1rem); font-weight: 730; }
+.pod-trial-progress li:has(> button) { padding: 0; }
+.pod-trial-progress button {
+  min-height: 44px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: #2639a1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pod-trial-progress :is(button, .pod-trial-motion-start):focus-visible,
+.pod-trial-motion-start:focus-visible { outline: 3px solid #3864eb; outline-offset: 2px; }
 .pod-trial-progress [aria-current=step] { border-radius: 999px; color: #fff; background: #2639b7; }
 .pod-trial-feedback { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .pod-trial-feedback .pod-trial-progress { margin-bottom: 10px; }
