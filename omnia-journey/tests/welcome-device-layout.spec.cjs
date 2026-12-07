@@ -872,7 +872,8 @@ test("Results presents deterministic shared-sleep guidance without changing the 
   await expect(page.getByText("Next To Try", { exact: true })).toHaveCount(0);
   await expect(page.getByText("View pod", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Also available to test", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ask Snoozer" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask Snoozer" })).toHaveCount(1);
+  await expect(page.getByTestId("persistent-human-assistance").getByRole("button", { name: "Ask Snoozer" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Talk to Human" })).toHaveCount(0);
 
   const rankedPodLabels = page.locator("[data-results-content]").getByRole("heading", { name: /^SnoozePod\s*\d+$/ });
