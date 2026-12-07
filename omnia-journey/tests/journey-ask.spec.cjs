@@ -100,6 +100,20 @@ test("the Pod nudge waits sixty idle seconds, never opens the panel, and offers 
   await expect(panel.getByRole("button", { name: /Zero Gravity|skip motion/i })).toHaveCount(0);
 });
 
+test("a station reset clears an unread nudge for the next shopper", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/walkthrough");
+  const { frame, ask, panel } = journeyScreen(page);
+  await frame.getByRole("heading", { name: "Welcome To MySnoozePod!" }).click();
+  await page.clock.fastForward(61_000);
+  await expect(ask).toHaveAttribute("data-ask-nudge", "true");
+  await ask.evaluate(() => window.dispatchEvent(new Event("snooze:station-reset")));
+  await expect(ask).not.toHaveAttribute("data-ask-nudge", "true");
+  await page.clock.fastForward(61_000);
+  await expect(panel).toHaveCount(0);
+  await expect(ask).not.toHaveAttribute("data-ask-nudge", "true");
+});
+
 test("the chime plays once, with a quiet visual nudge at later stations", async ({ page }) => {
   await page.clock.install();
   await page.addInitScript(() => {

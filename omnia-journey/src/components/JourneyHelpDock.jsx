@@ -30,6 +30,7 @@ export default function JourneyHelpDock({ children, restTest, compact = false })
   const online = useConnection();
   const { muted, voiceState, say, noteUserInteraction } = useShowroomHud();
   const journey = ready && profileId ? activeJourney : null;
+  const [resetEpoch, setResetEpoch] = useState(0);
   const visitKey = journey?.journeyId || profileId || "guest";
   const scope = visitKey + ":" + pathname;
   const podId = restTest?.podId;
@@ -45,7 +46,8 @@ export default function JourneyHelpDock({ children, restTest, compact = false })
   const closeButton = useRef(null);
   const scrollRegion = useRef(null);
   const { ready: nudge, acknowledge } = useJourneyAskNudge({
-    scope, visitKey,
+    scope: scope + ":" + resetEpoch,
+    visitKey: visitKey === "guest" ? visitKey + ":" + resetEpoch : visitKey,
     enabled: Boolean(questions.length && !guarded && online),
     hasVisit: Boolean(journey),
     composing: open,
@@ -62,11 +64,15 @@ export default function JourneyHelpDock({ children, restTest, compact = false })
       setPending(false);
       setFailure(null);
     };
+    const resetStation = () => {
+      reset();
+      setResetEpoch((current) => current + 1);
+    };
     reset();
-    window.addEventListener(STATION_RESET_EVENT, reset);
+    window.addEventListener(STATION_RESET_EVENT, resetStation);
     return () => {
       request.current = null;
-      window.removeEventListener(STATION_RESET_EVENT, reset);
+      window.removeEventListener(STATION_RESET_EVENT, resetStation);
     };
   }, [scope]);
 
