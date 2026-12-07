@@ -11,7 +11,7 @@ const {
 } = require("../services/shopify");
 const { getSleepEssentialsCatalog } = require("../services/sleepEssentialsCatalog");
 const { getShowroomCommerceCatalog } = require("../services/showroomCommerceCatalog");
-const { productFor, variantFor, assessVariantPair } = require("../shared/merchandising.mjs");
+const { showroomCartIssue } = require("../services/showroomProductTruth");
 const shopperCart = require("../services/shopperCart");
 
 // ─────────────────────────────────────────────────────────────
@@ -317,25 +317,8 @@ function normalizeLinesFromBody(body = {}) {
     };
   }
 
-  const known = normalized.flatMap((line) => {
-    const variant = variantFor(line.merchandiseId);
-    const product = productFor(variant?.productGid);
-    return product ? [{ line, variant, product }] : [];
-  });
-  if (known.some(({ product }) => product.merchandising.configurationReadiness === "PENDING_VENDOR_CONFIGURATION_MAP")) {
-    return { lines: null, error: "The exact per-side comfort order configuration still needs showroom verification." };
-  }
-  const mattresses = known.filter(({ product }) => product.category === "mattress");
-  const bases = known.filter(({ product }) => product.category === "adjustable_base");
-  if (mattresses.length === 1 && bases.length === 1) {
-    const mattress = mattresses[0];
-    const base = bases[0];
-    if (assessVariantPair(mattress.variant, base.variant) !== "pass_exact_variant_geometry_and_size" ||
-      mattress.line.quantity !== base.line.quantity) {
-      return { lines: null, error: "The selected mattress and motion-base variants do not form a verified configuration." };
-    }
-  }
-  return { lines: normalized, error: null };
+  const issue = showroomCartIssue(normalized);
+  return issue ? { lines: null, error: issue } : { lines: normalized, error: null };
 }
 
 function json(statusCode, payload, extraHeaders = {}) {

@@ -216,7 +216,7 @@ async function testVariantEditKeepsExistingLineAndQuantity() {
     customerProfileService: { upsertCustomerProfile: async () => ({}) },
     shopify: {
       getCart: async () => ({ id: cartId, lines: { nodes: [line] } }),
-      fetchProduct: async () => ({ product: { id: product.productGid, variants: [
+      fetchProduct: async () => ({ product: { id: product.productGid, handle: product.handle, variants: [
         { id: next.variantGid, available: true, selectedOptions: [{ name: "Size", value: "Queen" }] },
       ] } }),
       updateCartLines: async (input) => { mutations.push(input); return { id: cartId }; },

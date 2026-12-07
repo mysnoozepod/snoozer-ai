@@ -1,6 +1,7 @@
 const { resolveRewardsIdentity } = require("./rewards/identity");
 const customerProfile = require("./customerProfile");
 const shopify = require("./shopify");
+const { showroomCartIssue, inspectShopifyVariant, isFittedBedding } = require("./showroomProductTruth");
 const { productFor, variantFor, assessVariantPair } = require("../shared/merchandising.mjs");
 
 const SHOPPER_CORRELATION_ATTRIBUTE_KEYS = Object.freeze({
@@ -115,6 +116,14 @@ async function prepareShopperCheckout(event, options = {}) {
   const client = options.shopify || shopify;
   const attributes = buildShopperCorrelationAttributes(identity);
   const cart = await client.updateCartAttributes({ cartId, attributes });
+  if (cart?.lines?.pageInfo?.hasNextPage) {
+    throw Object.assign(new Error("A showroom specialist can help verify this cart before checkout."), {
+      code: "SHOPPER_CART_CONFIGURATION_HELD", statusCode: 409,
+    });
+  }
+  const lines = cart?.lines?.nodes || cart?.lines?.edges?.map((edge) => edge.node) || [];
+  const issue = showroomCartIssue(lines, { shopifyCart: true });
+  if (issue) throw Object.assign(new Error(issue), { code: "SHOPPER_CART_CONFIGURATION_HELD", statusCode: 409 });
   await persistCart(identity, cart, options);
   return cartResponse(identity, cart, {
     restored: true,
@@ -265,6 +274,10 @@ async function changeShopperCartLineVariant(event, { lineId, merchandiseId, expe
   }
   const isMattress = definition?.category === "mattress";
   const isBase = definition?.category === "adjustable_base";
+  const fittedBedding = isFittedBedding(definition);
+  if ((isMattress || isBase || fittedBedding) && inspectShopifyVariant(definition, merchandiseId, product).status !== "available") {
+    throw fail("This product option needs verification before checkout.", "SHOPPER_CART_VARIANT_UNAVAILABLE");
+  }
   if (isMattress || isBase) {
     const pairedCategory = isMattress ? "adjustable_base" : "mattress";
     const pairedLines = lines.filter((entry) => productFor(entry?.merchandise?.product?.handle)?.category === pairedCategory);
@@ -274,6 +287,12 @@ async function changeShopperCartLineVariant(event, { lineId, merchandiseId, expe
     if (pairedLines.length && (pairedLines.length !== 1 || pairedLines[0].quantity !== line.quantity || status !== "pass_exact_variant_geometry_and_size")) {
       throw fail("This option doesn’t match the mattress and base in your cart. Ask a showroom specialist to change the pair.", "SHOPPER_CART_PAIR_MISMATCH");
     }
+  }
+
+  if (isMattress || fittedBedding) {
+    const projected = lines.map((entry) => ({ merchandiseId: entry.id === lineId ? merchandiseId : entry.merchandise?.id, quantity: entry.quantity }));
+    const issue = showroomCartIssue(projected);
+    if (issue) throw fail(issue, "SHOPPER_CART_PAIR_MISMATCH");
   }
 
   const selections = new Map(variant.selectedOptions?.map(({ name, value }) => [name.toLowerCase(), value]));

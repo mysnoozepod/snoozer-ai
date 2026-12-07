@@ -5,6 +5,7 @@ const { loadTrustedAdvisorFactPack } = require("./askSnoozerAdvisorFactPack");
 const { resolveAskSnoozerPolicyTruth } = require("./askSnoozerPolicy");
 const { quoteConfiguration } = require("./askSnoozerConfigurationQuote");
 const shopperCart = require("./shopperCart");
+const { fittedBeddingTruth } = require("./showroomProductTruth");
 const { websiteProductCard } = require("./askSnoozerWebsiteAssessment");
 
 const CONVERSATION_TOOL_CONTRACTS = Object.freeze({
@@ -462,10 +463,15 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
       const productCard = deps.websiteAssessment ? websiteProductCard : buildProductCardTruth;
       data = {
         source: "shopify_storefront",
-        products: items.map((product) => productCard(product, {
-          activeSize: clean(args.size),
-          motionType: clean(args.motionKey || "standard"),
-        })),
+        products: items.map((product) => {
+          const card = productCard(product, {
+            activeSize: clean(args.size),
+            motionType: clean(args.motionKey || "standard"),
+          });
+          const fittedSize = configurationSize(args.size, args.motionKey);
+          const fittedBedding = !deps.websiteAssessment && fittedBeddingTruth(product, fittedSize);
+          return fittedBedding ? { ...card, fittedBedding } : card;
+        }),
         missingHandles: handles.filter((handle) => !items.some((item) => clean(item?.handle).toLowerCase() === handle)),
       };
     } else if (name === "quote_configuration") {

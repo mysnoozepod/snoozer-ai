@@ -3,6 +3,7 @@
 const { loadShowroomManifest } = require("./showroomManifest");
 const { productFor, essentialsCategory } = require("../shared/merchandising.mjs");
 const shopify = require("./shopify");
+const { reconcileShowroomDisplays } = require("./showroomProductTruth");
 
 const ESSENTIAL_CATEGORY_MAP = Object.freeze({
   pillows: { id: "pillows", label: "Pillows" },
@@ -102,6 +103,7 @@ async function getShowroomCommerceCatalog(_input = {}, options = {}) {
   return {
     catalogVersion: clean(core.version) || "showroom",
     source: "shopify",
+    ...(!options.categoryIds?.length ? { displayConfigurations: reconcileShowroomDisplays(products) } : {}),
     categories: categories.map((category) => ({
       id: category.id,
       label: category.label,

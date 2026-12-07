@@ -311,6 +311,8 @@ function buildCoreInstructions(websiteAssessment) {
     "Do not discard an existing recommendation only because price matters. Explain its verified fit and price, compare verified lower-cost tradeoffs, and ask one budget clarification only when it would materially narrow the choice.",
     "A hypothetical dollar amount is not an approved budget and must not change preference state. Price no longer being an issue removes the active budget preference.",
     "Prepared evidence is already verified for this turn. Cite its tool and do not call get_product_facts again for the same handles unless a required fact is absent.",
+    "Keep the configured showroom display, live Shopify component availability, and exact order readiness distinct. For a quote hold, explain the recorded blocker. An available size variant does not verify per-side comfort fulfillment.",
+    "For sheets and protectors, use get_live_commerce with the exact mattress size and split geometry. Its fittedBedding result verifies matching options even when several colors fit. Only list available matching options. Use no_verified_fit or unverified as reported. Frame this as verified sizing. Do not give an exact bedding price unless the specific variant price can be grounded.",
     "A prepared quote_configuration result is authoritative for that exact mattress, base, size, motion, compatibility, line prices, and subtotal; do not request the same quote again. If it is incompatible, explain its verified reason without naming a replacement product unless separate prepared evidence grounds that replacement.",
     "If prepared get_product_facts evidence lists a handle in missingHandles, its optional curated product document is unavailable. Do not repeat the same facts call; use other verified evidence and state the limitation when relevant.",
     "Never invent a product, handle, fact, price, variant, availability state, policy, assessment, recommendation, quote, or commitment.",
@@ -360,6 +362,7 @@ function toolOutputForModel(result) {
     availabilityResolved: product?.availabilityResolved === true,
     available: product?.available ?? null,
     ...(Array.isArray(product?.offeredSizes) ? { offeredSizes: product.offeredSizes, pricingReason: product.pricingReason } : {}),
+    ...(product?.fittedBedding ? { fittedBedding: product.fittedBedding } : {}),
   });
   const compactProduct = (item = {}) => ({
     handle: item?.handle || item?.commerce?.handle || null,

@@ -1,4 +1,5 @@
 const { loadShowroomManifest } = require("./showroomManifest");
+const { inspectShopifyVariant } = require("./showroomProductTruth");
 const { savedComfortSelection } = require("../shared/sessionGuidance.mjs");
 const { configurationSize, motionBasesFor, productFor, setupGeometry, geometryForVariant } = require("../shared/merchandising.mjs");
 const {
@@ -211,16 +212,27 @@ async function quoteConfiguration({
 
   const handles = unique([normalizedMattress, normalizedBase]);
   let fetched = [];
+  let shopifyVerified = false;
   try {
     const result = typeof fetchProductsByHandles === "function"
       ? await fetchProductsByHandles({ handles, lite: false })
       : null;
-    fetched = Array.isArray(result?.items) ? result.items : [];
+    shopifyVerified = Array.isArray(result?.items);
+    fetched = shopifyVerified ? result.items : [];
   } catch {
     fetched = [];
   }
   const byHandle = new Map(fetched.map((product) => [clean(product?.handle).toLowerCase(), product]));
   const setupSize = setupSizeForSelection(size);
+  const exactSize = configurationSize(size, normalizedMotion);
+  const componentChecks = handles.flatMap((handle) => {
+    const definition = productFor(handle);
+    if (!definition) return [];
+    const option = definition.variants.find((variant) => variant.size?.toLowerCase() === exactSize.toLowerCase() &&
+      geometryForVariant(variant) === setupGeometry(exactSize));
+    const { status } = inspectShopifyVariant(definition, option?.variantGid, byHandle.get(handle));
+    return [{ handle, status }];
+  });
   const items = [];
   const mattress = buildQuoteProduct(byHandle.get(normalizedMattress), {
     size: clean(size), setupSize, motionKey: normalizedMotion, category: "mattress", manifest,
@@ -239,6 +251,8 @@ async function quoteConfiguration({
   return {
     version: CONFIGURATION_QUOTE_VERSION,
     configurationContractVersion: COMMERCE_CONFIGURATION_VERSION,
+    liveCommerceStatus: shopifyVerified ? "shopify_responded" : "shopify_unverified",
+    ...(componentChecks.length ? { componentChecks } : {}),
     status: ok ? "complete" : "partial",
     ok,
     size: clean(size),

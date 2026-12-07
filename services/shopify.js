@@ -500,6 +500,7 @@ const CART_FIELDS = `
     applicable
   }
   lines(first: 50) {
+    pageInfo { hasNextPage }
     edges {
       node {
         id
