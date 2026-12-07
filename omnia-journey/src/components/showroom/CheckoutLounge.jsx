@@ -151,14 +151,18 @@ export default function CheckoutLounge({
           {items.length ? items.map((item) => {
             const id = item.lineId || item.id;
             const editing = editId === id;
+            const lineTotal = money({ amount: item.unitPrice * item.quantity, currencyCode: pricing?.subtotal?.currencyCode });
             return (
               <article className="checkout-lounge__line" key={id} data-cart-line={id}>
                 <Thumbnail src={item.imageUrl || productPhoto(products.find((entry) => entry.handle === item.handle))} />
                 <div>
                   <h3>{item.productTitle || item.title}</h3>
                   <p>{[item.configurationLabel || item.variantTitle, "Qty " + item.quantity].filter(Boolean).join(" · ")}</p>
-                  <button type="button" className="checkout-lounge__link" aria-expanded={editing}
-                    onClick={() => setEditId(editing ? "" : id)}>{editing ? "Done" : "Edit"}</button>
+                  <div className="checkout-lounge__line-actions">
+                    {lineTotal && <strong>{lineTotal}</strong>}
+                    <button type="button" className="checkout-lounge__link" aria-expanded={editing}
+                      onClick={() => setEditId(editing ? "" : id)}>{editing ? "Done" : "Edit"}</button>
+                  </div>
                   {editing && <div className="checkout-lounge__actions">
                     <button type="button" className="checkout-lounge__button" aria-label={"Decrease " + item.title + " quantity"}
                       disabled={unavailable || item.quantity <= 1} onClick={() => onQuantity(id, item.quantity - 1)}>−</button>
@@ -172,8 +176,6 @@ export default function CheckoutLounge({
                     )}
                   </div>}
                 </div>
-                {money({ amount: item.unitPrice * item.quantity, currencyCode: pricing?.subtotal?.currencyCode }) &&
-                  <strong>{money({ amount: item.unitPrice * item.quantity, currencyCode: pricing?.subtotal?.currencyCode })}</strong>}
               </article>
             );
           }) : <p>{busy ? "Checking your cart…" : "Your cart is empty. Add a product when you’re ready."}</p>}
@@ -262,9 +264,11 @@ export default function CheckoutLounge({
               <div>
                 <h3>Review total</h3>
                 <p>Shipping and tax are finalized in the payment step.</p>
-                {onFinancing && <Link to="/financing" className="checkout-lounge__link">View financing options</Link>}
-                {!totalReviewed && <button type="button" className="checkout-lounge__link" disabled={!savingsReviewed || !total || unavailable}
-                  onClick={() => setReviewedTotal(reviewKey)}>Confirm total</button>}
+                <div className="checkout-lounge__actions">
+                  {onFinancing && <Link to="/financing" className="checkout-lounge__link">View financing options</Link>}
+                  {!totalReviewed && <button type="button" className="checkout-lounge__link" disabled={!savingsReviewed || !total || unavailable}
+                    onClick={() => setReviewedTotal(reviewKey)}>Confirm total</button>}
+                </div>
               </div>
               {totalReviewed && <Check aria-label="Total confirmed" size={18} />}
             </li>

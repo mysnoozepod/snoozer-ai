@@ -126,15 +126,16 @@ function QuickView({ product, open, onOpenChange, onAdd, onViewDetails, adding, 
     () => variants.find(variantAvailable) || null,
     [variants]
   );
-  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const initialVariantId = editLine?.merchandiseId || (firstAvailable ? variantId(firstAvailable, product) : "");
+  const [selectedVariantId, setSelectedVariantId] = useState(initialVariantId);
   const [activeImage, setActiveImage] = useState(0);
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
-    setSelectedVariantId(editLine?.merchandiseId || (firstAvailable ? variantId(firstAvailable, product) : ""));
+    setSelectedVariantId(initialVariantId);
     setActiveImage(0);
     setImageFailed(false);
-  }, [firstAvailable, product, editLine]);
+  }, [initialVariantId, product]);
 
   const selectedVariant = variants.find((variant) => variantId(variant, product) === selectedVariantId) || (editLine ? null : firstAvailable);
   const selectedPrice = selectedVariant?.price ?? product?.priceRange?.min ?? product?.price;
