@@ -1136,6 +1136,7 @@ export const useStore = create((set, get) => ({
       const shopperId = currentShopperId();
       const cartId = get().cartId;
       const response = await changeShopperCartLineVariant({ lineId, merchandiseId, expectedMerchandiseId, expectedCartId: cartId });
+      if (shopperId !== currentShopperId()) throw new Error("The current shopper changed.");
       return applyConfirmedMutationPayload(get, response, {
         shopperId, fallbackCartId: cartId, sourcePage: "checkout-lounge", operation: "cart_line_update", requestedLineCount: 1,
       });
