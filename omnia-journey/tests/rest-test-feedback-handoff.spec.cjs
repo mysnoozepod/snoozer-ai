@@ -13,7 +13,7 @@ const expectedFeedback = {
   observations: [],
   favorite: false,
 };
-const savedMessage = "Feedback saved. Snoozer can use it for your next step.";
+const savedMessage = "Preferences saved.";
 
 async function setup(page, { holdSave = false, restTest = true, stationFlow = false } = {}) {
   const records = new Map();
@@ -159,7 +159,7 @@ async function askFromPod(page) {
 test("acknowledged feedback reaches Snoozer on the first question", async ({ page }) => {
   const fixture = await setup(page);
   await expect(page.getByText(savedMessage)).toBeVisible();
-  await expect(page.getByTestId("rest-save-favorite")).toHaveText("Favorite");
+  await expect(page.getByTestId("rest-save-favorite")).toHaveAttribute("aria-pressed", "false");
   await askFromPod(page);
   await fixture.expectGuidance();
 });
@@ -172,12 +172,12 @@ test("an offline Rest Test stays pending through reload and syncs on reconnect",
   await page.getByRole("button", { name: "Pressure relief: 1 out of 5" }).click();
   await context.setOffline(true);
   await page.getByTestId("rest-save-feedback").click();
-  await expect(page.getByText("Feedback is on this device and waiting to sync.")).toBeVisible();
+  await expect(page.getByText("Your preferences are on this iPad and waiting to sync.")).toBeVisible();
   await expect(page.getByText(savedMessage)).toHaveCount(0);
   expect(fixture.configurationWrites).toHaveLength(0);
   await page.evaluate(() => history.replaceState(history.state, "", "/pod/pod-4?podLayoutState=rest-selection"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Feedback is on this device and waiting to sync.")).toBeVisible();
+  await expect(page.getByText("Your preferences are on this iPad and waiting to sync.")).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText(savedMessage)).toBeVisible();
   await askFromPod(page);
@@ -187,7 +187,7 @@ test("an offline Rest Test stays pending through reload and syncs on reconnect",
 test("a question asked during a delayed save waits for the acknowledged revision", async ({ page }) => {
   const fixture = await setup(page, { holdSave: true });
   try {
-    await expect(page.getByText("Saving feedback…")).toBeVisible();
+    await expect(page.getByText("Saving your preferences…")).toBeVisible();
     await expect(page.getByText(savedMessage)).toHaveCount(0);
     await askFromPod(page);
     await expect(page.getByRole("button", { name: "Sending…" })).toBeDisabled();
@@ -232,10 +232,10 @@ test("switching Pod screens updates the verified pod without moving the last Res
 test("the Pod offers retry without claiming a failed save succeeded", async ({ page }) => {
   const fixture = await setup(page, { holdSave: true });
   fixture.release(false);
-  await expect(page.getByText("Couldn’t save feedback. Your ratings are still here.")).toBeVisible();
+  await expect(page.getByText("Couldn’t save your preferences. Your choices are still here.")).toBeVisible();
   await expect(page.getByText(savedMessage)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pressure relief: 1 out of 5" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Retry Feedback" }).click();
+  await page.getByRole("button", { name: "Try saving again" }).click();
   await expect(page.getByText(savedMessage)).toBeVisible();
   await askFromPod(page);
   await fixture.expectGuidance();

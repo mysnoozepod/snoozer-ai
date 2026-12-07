@@ -25,6 +25,7 @@ export function usePodHudGuidance({ shopperId }) {
         voiceStyle = "",
         actions = [],
         preservePriority = false,
+        privateAudio = false,
       } = {}
     ) => {
       const phrase = String(text || "").trim();
@@ -48,6 +49,7 @@ export function usePodHudGuidance({ shopperId }) {
         voiceStyle: voiceStyle || (calm ? "calm" : "default"),
         actions: Array.isArray(actions) ? actions : [],
         replaceCurrent: force,
+        ...(privateAudio ? { metadata: { privateAudio: true } } : {}),
       };
 
       if (scriptKey) {

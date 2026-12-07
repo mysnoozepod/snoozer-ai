@@ -27,6 +27,7 @@ const EXPECTED_STAGE_IDS = [
   "back_recalibration",
   "zero_gravity",
   "snore",
+  "side_sleep",
   "final_flat",
 ];
 const EXPECTED_VISUALS = [
@@ -35,9 +36,10 @@ const EXPECTED_VISUALS = [
   "rest-test-back-flat.png",
   "rest-test-zero-gravity.png",
   "rest-test-snore.png",
+  "rest-test-side-flat.png",
   "rest-test-back-flat.png",
 ];
-const EXPECTED_BASE_TARGETS = ["flat", "flat", "flat", "zero_gravity", "snore", "flat"];
+const EXPECTED_BASE_TARGETS = ["flat", "flat", "flat", "zero_gravity", "snore", "side_sleep", "flat"];
 
 function reduce(state, type, extra = {}) {
   return restTestReducer(state, { type, ...extra });
@@ -65,13 +67,13 @@ function runActiveStage(state) {
 function testProgramContract() {
   assert.equal(getTotalActiveSeconds("quick"), 420, "quick program must total exactly seven minutes");
   assert.equal(getTotalActiveSeconds("deep"), 900, "extended program must total exactly fifteen minutes");
-  assert.deepEqual(REST_TEST_DURATIONS.quick.stageSeconds, [60, 60, 90, 90, 60, 60]);
-  assert.deepEqual(REST_TEST_DURATIONS.deep.stageSeconds, [135, 135, 195, 195, 120, 120]);
+  assert.deepEqual(REST_TEST_DURATIONS.quick.stageSeconds, [60, 60, 65, 75, 55, 45, 60]);
+  assert.deepEqual(REST_TEST_DURATIONS.deep.stageSeconds, [135, 135, 150, 165, 105, 90, 120]);
   assert.deepEqual(REST_TEST_STAGES.map((stage) => stage.id), EXPECTED_STAGE_IDS);
   assert.deepEqual(REST_TEST_STAGES.map((stage) => stage.baseTarget), EXPECTED_BASE_TARGETS);
   assert.deepEqual(REST_TEST_STAGES.map((stage) => stage.visual.split("/").pop()), EXPECTED_VISUALS);
-  assert.deepEqual(REST_TEST_STAGES.map((_, index) => getRestTestTransitionSeconds(index)), [0, 10, 10, 20, 20, 20]);
-  assert.deepEqual(REST_TEST_STAGES.map((_, index) => getRestTestTrackForStage(index).id), ["jazz", "jazz", "jazz", "jazz", "jazz", "jazz"]);
+  assert.deepEqual(REST_TEST_STAGES.map((_, index) => getRestTestTransitionSeconds(index)), [0, 10, 10, 20, 20, 20, 20]);
+  assert.deepEqual(REST_TEST_STAGES.map((_, index) => getRestTestTrackForStage(index).id), EXPECTED_STAGE_IDS.map(() => "jazz"));
   assert.equal(REST_TEST_AUDIO_CONFIG.volume, 0.38);
   assert.equal(createInitialRestTestState().durationId, null, "duration must not be preselected");
   REST_TEST_STAGES.forEach((stage) => {
@@ -181,10 +183,40 @@ function testInterjectionAndCompletion() {
 
   while (state.phase !== REST_TEST_PHASES.COMPLETED) {
     if (state.phase === REST_TEST_PHASES.POSITIONING) state = finishAutomaticTransition(state);
-    else state = reduce(state, "TICK", { completedAt: "2026-07-22T00:07:00.000Z" });
+    else if (state.stageRemainingSeconds === 0) {
+      const hold = reduce(state, "TICK");
+      assert.equal(hold, state, "motion waits for the shopper after the countdown");
+      state = reduce(state, "NEXT_STAGE");
+    } else state = reduce(state, "TICK", { completedAt: "2026-07-22T00:07:00.000Z" });
   }
   assert.equal(state.overallActiveElapsedSeconds, 420);
   assert.deepEqual(state.completedStageIds, EXPECTED_STAGE_IDS);
+}
+
+function testShopperControlsAndLegacyRestore() {
+  let state = createInitialRestTestState({
+    durationId: "quick", startedAt: "2026-11-27T10:00:00.000Z",
+    phase: REST_TEST_PHASES.ACTIVE, stageIndex: 3, stageRemainingSeconds: 1,
+  });
+  state = reduce(state, "TICK");
+  assert.equal(getRestTestStageForState(state).id, "zero_gravity");
+  assert.equal(state.stageRemainingSeconds, 0);
+  state = reduce(state, "MORE_TIME");
+  assert.equal(state.stageRemainingSeconds, 30);
+  state = reduce(state, "FINISH_GUIDE");
+  assert.equal(getRestTestStageForState(state).id, "final_flat");
+  assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
+  assert.equal(state.finishRequested, true);
+  state = reduce(state, "CONFIRM_POSITION");
+  assert.equal(state.phase, REST_TEST_PHASES.COMPLETED);
+  assert.equal(state.completionStatus, "incomplete");
+  assert.deepEqual(state.completedStageIds, ["zero_gravity"]);
+  const v1 = restoreRestTestState({ ...state, version: 1, stageIndex: 5 });
+  assert.equal(getRestTestStageForState(v1).id, "final_flat");
+  assert.equal(v1.version, 2);
+  const observations = reduce(state, "TOGGLE_OBSERVATION", { value: "too_firm" });
+  assert.deepEqual(observations.observations, ["too_firm"]);
+  assert.deepEqual(reduce(observations, "TOGGLE_OBSERVATION", { value: "too_firm" }).observations, []);
 }
 
 function testFailuresAndSafeRestore() {
@@ -256,7 +288,7 @@ function testMotionVariants() {
   state = reduce(state, "OPENING_SPEECH_COMPLETE");
   for (let tick = 0; tick < 60; tick += 1) state = reduce(state, "TRANSITION_TICK");
   assert.equal(state.phase, REST_TEST_PHASES.POSITIONING);
-  assert.equal(state.stageRemainingSeconds, 90);
+  assert.equal(state.stageRemainingSeconds, 75);
   const restoredOnPod6 = restoreRestTestState(state, false);
   assert.equal(getRestTestStageForState(restoredOnPod6).id, "final_flat");
   assert.equal(restoredOnPod6.motionAvailable, false);
@@ -266,10 +298,10 @@ function testMotionVariants() {
   state = reduce(state, "SKIP_MOTION");
   assert.equal(state.motionSkipped, true);
   assert.equal(getRestTestStageForState(state).id, "final_flat");
-  assert.equal(state.stageRemainingSeconds, 209);
+  assert.equal(state.stageRemainingSeconds, 234);
   assert.equal(reduce(state, "TRANSITION_TICK"), state);
   state = runActiveStage(finishAutomaticTransition(state));
-  assert.deepEqual(state.completedStageIds, flatIds);
+  assert.deepEqual(state.completedStageIds, [...flatIds.slice(0, -1), "zero_gravity", "final_flat"]);
   assert.equal(state.overallActiveElapsedSeconds, 420);
 }
 
@@ -335,6 +367,7 @@ testFeedbackContract();
 testDirectStartAndAutomaticTransitions();
 testPauseResumeRestartAndEarlyExit();
 testInterjectionAndCompletion();
+testShopperControlsAndLegacyRestore();
 testFailuresAndSafeRestore();
 testPhysicalControlCopyUsesActualCapability();
 testMotionVariants();

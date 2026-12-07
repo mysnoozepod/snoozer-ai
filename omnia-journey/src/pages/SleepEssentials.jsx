@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BedSingle, Loader2, MessageCircle, ShoppingCart } from "lucide-react";
 
 import { useSnoozer } from "@/Layout";
-import HumanAssistanceControl from "@/components/HumanAssistanceControl";
+import JourneyHelpDock from "@/components/JourneyHelpDock";
 import RewardsPill from "@/components/RewardsPill";
 import {
   completeRewardAccessories,
@@ -305,7 +305,7 @@ export default function SleepEssentials() {
         <CommerceHeader
           cartCount={cartCount}
           rewards={shopperId ? <RewardsPill shopperId={shopperId} onClick={openRewards} placement="inline" /> : null}
-          humanHelp={<HumanAssistanceControl compact showNoticeMessage={false} sourcePage="/sleep-essentials" />}
+          humanHelp={<JourneyHelpDock compact />}
         />
       </div>
 

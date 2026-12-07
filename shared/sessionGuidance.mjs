@@ -49,7 +49,7 @@ export function askSnoozerRestTestStarter(journey) {
   }
 
   if (previous) {
-    const motionPositions = { zero_gravity: "Zero Gravity", snore: "a head-raised position" };
+    const motionPositions = { zero_gravity: "Zero Gravity", snore: "a head-raised position", side_sleep: "a custom side-sleep position" };
     const latestPressure = evidence.ratings.pressureRelief;
     const previousPressure = assessRestTestEvidence(previous).ratings.pressureRelief;
     if (latestPressure && previousPressure && latestPressure !== previousPressure) {

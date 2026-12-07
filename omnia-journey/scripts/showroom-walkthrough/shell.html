@@ -1,0 +1,79 @@
+
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MySnoozePod showroom walkthrough</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #eeeef4; color: #172543; font: 14px system-ui, sans-serif; }
+    header { padding: 12px 20px 10px; background: #fff; border-bottom: 1px solid #dce1ef; }
+    .header, .toolbar, .tools, nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .header { justify-content: space-between; margin-bottom: 9px; }
+    h1 { font-size: 19px; margin: 0; letter-spacing: -.025em; }
+    .note { color: #405277; font-weight: 600; font-size: 12px; }
+    .toolbar { justify-content: space-between; }
+    button, select { min-height: 36px; border: 1px solid #ccd5ec; border-radius: 9px; padding: 5px 10px; background: #fff; color: #203456; font: 650 13px system-ui, sans-serif; }
+    button { cursor: pointer; }
+    button:hover, select:hover { border-color: #5369b7; }
+    [aria-current="step"] { background: #263ab1; border-color: #263ab1; color: #fff; }
+    :focus-visible { outline: 3px solid #6276d8; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .instruction { margin: 7px 0 0; font-size: 12px; color: #405277; }
+    main { min-height: 0; min-width: 0; display: grid; place-items: center; padding: 9px; }
+    #screen { position: relative; box-shadow: 0 5px 28px #182b4f25; }
+    iframe { display: block; background: white; border: 0; transform-origin: top left; }
+    dialog { border: 1px solid #ccd5ec; border-radius: 14px; width: min(400px, calc(100% - 30px)); padding: 18px; color: #203456; }
+    dialog::backdrop { background: #17254355; }
+    dialog h2 { margin: 0; font-size: 18px; }
+    dialog form { display: flex; justify-content: flex-end; gap: 8px; }
+  </style>
+  <header>
+    <div class="header">
+      <h1>Showroom walkthrough</h1>
+      <span class="note">Local review · Sample shopper Alex · Simulated cart and payment</span>
+    </div>
+    <div class="toolbar">
+      <nav aria-label="Showroom experiences">
+        <button type="button" data-step="welcome" aria-current="step">1 · Welcome kiosk</button>
+        <button type="button" data-step="pod">2 · Pod iPad</button>
+        <button type="button" data-step="ask">3 · Ask Snoozer</button>
+        <button type="button" data-step="checkout">4 · Checkout Lounge</button>
+      </nav>
+      <div class="tools">
+        <select id="pod" aria-label="Choose a SnoozePod" hidden>
+          <option value="1">SnoozePod 1</option>
+          <option value="2">SnoozePod 2</option>
+          <option value="3">SnoozePod 3</option>
+          <option value="4">SnoozePod 4</option>
+          <option value="5">SnoozePod 5</option>
+          <option value="6">SnoozePod 6</option>
+        </select>
+        <button type="button" id="feedback" hidden>Skip to sample feedback</button>
+        <button type="button" id="cart" hidden>Load sample cart</button>
+        <select id="viewport" aria-label="Kiosk viewport">
+          <option>1180 × 820</option>
+          <option>1024 × 768</option>
+          <option>1366 × 768</option>
+        </select>
+        <button type="button" id="narration" aria-pressed="false">Narration off</button>
+        <button type="button" id="restart">Restart</button>
+      </div>
+    </div>
+    <p id="instruction" class="instruction" role="status"></p>
+  </header>
+  <main id="preview">
+    <div id="screen">
+      <iframe title="Current showroom experience" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
+    </div>
+  </main>
+  <dialog id="restart-confirm">
+    <h2>Restart the test visit?</h2>
+    <p>Begin again as Alex with a fresh assessment, feedback, and cart.</p>
+    <form method="dialog">
+      <button type="submit" value="cancel">Cancel</button>
+      <button type="submit" value="restart">Restart visit</button>
+    </form>
+  </dialog>
+  <script type="module" src="/walkthrough-controls.js"></script>
+</html>

@@ -71,7 +71,9 @@ for (const viewport of VIEWPORTS) {
       if (state === "paused") {
         await expect(page.getByTestId("rest-restart-test")).toBeVisible();
       }
-      if (!["entry", "completion"].includes(state)) {
+      if (["zero", "snore", "final"].includes(state)) {
+        await expect(page.getByTestId("rest-motion-visual")).toBeVisible();
+      } else if (!["entry", "completion"].includes(state)) {
         const image = page.locator('[data-rest-test-state] img[alt^="Snoozer demonstrating"]');
         await expect(image).toBeVisible();
         expect(await image.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
@@ -101,6 +103,7 @@ test("one Start button starts the selected Rest Test", async ({ page }) => {
   await expect(page.getByTestId("rest-position-ready")).toHaveCount(0);
   await page.getByTestId("rest-duration-quick").click();
   await expect(page.locator('[data-rest-test-stage="back_flat"]')).toBeVisible();
+  await page.getByTestId("rest-position-ready").click();
   await expect(page.getByTestId("rest-pause-test")).toBeVisible();
   await expect(page.getByRole("button", { name: "Pause Rest Test" })).toHaveCount(0);
   await expect(page.locator('[data-rest-test-state="active"]')).toBeVisible({ timeout: 20_000 });
@@ -120,6 +123,7 @@ test("duration click plays, pauses, resumes, persists, and stops the jazz track"
   await expect(audio).toHaveCount(1);
   await expect.poll(() => audio.evaluate((node) => node.currentTime)).toBeGreaterThan(0.25);
   await expect(audio).toHaveJSProperty("paused", false);
+  await page.getByTestId("rest-position-ready").click();
 
   const active = page.locator('[data-rest-test-state="active"]');
   await expect(active).toBeVisible({ timeout: 20_000 });
@@ -187,6 +191,7 @@ for (const podId of ["pod-1", "pod-2", "pod-4"]) {
     await page.goto(`/pod/${podId}?podLayoutState=rest-selection&restTestState=entry`);
     await waitForPod(page);
     await page.getByTestId("rest-duration-quick").click();
+    await page.getByTestId("rest-position-ready").click();
     const active = page.locator('[data-rest-test-state="active"]');
     await expect(active).toBeVisible({ timeout: 20_000 });
     await expect(active).toHaveAttribute("data-rest-test-audio-track", "jazz");
@@ -199,6 +204,7 @@ test("active Rest Test persists across every Pod experience tab", async ({ page 
   await page.goto("/pod/pod-4?podLayoutState=rest-selection&restTestState=entry");
   await waitForPod(page);
   await page.getByTestId("rest-duration-quick").click();
+  await page.getByTestId("rest-position-ready").click();
   await expect(page.locator('[data-rest-test-state="active"]')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Pod Home" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Build", exact: true })).toHaveCount(0);
@@ -244,8 +250,8 @@ test("the real Pod entry focuses on trying the bed and puts the extended duratio
   await page.goto("/pod/pod-3?station=pod-3-ipad-01");
   await waitForPod(page);
   await expect(page.locator("[data-pod-trial-focused]")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ready to try this bed?" })).toBeVisible();
-  await expect(page.getByText("You’ll try the mattress flat, then see how it feels with the base raised.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See how this bed feels." })).toBeVisible();
+  await expect(page.getByText("Start flat, then try the motion base with the remote.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Customize|Cart|Learn/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Human Assistance/ })).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Change duration" }).click();
@@ -291,13 +297,11 @@ test("Pod 6 offers mattress feedback without motion controls or preference", asy
   await page.goto("/pod/pod-6?station=pod-6-ipad-01");
   await waitForPod(page);
   await expect(page.getByRole("heading", { name: "How did this bed feel?" })).toBeVisible();
-  await expect(page.getByRole("list", {name: "Rest Test progress"})).toHaveText("MattressFeedback");
+  await expect(page.getByRole("list", {name: "Rest Test progress"})).toHaveText("MattressPreferences");
   await expect(page.getByTestId("rest-best-position")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Review this setup" })).toBeVisible();
-  await page.getByRole("button", { name: "Compare another mattress" }).click();
-  await expect(page.getByRole("dialog", { name: "Compare another mattress" })).toBeVisible();
-  await expect(page).toHaveURL(/\/pod\/pod-6$/);
-  await page.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Review this setup" }).click();
-  await expect(page.getByRole("heading", { name: "Customize Your SnoozePod" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review this setup" })).toHaveCount(0);
+  await expect(page.getByTestId("rest-motion-visual")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save my preferences" })).toBeDisabled();
+  await page.getByRole("button", { name: "Overall comfort: 4 out of 5" }).click();
+  await expect(page.getByRole("button", { name: "Save my preferences" })).toBeEnabled();
 });

@@ -1,0 +1,221 @@
+
+import { randomUUID } from "node:crypto";
+import { synthesizeWalkthroughSpeech } from "./local-voice.mjs";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { merchandising, showroomPods } from "../../../shared/merchandising.mjs";
+import { askSnoozerRestTestStarter, confirmedPodTests } from "../../../shared/sessionGuidance.mjs";
+
+const require = createRequire(import.meta.url);
+const { createActiveJourneyService } = require("../../../services/activeJourney");
+const { handleActiveJourneyRoutes } = require("../../../routes/activeJourneyRoutes");
+const { resolveRecommendation } = require("../../../services/recommendationResolver");
+const { loadShowroomManifest } = require("../../../services/showroomManifest");
+const questions = JSON.parse(await readFile(new URL("../../../s3 files/snoozerassetsprod/sleep_assessment.json", import.meta.url), "utf8"));
+const manifest = loadShowroomManifest();
+
+export const sampleCode = "246810";
+export const welcomeToken = "A".repeat(43);
+const money = (amount) => ({ amount: String(amount), currencyCode: "USD" });
+const samplePrices = { mattress: 1199, base: 749, pillow: 119, bedding: 129 };
+
+const products = merchandising.products.map((product) => ({
+  id: product.productGid,
+  handle: product.handle,
+  title: product.title,
+  productType: product.shopifyProductType,
+  variants: product.variants.map((variant) => ({
+    id: variant.variantGid,
+    title: variant.selectedOptions.map((option) => option.value).join(" / ") || variant.size || "Standard",
+    selectedOptions: variant.selectedOptions,
+    price: String(samplePrices[product.category] || 99),
+    priceV2: money(samplePrices[product.category] || 99),
+    availableForSale: true,
+  })),
+}));
+
+function variantById(id) {
+  for (const product of products) {
+    const variant = product.variants.find((item) => item.id === id);
+    if (variant) return { product, variant };
+  }
+  return null;
+}
+
+function sampleAssessment() {
+  return {
+    size: "Queen", baseType: "Adjustable Base", motionMode: "Half Split Motion", sleepPartner: "Yes",
+    sleepPosition: "Side", motionSensitivity: "Medium", temperature: "Neutral", firmness: "Medium",
+    snore: "No", painPoints: ["Hips"],
+  };
+}
+
+export function makeFixture(visitId, origin) {
+  const row = new Map();
+  const identity = { profileId: "review-" + visitId, shopperId: sampleCode, snoozeCode: sampleCode, sessionId: visitId, threadId: visitId };
+  const journeyService = createActiveJourneyService({
+    load: async (id) => row.get(id) || null,
+    save: async ({ recordId, journey, expectedStoredRevision }) => {
+      if ((row.get(recordId)?.activeJourney?.revision ?? null) !== expectedStoredRevision) {
+        throw Object.assign(new Error("Fixture revision mismatch."), { name: "ConditionalCheckFailedException" });
+      }
+      row.set(recordId, { activeJourney: structuredClone(journey) });
+    },
+  });
+  const cartId = "gid://shopify/Cart/walkthrough-" + visitId;
+  let lines = [];
+  let answers = null;
+  let snapshot = null;
+  const resolve = (surface) => journeyService.resolve({ identity, surface, canonicalRecommendation: snapshot });
+
+  function cart() {
+    if (!lines.length) return null;
+    const subtotal = lines.reduce((sum, item) => sum + Number(item.cost.totalAmount.amount), 0);
+    return {
+      id: cartId, checkoutUrl: origin + "/walkthrough-payment", lines: { nodes: lines },
+      totalQuantity: lines.reduce((sum, line) => sum + line.quantity, 0),
+      cost: { subtotalAmount: money(subtotal), totalAmount: money(subtotal) },
+    };
+  }
+
+  function addLines(input) {
+    for (const item of input) {
+      const merchandise = variantById(item.merchandiseId);
+      if (!merchandise) continue;
+      const { product, variant } = merchandise;
+      const quantity = Math.max(1, Number(item.quantity) || 1);
+      lines.push({
+        id: "gid://shopify/CartLine/" + randomUUID(), quantity, attributes: item.attributes || [],
+        merchandise: {
+          ...variant, price: variant.priceV2,
+          product: { id: product.id, title: product.title, handle: product.handle, productType: product.productType },
+        },
+        cost: { amountPerQuantity: variant.priceV2, totalAmount: money(quantity * Number(variant.price)) },
+      });
+    }
+  }
+
+  const success = (data) => ({ status: 200, data });
+  const failed = (status, message) => ({ status, data: { ok: false, message } });
+  const ownsVisit = (body) => body.snoozeCode === sampleCode || body.shopperId === sampleCode || body.accessCode === sampleCode;
+
+  return async function dispatch(path, body, method) {
+    if (path === "/health") return success({ ok: true });
+    if (path === "/session/start") return success({ session_id: visitId });
+    if (path === "/welcome/arrival/start" && body.stationId === "welcome-01" && body.token === welcomeToken) {
+      return success({ ok: true, identity, activeJourney: (await resolve("welcome")).journey, firstName: "Alex", returning: false });
+    }
+    if (path === "/identity/check-in" && ownsVisit(body)) {
+      return success({ ok: true, ...identity, activeJourney: (await resolve("unknown")).journey });
+    }
+    if (path === "/journey/resolve" || path === "/journey/event") {
+      if (!ownsVisit(body)) return failed(401, "Start the sample visit first.");
+      return handleActiveJourneyRoutes({
+        event: { body }, method, routePath: path, traceId: "local-walkthrough",
+        deps: {
+          response: (_event, status, data) => ({ status, data }),
+          safeJsonBody: (event) => event.body,
+          cleanIdentityValue: (value) => String(value || "").trim(),
+          deriveEffectiveThreadId: () => visitId,
+          safeResolveSnoozeIdentity: async () => identity,
+          safeGetCustomerProfile: async () => ({ profile: { canonicalRecommendation: snapshot } }),
+          resolveCanonicalRecommendationContext: async () => snapshot,
+          activeJourneyService: journeyService, loadShowroomManifest, log: () => {},
+        },
+      });
+    }
+    if (path === "/assessment-questions") return success(questions);
+    if (path === "/assessment" && method === "POST" && ownsVisit(body)) {
+      answers = body.answers;
+      const recs = await resolveRecommendation({ answers });
+      snapshot = {
+        ...recs.recommendation, snapshotId: "review-" + randomUUID(),
+        manifestVersion: recs.manifestVersion, normalizedAssessment: recs.normalizedAssessment,
+        pods: recs.pods, products: Object.fromEntries(recs.products.map((product) => [product.handle, product])),
+      };
+      const current = await resolve("assessment");
+      const { journey } = await journeyService.transition({
+        ...current, expectedRevision: current.journey.revision, manifest, trusted: true,
+        event: { type: "assessment_completed", payload: { canonicalRecommendation: snapshot, assessmentContext: {} } },
+      });
+      return success({ ok: true, shopperId: sampleCode, activeJourney: journey });
+    }
+    if (path.startsWith("/assessment/")) return success(answers ? { answers } : {});
+    if (path === "/recommendations/resolve") return success(await resolveRecommendation({
+      ...body, answers: body.answers || answers || sampleAssessment(),
+    }));
+    if (path === "/shopify/listProducts") {
+      const query = String(body.q || "").toLowerCase().replace(/^handle:/, "").replaceAll('"', "");
+      return success({ items: products.filter((product) => !query || product.handle.includes(query) || product.title.toLowerCase().includes(query)) });
+    }
+    if (path === "/shopify/getProduct") {
+      const product = products.find((item) => [item.id, item.handle].includes(body.idOrHandle));
+      return product ? success({ product }) : failed(404, "The sample catalog has no matching item.");
+    }
+    if (path === "/review/sample-cart") {
+      if (!ownsVisit(body)) return failed(401, "Start the sample visit first.");
+      const display = showroomPods.find((pod) => pod.podId === "1");
+      lines = [];
+      addLines([{ merchandiseId: display.mattressVariantGid, quantity: 1 }, { merchandiseId: display.baseVariantGid, quantity: 1 }]);
+      return success({ cart: cart() });
+    }
+    if (path.startsWith("/shopify/cart/") || path === "/shopify/createCart") {
+      switch (path.split("/").at(-1)) {
+        case "createCart":
+        case "replace":
+          lines = [];
+          addLines(body.lines || []);
+          break;
+        case "addLines":
+          addLines(body.lines || []);
+          break;
+        case "removeLines":
+          lines = lines.filter((line) => !(body.lineIds || []).includes(line.id));
+          break;
+        case "clear":
+          lines = [];
+          break;
+        case "updateLines":
+          for (const update of body.lines || []) {
+            const line = lines.find((item) => item.id === update.id);
+            if (!line) continue;
+            line.quantity = Math.max(0, Number(update.quantity) || 0);
+            line.cost.totalAmount = money(line.quantity * Number(line.cost.amountPerQuantity.amount));
+          }
+          lines = lines.filter((line) => line.quantity > 0);
+          break;
+      }
+      return success({ cart: cart() });
+    }
+    if (path === "/ask-snoozer" && ownsVisit(body)) {
+      const { journey } = await resolve("ask_snoozer");
+      const tests = confirmedPodTests(journey);
+      const facts = tests.slice(0, 2).map((test) => {
+        const ratings = Object.entries({ comfort: "comfort", pressureRelief: "pressure relief" })
+          .filter(([key]) => test.ratings[key])
+          .map(([key, label]) => test.ratings[key] + "/5 " + label);
+        return "SnoozePod " + test.podId.slice(4) + (ratings.length ? " · " + ratings.join(" and ") : "");
+      });
+      const prompt = askSnoozerRestTestStarter(journey);
+      const content = facts.length
+        ? (prompt?.text || "Your test feedback is saved.") + "\n\n" + facts.join("\n") +
+          "\n\nFor this sample visit, an exact mattress-and-base pairing still needs to be verified in Checkout Lounge."
+        : "I can help you compare what you felt. Try a Rest Test and save your feedback to see it carry over here.";
+      return success({
+        ok: true, status: "answered", conversationId: "review-" + visitId,
+        reply: { role: "assistant", content }, activeJourney: journey,
+        voice: { speak: false },
+      });
+    }
+    if (path === "/hud/tts") {
+      const audio = await synthesizeWalkthroughSpeech(body.text);
+      return audio ? success(audio)
+        : failed(502, "Snoozer's showroom voice is temporarily unavailable. Captions are available.");
+    }
+    if (path === "/hud/script" || path === "/voice/welcome") return failed(404, "Captions are available for the local walkthrough.");
+    if (/^\/(?:rewards|iot|track|crm)(?:\/|$)/.test(path) || path === "/ask-snoozer/quality-event") {
+      return success({ ok: true, summary: { availableSleepPoints: 0 }, items: [] });
+    }
+    return failed(404, "This endpoint is outside the local walkthrough.");
+  };
+}

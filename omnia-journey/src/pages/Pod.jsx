@@ -40,6 +40,7 @@ import { PodHome } from "@/components/pod/PodHome";
 import { PodLearnPanel } from "@/components/pod/PodLearnPanel";
 import { GuidedRestTest } from "@/components/pod/PodRestPanels";
 import HumanAssistanceControl from "@/components/HumanAssistanceControl";
+import JourneyHelpDock from "@/components/JourneyHelpDock";
 import {
   BASE_OPTIONS_UI,
   generateShowroomRecommendations,
@@ -1588,6 +1589,7 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
     cancelPodVoice,
     voiceState,
     onEarlyExit: handleGuidedRestEarlyExit,
+    sleepPosition: assessment?.answers?.sleepPosition || assessment?.sleepPosition,
   });
   const setGuidedRestLabState = guidedRestTest.setLabState;
 
@@ -2737,6 +2739,24 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
     else compareDialog.current?.showModal();
   }, [canViewResultsHere, navigate]);
 
+  const verifiedFirstName = useSessionStore((state) => {
+    const arrival = state.verifiedWelcomeName;
+    return arrival?.sessionId === state.sessionId && arrival?.journeyId === state.activeJourney?.journeyId ? arrival?.value : null;
+  });
+  const savePodCheckoutPreference = useCallback(async (choices) => {
+    const visit = getSessionState()?.activeJourney;
+    const productHandle = restTestIdentity.mattressId;
+    if (!visit?.journeyId || !productHandle) throw new Error("The showroom visit is unavailable.");
+    const value = JSON.stringify({ podId: pid, productHandle, ...choices });
+    const result = await recordJourneyEvent({
+      type: "preference_retained",
+      payload: { key: "preferredPodSetup", value, source: "pod" },
+    }, { expectedJourneyId: visit.journeyId });
+    if (result?.activeJourney?.retainedPreferences?.preferredPodSetup?.value !== value) {
+      throw new Error("The setup preference was not acknowledged.");
+    }
+  }, [pid, recordJourneyEvent, restTestIdentity.mattressId]);
+
   const stageContent = useMemo(() => {
     if (openStage === "details") {
       return (
@@ -2821,7 +2841,12 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
         onBackHome={() => void goToPodHome()}
         onTryAnotherMattress={compareAnotherMattress}
         onAskStation={() => stationHandoff.current?.showModal()}
-        onReviewSetup={() => void goToBuildStage("size")}
+        assessment={assessment}
+        firstName={journeyReady ? verifiedFirstName : null}
+        savedPreference={activeJourney?.podFeedback?.[pid]}
+        nextPod={nextPod}
+        onSavePreference={savePodCheckoutPreference}
+        speak={speakPod}
       />
     );
   }, [
@@ -2831,6 +2856,11 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
     mattressDisplayTitle,
     compareAnotherMattress,
     journeyReady,
+    verifiedFirstName,
+    activeJourney?.podFeedback?.[pid],
+    nextPod,
+    savePodCheckoutPreference,
+    speakPod,
     activeJourney?.canonicalRecommendation?.snapshotId,
     mattressTruth.mattressTitle,
     title,
@@ -2999,7 +3029,7 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
             {activePanelContent}
           </div>
           <footer className="pod-trial-help">
-            <HumanAssistanceControl sourcePage={currentPodRoute} />
+            <JourneyHelpDock restTest={{ podId: pid, stageId: guidedRestTest.stage.id, phase: guidedRestTest.state.phase, motionAvailable: guidedRestTest.state.motionAvailable }} />
           </footer>
           <dialog ref={stationHandoff} className="showroom-operation-dialog results-handoff" aria-labelledby="pod-ask-station-heading">
             <h2 id="pod-ask-station-heading">Continue at Ask Snoozer</h2>

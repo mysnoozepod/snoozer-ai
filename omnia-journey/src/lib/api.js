@@ -33,6 +33,7 @@ import {
   setCanonicalIdentity,
   setActiveJourney,
   setSessionLinkId,
+  setSessionState,
 } from "@/state/sessionStore";
 import { didCanonicalShopperChange } from "@/state/identitySession.mjs";
 import { buildApiUrl, resolveApiBase } from "@/lib/apiBase";
@@ -1102,13 +1103,15 @@ export async function startWelcomeArrival(credential) {
   }
 }
 
-export function activateWelcomeArrival({ identity, activeJourney }) {
+export function activateWelcomeArrival({ identity, activeJourney, firstName }) {
   const verified = setCanonicalIdentity(identity);
   persistSessionId(verified.sessionId);
   const linkKey = verified.snoozeCode + ":" + verified.sessionId;
   _rewardIdentityLinkKey = linkKey;
   storeRewardIdentityLink(linkKey);
   setActiveJourney(activeJourney);
+  const name = typeof firstName === "string" ? firstName.trim().slice(0, 45) : "";
+  setSessionState({ verifiedWelcomeName: name ? { value: name, sessionId: verified.sessionId, journeyId: activeJourney.journeyId } : null });
 }
 
 export async function checkInSnoozeCode({

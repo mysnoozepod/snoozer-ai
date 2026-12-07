@@ -51,6 +51,7 @@ const DEFAULT_STATE = Object.freeze({
   context: null,
   contextPatch: null,
   activeJourney: null,
+  verifiedWelcomeName: null,
   activeJourneyReadyAt: null,
   activeJourneyMetrics: null,
 });
@@ -369,6 +370,7 @@ export function setCanonicalIdentity(identity = {}) {
       ? normalized.threadId || normalized.sessionId
       : normalized.threadId,
     ...(shopperChanged ? { context: null, contextPatch: null, activeJourney: null, activeJourneyReadyAt: null, activeJourneyMetrics: null } : {}),
+    ...(shopperChanged || previous.sessionId !== normalized.sessionId ? { verifiedWelcomeName: null } : {}),
   });
 
   return { ...getCanonicalIdentity(), shopperChanged };

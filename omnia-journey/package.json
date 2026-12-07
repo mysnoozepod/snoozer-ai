@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "review:showroom": "node scripts/showroom-walkthrough/serve.mjs",
     "pod:lab": "vite --host 127.0.0.1",
     "pod:measure": "playwright test -c playwright.pod-layout.config.cjs --project=measure",
     "pod:layout:test": "playwright test -c playwright.pod-layout.config.cjs --project=strict",

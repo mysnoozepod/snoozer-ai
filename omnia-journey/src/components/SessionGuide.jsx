@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useActiveJourney } from "@/journey/ActiveJourneyContext";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { getDeviceRouteDecision } from "@/device/deviceRouteOwnership";
+import { openJourneyAsk } from "./JourneyHelpDock";
 
 export default function SessionGuide({ surface, resolveGuide, hasCartItems, className = "", linkLabel = "" }) {
   const { activeJourney, ready } = useActiveJourney();
@@ -13,7 +14,10 @@ export default function SessionGuide({ surface, resolveGuide, hasCartItems, clas
   const canAsk = getDeviceRouteDecision(device, target.pathname).allow;
 
   if (linkLabel) {
-    if (!canAsk) return null;
+    if (!canAsk) return (
+      <button type="button" className="font-bold text-indigo-700 underline underline-offset-2"
+        data-session-guide={guide.id} onClick={() => openJourneyAsk(guide.prompt)}>{linkLabel}</button>
+    );
     return (
       <Link className="font-bold text-indigo-700 underline underline-offset-2" data-session-guide={guide.id}
         to={target} state={state}>

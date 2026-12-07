@@ -16,14 +16,14 @@ export const REST_TEST_DURATIONS = Object.freeze({
     label: "7-Minute Guided Rest Test",
     shortLabel: "7 min",
     totalSeconds: 420,
-    stageSeconds: Object.freeze([60, 60, 90, 90, 60, 60]),
+    stageSeconds: Object.freeze([60, 60, 65, 75, 55, 45, 60]),
   }),
   deep: Object.freeze({
     id: "deep",
     label: "15-Minute Extended Rest Test",
     shortLabel: "15 min",
     totalSeconds: 900,
-    stageSeconds: Object.freeze([135, 135, 195, 195, 120, 120]),
+    stageSeconds: Object.freeze([135, 135, 150, 165, 105, 90, 120]),
   }),
 });
 
@@ -108,7 +108,7 @@ export const REST_TEST_STAGES = Object.freeze([
     visual: REST_TEST_MEDIA.zeroGravity,
     baseTarget: "zero_gravity",
     manualInstruction: "Use the base remote to select Zero Gravity.",
-    speech: "Stay on your back. Now, let's experience Zero Gravity. Notice how the position redistributes pressure and supports your body.",
+    speech: "Watch how the head and knees rise together. Now it’s your turn. Use the remote to try Zero Gravity, then adjust it to see what feels best.",
     quietPrompt: "Notice how your lower back feels compared with lying flat.",
     interjection: "Zero Gravity raises your head and legs to redistribute pressure. Notice whether your lower back feels more supported in this position.",
     nextStageId: "snore",
@@ -121,10 +121,24 @@ export const REST_TEST_STAGES = Object.freeze([
     transitionState: "transition_to_snore",
     visual: REST_TEST_MEDIA.snore,
     baseTarget: "snore",
-    manualInstruction: "Use the base remote to raise the head while keeping the foot section flat.",
+    manualInstruction: "Lower the foot to flat and select Snore on the remote, or use the head control to raise only the head.",
     speech: "Now, let's try the Snore preset. This gently raises your head while keeping the foot section flat. Notice whether the elevation feels natural.",
     quietPrompt: "Notice your neck, upper body, and breathing comfort in this position.",
     interjection: "Notice how it feels to rest with your head slightly raised.",
+    nextStageId: "side_sleep",
+  }),
+  Object.freeze({
+    id: "side_sleep",
+    name: "Try a side-sleep adjustment",
+    positionLabel: "Side / Custom adjustment",
+    machineState: "side_sleep",
+    transitionState: "transition_to_side_sleep",
+    visual: REST_TEST_MEDIA.sideFlat,
+    baseTarget: "side_sleep",
+    manualInstruction: "Turn onto your side. Use the head and foot controls to find a position that feels comfortable.",
+    speech: "Let’s try a custom adjustment on your side. Use the remote to find a position that feels comfortable at your shoulder and hip.",
+    quietPrompt: "Notice how your shoulder and hip feel compared with lying flat.",
+    interjection: "If you want to make another small adjustment, use the remote and take your time.",
     nextStageId: "final_flat",
   }),
   Object.freeze({
@@ -136,7 +150,7 @@ export const REST_TEST_STAGES = Object.freeze([
     visual: REST_TEST_MEDIA.backFlat,
     baseTarget: "flat",
     manualInstruction: "Use the base remote to return the mattress to flat.",
-    speech: "Now, return the base to flat. Spend this final minute comparing the mattress against Zero Gravity and the Snore preset.",
+    speech: "Now, return the base to flat. Take a moment to compare lying flat with the positions you tried.",
     quietPrompt: "Which position felt most comfortable and supportive to you?",
     interjection: "Now that you're back in flat, compare how your body feels here with Zero Gravity and the Snore preset. Which position felt most natural?",
     nextStageId: null,
@@ -144,7 +158,20 @@ export const REST_TEST_STAGES = Object.freeze([
 ]);
 
 export const REST_TEST_COMPLETION_SPEECH =
-  "Your Rest Test is complete. Take a moment to rate how this mattress felt for comfort, pressure relief, and support.";
+  "Think about how the bed felt. Save what you noticed so I can help you decide what to try next.";
+
+export function getRestTestPreferenceRecap(state, sleepPosition) {
+  const flat = String(sleepPosition).toLowerCase() === "side"
+    ? "Think about where you felt pressure at your shoulder or hip while lying flat."
+    : "Think about how supported you felt when you were lying flat.";
+  const cues = {
+    zero_gravity: "Zero Gravity",
+    snore: "head raised",
+    side_sleep: "your custom side-sleep position",
+  };
+  const motion = state.completedStageIds.filter((id) => Object.hasOwn(cues, id)).map((id) => cues[id]);
+  return motion.length ? flat + " Compare that with " + new Intl.ListFormat("en", { type: "conjunction" }).format(motion) + "." : flat;
+}
 
 export const REST_TEST_RESUME_SPEECH = "Take your time. We'll continue when you're ready.";
 
@@ -190,7 +217,7 @@ export function getRestTestStageForState(state) {
 }
 
 export function requiresRestTestPositionConfirmation(state) {
-  return state.motionAvailable !== false && state.stageIndex >= MOTION_STAGE_INDEX;
+  return state.motionAvailable !== false && (state.stageIndex === 0 || state.stageIndex >= MOTION_STAGE_INDEX);
 }
 
 export function getStageDuration(durationId, stageIndex) {
@@ -217,7 +244,7 @@ export function getTotalActiveSeconds(durationId = "quick") {
 export function createInitialRestTestState(overrides = {}) {
   const durationId = REST_TEST_DURATIONS[overrides.durationId] ? overrides.durationId : null;
   return {
-    version: 1,
+    version: 2,
     phase: REST_TEST_PHASES.READY,
     resumePhase: null,
     durationId,
@@ -238,6 +265,8 @@ export function createInitialRestTestState(overrides = {}) {
     completedStageIds: [],
     motionAvailable: true,
     motionSkipped: false,
+    finishRequested: false,
+    observations: [],
     pauseCount: 0,
     degraded: false,
     completionStatus: "not_started",
@@ -252,9 +281,10 @@ export function createInitialRestTestState(overrides = {}) {
 }
 
 export function restoreRestTestState(value, motionAvailable = true) {
-  if (!value || value.version !== 1) return createInitialRestTestState({ motionAvailable });
+  if (!value || ![1, 2].includes(value.version)) return createInitialRestTestState({ motionAvailable });
   const durationId = REST_TEST_DURATIONS[value.durationId] ? value.durationId : null;
-  const stageIndex = Math.max(0, Math.min(REST_TEST_STAGES.length - 1, Number(value.stageIndex) || 0));
+  const savedStageIndex = value.version === 1 && value.stageIndex === 5 ? FINAL_FLAT_INDEX : value.stageIndex;
+  const stageIndex = Math.max(0, Math.min(FINAL_FLAT_INDEX, Number(savedStageIndex) || 0));
   const unfinishedPhases = new Set([
     REST_TEST_PHASES.STARTING,
     REST_TEST_PHASES.POSITIONING,
@@ -278,6 +308,7 @@ export function restoreRestTestState(value, motionAvailable = true) {
     stageIndex >= MOTION_STAGE_INDEX && stageIndex < FINAL_FLAT_INDEX;
   return createInitialRestTestState({
     ...value,
+    version: 2,
     motionAvailable,
     openingSpeechActive: false,
     preferredPosition: !motionAvailable ? "" : value.preferredPosition,
@@ -329,6 +360,41 @@ function enterFinalFlat(state, { skipped = false } = {}) {
   };
 }
 
+function advanceRestTest(state, completedAt) {
+  const stage = getRestTestStage(state.stageIndex);
+  const completedStageIds = Array.from(new Set([...state.completedStageIds, stage.id]));
+  const updated = { ...state, completedStageIds };
+  if (state.stageIndex === FINAL_FLAT_INDEX) {
+    return completeRestTest(updated, completedAt);
+  }
+  const stageIndex = state.stageIndex + 1;
+  if (!state.motionAvailable && stageIndex === MOTION_STAGE_INDEX) return enterFinalFlat(updated);
+  return {
+    ...updated,
+    phase: REST_TEST_PHASES.POSITIONING,
+    stageIndex,
+    openingSpeechActive: false,
+    stageRemainingSeconds: getStageDuration(state.durationId, stageIndex),
+    stageActiveElapsedSeconds: 0,
+    transitionRemainingSeconds: getRestTestTransitionSeconds(stageIndex),
+    activeTrackId: "jazz",
+  };
+}
+
+function completeRestTest(state, completedAt, early = false) {
+  return {
+    ...state,
+    phase: REST_TEST_PHASES.COMPLETED,
+    resumePhase: null,
+    openingSpeechActive: false,
+    stageRemainingSeconds: 0,
+    finishRequested: false,
+    completionStatus: early ? "incomplete" : "completed",
+    earlyExit: early,
+    completedAt: completedAt || new Date().toISOString(),
+  };
+}
+
 export function restTestReducer(state, action = {}) {
   switch (action.type) {
     case "SET_DURATION": {
@@ -374,55 +440,47 @@ export function restTestReducer(state, action = {}) {
       };
     case "CONFIRM_POSITION":
       if (state.phase !== REST_TEST_PHASES.POSITIONING || !requiresRestTestPositionConfirmation(state)) return state;
+      if (state.finishRequested) return completeRestTest(state, action.completedAt, true);
       return { ...state, phase: REST_TEST_PHASES.ACTIVE, openingSpeechActive: false, transitionRemainingSeconds: 0 };
     case "SKIP_MOTION":
       if (!isRestTestUnfinished(state) || !state.motionAvailable ||
         state.stageIndex < MOTION_STAGE_INDEX || state.stageIndex >= FINAL_FLAT_INDEX) return state;
-      return enterFinalFlat(state, { skipped: true });
-    case "TICK": {
+      return enterFinalFlat(state.phase === REST_TEST_PHASES.ACTIVE
+        ? { ...state, completedStageIds: [...new Set([...state.completedStageIds, getRestTestStage(state.stageIndex).id])] }
+        : state, { skipped: true });
+    case "MORE_TIME":
       if (state.phase !== REST_TEST_PHASES.ACTIVE) return state;
-      const elapsed = state.overallActiveElapsedSeconds + 1;
-      const stageElapsed = state.stageActiveElapsedSeconds + 1;
-      if (state.stageRemainingSeconds > 1) {
-        return {
-          ...state,
-          stageRemainingSeconds: state.stageRemainingSeconds - 1,
-          overallActiveElapsedSeconds: elapsed,
-          stageActiveElapsedSeconds: stageElapsed,
-          audioPlaybackPosition: Math.max(0, Number(action.audioSnapshot?.currentTime) || state.audioPlaybackPosition || 0),
-          activeTrackId: action.audioSnapshot?.trackId || state.activeTrackId,
-          audioPaused: Boolean(action.audioSnapshot?.paused),
-        };
-      }
+      return { ...state, stageRemainingSeconds: state.stageRemainingSeconds + 30 };
+    case "NEXT_STAGE":
+      if (state.phase !== REST_TEST_PHASES.ACTIVE) return state;
+      return advanceRestTest(state, action.completedAt);
+    case "FINISH_GUIDE": {
+      if (!isRestTestUnfinished(state) || state.finishRequested) return state;
+      const active = state.phase === REST_TEST_PHASES.ACTIVE ||
+        (state.phase === REST_TEST_PHASES.PAUSED && state.resumePhase === REST_TEST_PHASES.ACTIVE);
       const stage = getRestTestStage(state.stageIndex);
-      const completedStageIds = Array.from(new Set([...state.completedStageIds, stage.id]));
-      if (state.stageIndex >= REST_TEST_STAGES.length - 1) {
-        return {
-          ...state,
-          phase: REST_TEST_PHASES.COMPLETED,
-          stageRemainingSeconds: 0,
-          overallActiveElapsedSeconds: elapsed,
-          stageActiveElapsedSeconds: stageElapsed,
-          completedStageIds,
-          completionStatus: "completed",
-          completedAt: action.completedAt || new Date().toISOString(),
-        };
+      const triedMotion = active && stage.baseTarget !== "flat";
+      const completedStageIds = triedMotion ? [...new Set([...state.completedStageIds, stage.id])] : state.completedStageIds;
+      const updated = { ...state, completedStageIds };
+      if (state.motionAvailable && state.stageIndex >= MOTION_STAGE_INDEX && !(stage.id === "final_flat" && active)) {
+        return { ...enterFinalFlat(updated), finishRequested: true };
       }
-      const stageIndex = state.stageIndex + 1;
-      if (!state.motionAvailable && stageIndex === MOTION_STAGE_INDEX) {
-        return enterFinalFlat({ ...state, overallActiveElapsedSeconds: elapsed, completedStageIds });
-      }
-      return {
+      return completeRestTest(updated, action.completedAt, true);
+    }
+    case "TICK": {
+      if (state.phase !== REST_TEST_PHASES.ACTIVE || state.stageRemainingSeconds <= 0) return state;
+      const next = {
         ...state,
-        phase: REST_TEST_PHASES.POSITIONING,
-        stageIndex,
-        stageRemainingSeconds: getStageDuration(state.durationId, stageIndex),
-        overallActiveElapsedSeconds: elapsed,
-        stageActiveElapsedSeconds: 0,
-        transitionRemainingSeconds: getRestTestTransitionSeconds(stageIndex),
-        activeTrackId: "jazz",
-        completedStageIds,
+        stageRemainingSeconds: state.stageRemainingSeconds - 1,
+        overallActiveElapsedSeconds: state.overallActiveElapsedSeconds + 1,
+        stageActiveElapsedSeconds: state.stageActiveElapsedSeconds + 1,
+        audioPlaybackPosition: Math.max(0, Number(action.audioSnapshot?.currentTime) || state.audioPlaybackPosition || 0),
+        activeTrackId: action.audioSnapshot?.trackId || state.activeTrackId,
+        audioPaused: Boolean(action.audioSnapshot?.paused),
       };
+      // The shopper keeps control at the end of each raised-position timer.
+      if (next.stageRemainingSeconds > 0 || getRestTestStage(state.stageIndex).baseTarget !== "flat") return next;
+      return advanceRestTest(next, action.completedAt);
     }
     case "PAUSE":
       if (![REST_TEST_PHASES.ACTIVE, REST_TEST_PHASES.POSITIONING, REST_TEST_PHASES.DEGRADED, REST_TEST_PHASES.BASE_FAILURE].includes(state.phase)) return state;
@@ -482,12 +540,19 @@ export function restTestReducer(state, action = {}) {
           [action.field]: Math.max(1, Math.min(5, Number(action.value) || 1)),
         },
       };
+    case "TOGGLE_OBSERVATION":
+      return {
+        ...state,
+        observations: state.observations.includes(action.value)
+          ? state.observations.filter((value) => value !== action.value)
+          : [...state.observations, action.value],
+      };
     case "SET_PREFERRED_POSITION":
       return { ...state, preferredPosition: String(action.value || "") };
     case "SET_TEST_AGAIN":
       return { ...state, testAgain: String(action.value || "") };
     case "LOAD_LAB_STATE": {
-      const stageByName = { back: 0, side: 1, "back-recalibration": 2, zero: 3, snore: 4, final: 5 };
+      const stageByName = { back: 0, side: 1, "back-recalibration": 2, zero: 3, snore: 4, "side-sleep": 5, final: FINAL_FLAT_INDEX };
       if (action.state === "completion") {
         return {
           ...createInitialRestTestState(state),

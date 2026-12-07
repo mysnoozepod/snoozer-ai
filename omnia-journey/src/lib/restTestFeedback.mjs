@@ -1,5 +1,5 @@
 const RATING_KEYS = Object.freeze(["comfort", "pressureRelief", "support"]);
-const PREFERRED_POSITIONS = new Set(["flat", "zero_gravity", "snore"]);
+const PREFERRED_POSITIONS = new Set(["flat", "zero_gravity", "snore", "side_sleep"]);
 
 function clean(value) {
   return String(value == null ? "" : value).trim();

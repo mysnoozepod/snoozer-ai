@@ -14,7 +14,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 
 import CommerceHeader from "@/components/showroom/CommerceHeader";
-import HumanAssistanceControl from "@/components/HumanAssistanceControl";
+import JourneyHelpDock from "@/components/JourneyHelpDock";
 import RewardsPill from "@/components/RewardsPill";
 import {
   ShowroomPageShell,
@@ -360,7 +360,7 @@ export default function Shop() {
           active="shop"
           cartCount={cartCount}
           rewards={shopperId ? <RewardsPill shopperId={shopperId} onClick={openRewards} placement="inline" /> : null}
-          humanHelp={<HumanAssistanceControl compact showNoticeMessage={false} sourcePage="/shop" />}
+          humanHelp={<JourneyHelpDock compact />}
         />
       </div>
 

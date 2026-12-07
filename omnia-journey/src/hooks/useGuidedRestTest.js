@@ -17,6 +17,7 @@ import {
   buildRestTestRecord,
   createInitialRestTestState,
   getRestTestDuration,
+  getRestTestPreferenceRecap,
   getRestTestStageForState,
   requiresRestTestPositionConfirmation,
   isRestTestUnfinished,
@@ -83,6 +84,7 @@ export function useGuidedRestTest({
   cancelPodVoice,
   voiceState,
   onEarlyExit,
+  sleepPosition,
 } = {}) {
   const [state, dispatch] = useReducer(restTestReducer, { storageKey, motionAvailable }, loadInitialState);
   const [visualsReady, setVisualsReady] = useState(false);
@@ -98,6 +100,7 @@ export function useGuidedRestTest({
   const reportedRewardStagesRef = useRef(new Set());
   const completedRewardJourneyRef = useRef("");
   const mountedRef = useRef(false);
+  const timedCueRef = useRef("");
 
   useEffect(() => {
     mountedRef.current = true;
@@ -115,6 +118,11 @@ export function useGuidedRestTest({
     () => getRestTestStageForState({ stageIndex: state.stageIndex, motionAvailable: state.motionAvailable, motionSkipped: state.motionSkipped }),
     [state.stageIndex, state.motionAvailable, state.motionSkipped]
   );
+  const stageSpeech = stage.id === "back_flat" && state.motionAvailable
+    ? "Use the remote to bring the bed to flat. Lie on your back and tell me when you’re comfortable."
+    : stage.id === "side_flat" && String(sleepPosition).toLowerCase() === "side"
+      ? "Turn onto your side, the way you usually sleep. Give your shoulder and hip a moment to settle, and notice any pressure."
+      : stage.speech;
   const requiresPositionConfirmation = requiresRestTestPositionConfirmation(state);
   const duration = useMemo(() => getRestTestDuration(state.durationId), [state.durationId]);
   const unfinished = isRestTestUnfinished(state);
@@ -160,6 +168,7 @@ export function useGuidedRestTest({
     if (!journeyId || !podId) return;
 
     for (const stageId of state.completedStageIds || []) {
+      if (stageId === "side_sleep") continue;
       if (reportedRewardStagesRef.current.has(stageId)) continue;
       reportedRewardStagesRef.current.add(stageId);
       void recordRewardRestTestStage({ journeyId, podId, stageId }).catch((error) => {
@@ -173,7 +182,7 @@ export function useGuidedRestTest({
   }, [identity?.podId, state.completedStageIds, state.startedAt]);
 
   useEffect(() => {
-    if (state.phase !== REST_TEST_PHASES.COMPLETED) return;
+    if (state.phase !== REST_TEST_PHASES.COMPLETED || state.completionStatus !== "completed") return;
     const journeyId = String(state.startedAt || "").trim();
     const podId = String(identity?.podId || "").trim();
     if (!journeyId || !podId || completedRewardJourneyRef.current === journeyId) return;
@@ -181,7 +190,7 @@ export function useGuidedRestTest({
 
     void (async () => {
       await Promise.all(
-        (state.completedStageIds || []).map((stageId) =>
+        (state.completedStageIds || []).filter((stageId) => stageId !== "side_sleep").map((stageId) =>
           recordRewardRestTestStage({ journeyId, podId, stageId })
         )
       );
@@ -193,7 +202,7 @@ export function useGuidedRestTest({
         code: error?.code || "REWARD_REST_TEST_COMPLETION_FAILED",
       });
     });
-  }, [identity?.podId, state.completedStageIds, state.phase, state.startedAt]);
+  }, [identity?.podId, state.completedStageIds, state.completionStatus, state.phase, state.startedAt]);
 
   useEffect(() => {
     const voicePlaying = Boolean(voiceState?.playing);
@@ -219,13 +228,14 @@ export function useGuidedRestTest({
     }
   }, [state.phase, voiceState?.loading, voiceState?.playing]);
 
+  const stageTimerFinished = state.stageRemainingSeconds === 0;
   useEffect(() => {
-    if (state.phase !== REST_TEST_PHASES.ACTIVE) return undefined;
+    if (state.phase !== REST_TEST_PHASES.ACTIVE || stageTimerFinished) return undefined;
     const timerId = window.setInterval(() => {
       dispatch({ type: "TICK", audioSnapshot: audioRef.current?.getSnapshot() });
     }, 1000);
     return () => window.clearInterval(timerId);
-  }, [state.phase]);
+  }, [state.phase, stageTimerFinished]);
 
   useEffect(() => {
     if (state.phase !== REST_TEST_PHASES.POSITIONING) return;
@@ -237,8 +247,10 @@ export function useGuidedRestTest({
     dispatch({ type: "SET_OPENING_SPEECH_ACTIVE", active: true });
     void (async () => {
       await cancelPodVoice?.({ resetKeys: true });
-      await speakPod?.(stage.speech, {
-        ...hudPayload(stage.speech, { priority: "high" }),
+      if (cancelled) return;
+      const line = state.finishRequested ? "Use the remote to bring the base back to flat. Tell me when you’re there." : stageSpeech;
+      await speakPod?.(line, {
+        ...hudPayload(line, { priority: "high" }),
         actionType: "start_rest_test",
         force: true,
         calm: true,
@@ -258,11 +270,11 @@ export function useGuidedRestTest({
       cancelled = true;
       window.clearTimeout(fallbackId);
     };
-  }, [cancelPodVoice, speakPod, stage, state.phase, state.stageIndex, state.startedAt]);
+  }, [cancelPodVoice, speakPod, stage, stageSpeech, state.finishRequested, state.phase, state.stageIndex, state.startedAt]);
 
   useEffect(() => {
     if (state.phase !== REST_TEST_PHASES.POSITIONING || !state.openingSpeechActive) return;
-    const isCurrentStageSpeech = String(voiceState?.lastText || "").trim() === stage.speech;
+    const isCurrentStageSpeech = String(voiceState?.lastText || "").trim() === stageSpeech;
     const voiceBusy = Boolean(voiceState?.loading || voiceState?.playing);
     if (isCurrentStageSpeech && voiceBusy) {
       stageSpeechObservedRef.current = true;
@@ -271,7 +283,7 @@ export function useGuidedRestTest({
     if (isCurrentStageSpeech && stageSpeechObservedRef.current && !voiceBusy) {
       dispatch({ type: "OPENING_SPEECH_COMPLETE" });
     }
-  }, [stage.speech, state.openingSpeechActive, state.phase, voiceState?.lastText, voiceState?.loading, voiceState?.playing]);
+  }, [stageSpeech, state.openingSpeechActive, state.phase, voiceState?.lastText, voiceState?.loading, voiceState?.playing]);
 
   useEffect(() => {
     if (
@@ -303,6 +315,16 @@ export function useGuidedRestTest({
   }, [speakPod, stage, state.interjectionFiredStageIds, state.openingSpeechActive, state.phase, state.stageActiveElapsedSeconds, state.startedAt, voiceState?.loading, voiceState?.playing]);
 
   useEffect(() => {
+    if (state.phase !== REST_TEST_PHASES.ACTIVE || !stageTimerFinished ||
+      stage.baseTarget === "flat" || voiceState?.loading || voiceState?.playing) return;
+    const key = state.startedAt + "::" + stage.id;
+    if (timedCueRef.current === key) return;
+    timedCueRef.current = key;
+    const cue = "Ready to move on? Tap Next when you’re ready, or take a little longer.";
+    void speakPod?.(cue, { ...hudPayload(cue, { priority: "normal" }), calm: true, key: "guided-rest-timer::" + key });
+  }, [speakPod, stage, stageTimerFinished, state.phase, state.startedAt, voiceState?.loading, voiceState?.playing]);
+
+  useEffect(() => {
     if (state.phase === REST_TEST_PHASES.PAUSED) {
       audioRef.current?.pause({ fadeMs: 0 });
       void cancelPodVoice?.({ resetKeys: false });
@@ -313,8 +335,9 @@ export function useGuidedRestTest({
         completionSpokenRef.current = true;
         void (async () => {
           await cancelPodVoice?.({ resetKeys: true });
-          await speakPod?.(REST_TEST_COMPLETION_SPEECH, {
-            ...hudPayload(REST_TEST_COMPLETION_SPEECH, { state: "celebrate", priority: "high" }),
+          const recap = getRestTestPreferenceRecap(state, sleepPosition) + " " + REST_TEST_COMPLETION_SPEECH;
+          await speakPod?.(recap, {
+            ...hudPayload(recap, { state: "celebrate", priority: "high" }),
             force: true,
             calm: true,
             preservePriority: true,
@@ -343,7 +366,7 @@ export function useGuidedRestTest({
       completedRewardJourneyRef.current = "";
       audioRef.current?.stop({ fadeMs: 350 });
     }
-  }, [cancelPodVoice, onEarlyExit, speakPod, state.phase, state.startedAt]);
+  }, [cancelPodVoice, onEarlyExit, sleepPosition, speakPod, state.completedStageIds, state.phase, state.startedAt]);
 
   useEffect(() => () => audioRef.current?.stop(), []);
 
@@ -428,6 +451,10 @@ export function useGuidedRestTest({
       key: `guided-rest-base-failure::${state.startedAt}::${state.stageIndex}`,
     });
   }, [speakPod, state.stageIndex, state.startedAt]);
+  const moreTime = useCallback(() => dispatch({ type: "MORE_TIME" }), []);
+  const nextStage = useCallback(() => dispatch({ type: "NEXT_STAGE" }), []);
+  const finishGuide = useCallback(() => dispatch({ type: "FINISH_GUIDE" }), []);
+  const toggleObservation = useCallback((value) => dispatch({ type: "TOGGLE_OBSERVATION", value }), []);
   const confirmPosition = useCallback(() => dispatch({ type: "CONFIRM_POSITION" }), []);
   const skipMotion = useCallback(() => dispatch({ type: "SKIP_MOTION" }), []);
   const continueFlat = useCallback(() => dispatch({ type: "CONTINUE_FLAT" }), []);
@@ -436,7 +463,7 @@ export function useGuidedRestTest({
   const setPreferredPosition = useCallback((value) => dispatch({ type: "SET_PREFERRED_POSITION", value }), []);
   const setTestAgain = useCallback((value) => dispatch({ type: "SET_TEST_AGAIN", value }), []);
   const setLabState = useCallback((labState) => dispatch({ type: "LOAD_LAB_STATE", state: labState }), []);
-  const saveFeedback = useCallback(async ({ favorite = false } = {}) => {
+  const saveFeedback = useCallback(async ({ favorite = false, narrate = true } = {}) => {
     const record = { ...buildRestTestRecord(state, identity), favorite: favorite === true };
     upsertRestTestRecord(record);
     const feedback = buildRestTestFeedbackPayload({ state, identity, favorite });
@@ -444,10 +471,10 @@ export function useGuidedRestTest({
     if (favorite) {
       writeJson(`snooze.restTestFavorite.${identity?.mattressId || identity?.podId || "current"}`, record);
     }
-    if (!mountedRef.current) return record;
+    if (!mountedRef.current || !narrate) return record;
     const confirmation = favorite
-      ? "I saved your feedback and favorite. You can learn more about this mattress or compare another pod."
-      : "I saved your feedback. You can favorite this mattress, learn more, or compare another pod.";
+      ? "I saved your preferences and marked this mattress as a favorite."
+      : "I saved your preferences. Let’s decide what you’d like to do next.";
     void speakPod?.(confirmation, {
       ...hudPayload(confirmation, { state: "celebrate", priority: "normal", ttlMs: 5200 }),
       calm: true,
@@ -472,6 +499,10 @@ export function useGuidedRestTest({
     resume,
     restart,
     endEarly,
+    moreTime,
+    nextStage,
+    finishGuide,
+    toggleObservation,
     reportBaseFailure,
     requiresPositionConfirmation,
     confirmPosition,

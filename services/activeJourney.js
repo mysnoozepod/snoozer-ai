@@ -26,7 +26,7 @@ const PROTECTED_INPUT_KEYS = new Set([
   "canonicalRecommendation", "activeQuote", "quote",
   "checkoutUrl",
 ]);
-const REST_TEST_POSITIONS = new Set(["flat", "zero_gravity", "snore"]);
+const REST_TEST_POSITIONS = new Set(["flat", "zero_gravity", "snore", "side_sleep"]);
 
 function clean(value) { return String(value == null ? "" : value).trim(); }
 function isObject(value) { return value && typeof value === "object" && !Array.isArray(value); }

@@ -183,7 +183,7 @@ function compactRestTestState(value = {}) {
     observations,
     ratings,
     requiresClarification: conflict,
-    preferredPosition: ["flat", "zero_gravity", "snore"].includes(preferredPosition) ? preferredPosition : null,
+    preferredPosition: ["flat", "zero_gravity", "snore", "side_sleep"].includes(preferredPosition) ? preferredPosition : null,
     favorite: value.favorite === true,
     completedAt: clean(value.completedAt).slice(0, 80) || null,
   };

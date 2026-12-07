@@ -1,0 +1,111 @@
+.journey-help-dock {
+  --help-panel-width: 365px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  z-index: 46;
+  pointer-events: none;
+}
+
+.journey-help-dock > * { pointer-events: auto; }
+.journey-help-human { position: relative; min-width: 0; }
+.journey-help-human [role="status"] {
+  position: absolute; bottom: calc(100% + 7px); left: 0; transform: none;
+}
+
+.journey-help-ask { flex: 0 0 auto; display: flex; justify-content: flex-end; }
+.journey-ask-trigger {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 7px;
+  border: 1px solid #d7e0f2;
+  border-radius: 999px;
+  background: #fff;
+  color: #172344;
+  box-shadow: 0 7px 18px #293b6e1b;
+  font-size: .93rem;
+  font-weight: 750;
+}
+
+.journey-ask-trigger:disabled { opacity: .55; }
+.journey-ask-trigger img, .journey-ask-panel header img { flex: none; object-fit: contain; }
+.journey-ask-dot { display: inline-flex; align-items: center; gap: 5px; padding-inline-start: 7px; border-inline-start: 1px solid #dfe5f2; font-size: .76rem; }
+.journey-ask-dot i { width: 8px; height: 8px; border-radius: 50%; background: #eb940a; flex: none; }
+.journey-help-dock button:focus-visible, .journey-help-dock input:focus-visible { outline: 3px solid #3864eb; outline-offset: 2px; }
+
+.journey-ask-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--help-panel-width), calc(100vw - 26px));
+  max-height: min(48dvh, 392px);
+  padding: 12px;
+  gap: 10px;
+  border: 1px solid #d5dff3;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 14px 34px #223d692d;
+  color: #172344;
+}
+.journey-ask-panel > header { display: flex; align-items: center; gap: 6px; flex: none; }
+.journey-ask-panel h2 { margin: 0; flex: 1; font-size: 1.06rem; font-weight: 800; }
+.journey-ask-panel header button, .journey-ask-panel form button { display: inline-grid; place-items: center; width: 44px; min-height: 44px; border-radius: 10px; }
+.journey-ask-panel form button { background: #eef0fb; }
+.journey-ask-panel button:disabled { opacity: .5; }
+.journey-ask-content { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding: 1px 2px 3px; }
+.journey-ask-questions { display: grid; gap: 6px; }
+.journey-ask-questions button {
+  min-height: 44px;
+  border: 1px solid #d5dff3;
+  border-radius: 12px;
+  padding: 6px 10px;
+  background: #fcfdff;
+  text-align: left;
+  font-size: .88rem;
+  font-weight: 700;
+}
+.journey-ask-questions button:hover { background: #eef2ff; }
+.journey-ask-transcript { display: grid; gap: 7px; font-size: .88rem; line-height: 1.45; }
+.journey-ask-transcript p { margin: 0; padding: 8px 10px; border-radius: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.journey-ask-transcript [data-role="user"] { justify-self: end; background: #eef2ff; max-width: 90%; }
+.journey-ask-transcript [data-role="assistant"] { background: #f6f7fa; }
+.journey-ask-status { margin: 8px 0 0; color: #414f69; font-size: .85rem; }
+.journey-ask-status button, .journey-ask-listen { display: inline-flex; gap: 5px; align-items: center; min-height: 44px; font-weight: 710; color: #243aa5; }
+.journey-ask-panel form { display: flex; align-items: center; gap: 4px; border: 1px solid #d5dff3; border-radius: 12px; padding: 2px 3px 2px 9px; flex: none; background: #f7f9fe; }
+.journey-ask-panel input { flex: 1; width: 100%; min-width: 0; min-height: 40px; background: transparent; font-size: .9rem; }
+
+.journey-help-dock--compact { width: auto; }
+.journey-help-dock--compact .journey-ask-trigger { min-height: 44px; }
+.journey-help-dock--compact .journey-ask-panel { top: calc(100% + 8px); bottom: auto; }
+.journey-help-placement--fixed {
+  position: fixed;
+  z-index: 46;
+  inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.showroom-app-shell:has(.journey-help-placement--fixed) > main { margin-bottom: 66px; }
+.orientation-help:has(.journey-help-dock) { width: min(1120px, calc(100% - 32px)); }
+.orientation-help .journey-help-human [role="status"] { left: 0; transform: none; }
+.pod-trial-help:has(.journey-help-dock) { width: min(1170px, 100%); }
+.welcome-arrival__footer .journey-help-dock { width: min(1120px, calc(100% - 32px)); margin-inline: auto; }
+
+@media (min-width: 700px) {
+  .pod-trial-shell:has(.journey-ask-panel) .pod-trial-stage { align-items: start; padding-top: clamp(18px, 6vh, 58px); }
+  .pod-trial-shell:has(.journey-ask-panel) .pod-trial-pose { height: min(31vh, 220px); }
+  .pod-trial-shell:has(.journey-ask-panel) .rest-motion-figure { min-height: 0; max-height: 226px; padding: 12px 18px; }
+}
+
+@media (max-width: 420px) {
+  .journey-help-dock { gap: 5px; }
+  .journey-ask-trigger { font-size: .81rem; padding-inline: 5px 9px; }
+  .journey-ask-trigger img { width: 29px; height: 29px; }
+  .journey-ask-dot { font-size: 0; padding-inline-start: 5px; }
+}

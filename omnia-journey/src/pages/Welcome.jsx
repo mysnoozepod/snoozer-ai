@@ -10,6 +10,7 @@ import { useShowroomHud } from "@/lib/snoozer/hud/useShowroomHud";
 import { fetchHudScript } from "@/lib/snoozer/hud/fetchHudScript";
 import { getWelcomeArrivalScript, personalizeWelcomeArrival } from "../../../shared/welcomeArrivalHud.mjs";
 import { BRANDY_AVATAR_SRC, requestHumanAssistance } from "@/components/HumanAssistanceControl";
+import JourneyHelpDock from "@/components/JourneyHelpDock";
 import { ShowroomBrandMark, ShowroomPageShell } from "@/components/showroom/ShowroomPrimitives";
 
 const RECOVERY = "We couldn’t verify your arrival. Try again or tap Human Assistance.";
@@ -126,11 +127,12 @@ export default function Welcome() {
       </div>
 
       <div className="welcome-arrival__footer">
-        <button type="button" className="welcome-arrival__help"
-          onClick={askForHelp}>
-          <img src={BRANDY_AVATAR_SRC} alt="" width="34" height="34" />
-          Human Assistance
-        </button>
+        <JourneyHelpDock>
+          <button type="button" className="welcome-arrival__help" onClick={askForHelp}>
+            <img src={BRANDY_AVATAR_SRC} alt="" width="34" height="34" />
+            Human Assistance
+          </button>
+        </JourneyHelpDock>
       </div>
     </ShowroomPageShell>
   );

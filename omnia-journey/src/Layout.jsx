@@ -16,6 +16,8 @@ import HeaderContextBar from "./components/HeaderContextBar.jsx";
 import FooterControlBar from "./components/FooterControlBar.jsx";
 import SnoozerHUD from "./components/SnoozerHUD.jsx";
 import HumanAssistanceControl from "./components/HumanAssistanceControl.jsx";
+import JourneyHelpDock from "./components/JourneyHelpDock.jsx";
+import { journeyAskSurface } from "@/lib/snoozer/journeyAskPrompts.mjs";
 import welcomeBrandMarkSrc from "@/assets/mysnoozepod-logo-welcome.png";
 import { ShowroomBrandMark } from "@/components/showroom/ShowroomPrimitives";
 
@@ -146,6 +148,8 @@ function LayoutShell() {
   const humanAssistanceNeedsFooterClearance =
     pageUsesPodViewportShell ||
     pathname.startsWith("/sleep-essentials");
+  const showJourneyHelp = Boolean(journeyAskSurface(pathname)) &&
+    !pageUsesPodViewportShell && !["/welcome", "/shop", "/sleep-essentials"].includes(pathname);
   const showPersistentHudOverlay =
     hudOpen &&
     !pageOwnsSnoozerVisual &&
@@ -409,7 +413,11 @@ function LayoutShell() {
           </div>
         )}
 
-        {showHumanAssistance ? (
+        {showJourneyHelp ? (
+          <div className={guidedLayout ? "orientation-help" : "journey-help-placement--fixed"} data-testid="persistent-human-assistance">
+            <JourneyHelpDock />
+          </div>
+        ) : showHumanAssistance ? (
           <div
             data-testid="persistent-human-assistance"
             className={guidedLayout ? "orientation-help" : undefined}

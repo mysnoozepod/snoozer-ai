@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   Home,
+  Plus,
   Pause,
   Play,
   RotateCcw,
@@ -16,8 +17,12 @@ import snoozerRestChoiceImg from "@/assets/avatars/snoozer-rest-choice.png";
 import {
   REST_TEST_DURATIONS,
   REST_TEST_PHASES,
+  getRestTestPreferenceRecap,
 } from "@/lib/restTestProgram.mjs";
 import { getRestTestPositioningCopy } from "@/lib/restTestPresentation.mjs";
+import { RestMotionVisual } from "./RestMotionVisual";
+import { RestTestNext } from "./RestTestNext";
+import "./rest-motion-visual.css";
 
 export function PodRestStartSection({ podLabel, flowOptions = [], onChooseMode }) {
   const ids = flowOptions.length ? flowOptions.map((flow) => flow.id).slice(0, 2) : ["quick", "deep"];
@@ -108,10 +113,10 @@ function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
         data-testid="rest-test-entry-snoozer"
       />
       <div className="pod-trial-display">{podLabel}{mattressTitle && " · " + mattressTitle}</div>
-      <h1>Ready to try this bed?</h1>
+      <h1>See how this bed feels.</h1>
       <p>Lie down in your usual sleep position. I’ll guide you from there.</p>
       {controller.state.motionAvailable && (
-        <small>You’ll try the mattress flat, then see how it feels with the base raised.</small>
+        <small>Start flat, then try the motion base with the remote.</small>
       )}
       <button
         type="button"
@@ -140,7 +145,7 @@ function RestTestEntry({ controller, podLabel, mattressTitle, focused }) {
 }
 
 function RestTestProgress({ motionAvailable, current }) {
-  const steps = motionAvailable ? ["Mattress", "Motion base", "Feedback"] : ["Mattress", "Feedback"];
+  const steps = motionAvailable ? ["Mattress", "Motion base", "Preferences"] : ["Mattress", "Preferences"];
   const currentIndex = steps.indexOf(current);
   return (
     <ol className="pod-trial-progress" aria-label="Rest Test progress">
@@ -183,7 +188,7 @@ function RestVisual({ stage, paused }) {
   );
 }
 
-function ActiveRestTest({ controller, physicalControl, focused }) {
+function ActiveRestTest({ controller, physicalControl, focused, sleepPosition }) {
   const [confirmAction, setConfirmAction] = useState("");
   const { state, stage } = controller;
   const isPaused = state.phase === REST_TEST_PHASES.PAUSED;
@@ -194,8 +199,16 @@ function ActiveRestTest({ controller, physicalControl, focused }) {
   const seconds = state.stageRemainingSeconds;
   const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   const positioningCopy = getRestTestPositioningCopy({ stage, physicalControl });
-  const title = stage.id === "zero_gravity" ? "Try Zero Gravity"
-    : stage.id === "snore" ? "Try the head-raised position" : stage.name;
+  const isActive = state.phase === REST_TEST_PHASES.ACTIVE;
+  const title = stage.id === "zero_gravity" ? (isPositioning ? "See Zero Gravity in motion" : "Now it’s your turn")
+    : stage.id === "snore" ? "Try the Snore preset"
+    : stage.id === "final_flat" && state.motionAvailable ? "Bring the bed back to flat"
+    : stage.name;
+  const quietPrompt = stage.id === "side_flat" && String(sleepPosition).toLowerCase() === "side"
+    ? "As you settle on your side, notice any pressure at your shoulder or hip."
+    : stage.id === "zero_gravity"
+      ? "Make small adjustments with the remote. Notice how your lower back feels compared with lying flat."
+      : stage.quietPrompt;
 
   return (
     <ShowroomPanel
@@ -213,7 +226,9 @@ function ActiveRestTest({ controller, physicalControl, focused }) {
     >
       <RestTestProgress motionAvailable={state.motionAvailable && !state.motionSkipped} current={inMotionStep ? "Motion base" : "Mattress"} />
       <div className="pod-trial-stage">
-        <RestVisual stage={stage} paused={isPaused} />
+        {state.motionAvailable && (motionPosition || stage.id === "final_flat")
+          ? <RestMotionVisual key={stage.id} stageId={stage.id} paused={isPaused} />
+          : <RestVisual stage={stage} paused={isPaused} />}
         <div className="pod-trial-stage-copy">
           <h2>{isPaused ? "Rest Test paused" : title}</h2>
           {isBaseFailure ? (
@@ -221,7 +236,7 @@ function ActiveRestTest({ controller, physicalControl, focused }) {
           ) : isPositioning ? (
             <>
               <p data-rest-test-control-mode={state.motionAvailable ? positioningCopy.mode : undefined}>
-                {positioningCopy.instruction}
+                {stage.id === "zero_gravity" ? "Watch how the head and knees rise together. Then use the remote to select Zero Gravity." : positioningCopy.instruction}
               </p>
               <small>
                 {controller.requiresPositionConfirmation ? "When you’re settled, tap I’m in position."
@@ -232,8 +247,10 @@ function ActiveRestTest({ controller, physicalControl, focused }) {
             </>
           ) : (
             <>
-              <p>{isPaused ? "Continue whenever you’re ready." : stage.quietPrompt}</p>
-              <small className="pod-trial-time"><strong>{time}</strong> remaining in this position</small>
+              <p>{isPaused ? "Continue whenever you’re ready." : quietPrompt}</p>
+              <small className="pod-trial-time">{seconds === 0
+                ? "Ready for the next position when you are."
+                : <><strong>{time}</strong> remaining in this position</>}</small>
             </>
           )}
 
@@ -251,14 +268,22 @@ function ActiveRestTest({ controller, physicalControl, focused }) {
               <>
                 {isPositioning && controller.requiresPositionConfirmation && (
                   <button type="button" onClick={controller.confirmPosition} data-testid="rest-position-ready" className="pod-trial-action">
-                    I’m in position
+                    {state.finishRequested ? "I’m flat" : "I’m in position"}
                   </button>
+                )}
+                {isActive && (
+                  <>
+                    <button type="button" onClick={controller.nextStage} className="pod-trial-action">
+                      {stage.id === "final_flat" ? "Save my preferences" : "Next"} <ArrowRight size={18} aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={controller.moreTime} title="Add 30 seconds"><Plus size={17} aria-hidden="true" /> More time</button>
+                  </>
                 )}
                 <button
                   type="button"
                   data-testid="rest-pause-test"
                   onClick={controller.pause}
-                  className={isPositioning && controller.requiresPositionConfirmation ? undefined : "pod-trial-action"}
+                  className={isPositioning && !controller.requiresPositionConfirmation ? "pod-trial-action" : undefined}
                 >
                   <Pause size={19} aria-hidden="true" /> {focused ? "Pause Rest Test" : "Pause"}
                 </button>
@@ -270,9 +295,14 @@ function ActiveRestTest({ controller, physicalControl, focused }) {
                 <RotateCcw size={16} aria-hidden="true" /> Restart Test
               </button>
             )}
-            <button type="button" data-testid="rest-end-test" onClick={() => setConfirmAction("end")}>
-              <Square size={15} aria-hidden="true" /> End Test
-            </button>
+            {focused ? (
+              !state.finishRequested && !(isActive && stage.id === "final_flat") &&
+                <button type="button" data-testid="rest-end-test" onClick={controller.finishGuide}>Finish &amp; save preferences</button>
+            ) : (
+              <button type="button" data-testid="rest-end-test" onClick={() => setConfirmAction("end")}>
+                <Square size={15} aria-hidden="true" /> End Test
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -320,6 +350,7 @@ function FivePointRating({ label, value, onChange, testId, disabled }) {
 }
 
 function CompactOptionGroup({ label, options, value, onChange, testId, disabled }) {
+  const isSelected = (optionValue) => Array.isArray(value) ? value.includes(optionValue) : value === optionValue;
   return (
     <fieldset className="min-w-0 rounded-[14px] border border-[#dbe5ff] bg-white px-2.5 py-2">
       <legend className="sr-only">{label}</legend>
@@ -330,12 +361,12 @@ function CompactOptionGroup({ label, options, value, onChange, testId, disabled 
           <button
             type="button"
             key={option.value}
-            aria-pressed={value === option.value}
+            aria-pressed={isSelected(option.value)}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={[
               "min-h-[44px] rounded-[10px] border px-2.5 text-xs font-black",
-              value === option.value ? "border-[#355ff1] bg-[#eef3ff] text-[#234ee8]" : "border-[#dbe5ff] bg-white text-slate-600",
+              isSelected(option.value) ? "border-[#355ff1] bg-[#eef3ff] text-[#234ee8]" : "border-[#dbe5ff] bg-white text-slate-600",
             ].join(" ")}
           >
             {option.label}
@@ -347,132 +378,126 @@ function CompactOptionGroup({ label, options, value, onChange, testId, disabled 
   );
 }
 
-function RestTestCompletion({ controller, onBackHome, onTryAnotherMattress, onReviewSetup, onAskStation, focused }) {
-  const [saveStatus, setSaveStatus] = useState({ state: "idle", favorite: false });
-  const [favoriteSaved, setFavoriteSaved] = useState(false);
-  const saving = saveStatus.state === "saving";
-  const saved = saveStatus.state === "saved";
-  const failed = saveStatus.state === "failed";
-  const pending = saveStatus.state === "pending";
+const OBSERVATION_OPTIONS = [
+  { value: "liked_mattress", label: "Liked the feel" },
+  { value: "too_firm", label: "Too firm" },
+  { value: "too_soft", label: "Too soft" },
+  { value: "uncomfortable", label: "Felt pressure" },
+];
+
+function RestTestCompletion({
+  controller, onBackHome, onTryAnotherMattress, onAskStation, onSavePreference, focused,
+  assessment, firstName, mattressTitle, nextPod, savedPreference, speak,
+}) {
+  const [saveStatus, setSaveStatus] = useState("idle");
+  const [favorite, setFavorite] = useState(false);
+  const saving = saveStatus === "saving";
+  const saved = saveStatus === "saved";
+  const failed = saveStatus === "failed";
+  const pending = saveStatus === "pending";
+  const { startedAt, completedAt, completedStageIds, motionAvailable, observations, ratings } = controller.state;
+
   useEffect(() => {
-    const startedAt = controller.state.startedAt;
-    const restore = (status, favorite) => {
-      setSaveStatus({ state: status, favorite });
-      if (status === "saved" && favorite) setFavoriteSaved(true);
-    };
-    const savedLocally = getPendingRestTestFeedback(startedAt);
-    if (savedLocally?.startedAt === startedAt && savedLocally) restore("pending", savedLocally.favorite);
+    if (savedPreference?.completedAt && savedPreference.completedAt === completedAt) {
+      setSaveStatus("saved");
+      setFavorite(savedPreference.favorite === true);
+    }
+    const waiting = getPendingRestTestFeedback(startedAt);
+    if (waiting?.startedAt === startedAt && waiting) {
+      setSaveStatus("pending");
+      setFavorite(waiting.favorite === true);
+    }
     const onProgress = ({ detail }) => {
-      if (detail.startedAt === startedAt && detail.status !== "pending") restore(detail.status, detail.favorite);
+      if (detail.startedAt === startedAt && detail.status !== "pending") {
+        setSaveStatus(detail.status);
+        if (detail.status === "saved") setFavorite(detail.favorite === true);
+      }
     };
     window.addEventListener(FEEDBACK_SYNC_EVENT, onProgress);
     return () => window.removeEventListener(FEEDBACK_SYNC_EVENT, onProgress);
-  }, [controller.state.startedAt]);
-  const hasRatings = Object.values(controller.state.ratings || {}).some((value) => Number(value) >= 1);
-  async function save(favorite) {
-    setSaveStatus({ state: "saving", favorite });
+  }, [completedAt, savedPreference?.completedAt, savedPreference?.favorite, startedAt]);
+
+  const hasPreferences = favorite || observations.length > 0 || controller.state.preferredPosition ||
+    Object.values(ratings).some((value) => Number(value) >= 1);
+  async function save() {
+    if (saving || !hasPreferences) return;
+    setSaveStatus("saving");
     try {
-      await (favorite ? controller.saveFavorite() : controller.saveFeedback());
-      setSaveStatus({ state: "saved", favorite });
-      if (favorite) setFavoriteSaved(true);
+      await controller.saveFeedback({ favorite, narrate: !focused });
+      setSaveStatus("saved");
     } catch (error) {
-      setSaveStatus({ state: error?.pending ? "pending" : "failed", favorite });
+      setSaveStatus(error?.pending ? "pending" : "failed");
     }
   }
 
-  function changeRating(field, value) {
-    controller.rate(field, value);
-    if (saved) setSaveStatus({ state: "idle", favorite: false });
-  }
-  const completed = controller.state.completedStageIds;
-  const positionOptions = controller.state.motionAvailable ? [
+  const positionOptions = motionAvailable ? [
     { value: "flat", label: "Flat" },
-    ...(completed.includes("zero_gravity") ? [{ value: "zero_gravity", label: "Zero Gravity" }] : []),
-    ...(completed.includes("snore") ? [{ value: "snore", label: "Head raised" }] : []),
+    ...(completedStageIds.includes("zero_gravity") ? [{ value: "zero_gravity", label: "Zero Gravity" }] : []),
+    ...(completedStageIds.includes("snore") ? [{ value: "snore", label: "Head raised" }] : []),
+    ...(completedStageIds.includes("side_sleep") ? [{ value: "side_sleep", label: "Custom side-sleep" }] : []),
   ] : [];
   const triedMotion = positionOptions.length > 1;
-  const { comfort, pressureRelief } = controller.state.ratings;
-  const nextAction = comfort > 0 && comfort <= 2 || pressureRelief > 0 && pressureRelief <= 2
-    ? "Compare another mattress in the same sleep position and notice what feels different."
-    : "Use this feel as a reference if you try another mattress.";
+  const sleepPosition = assessment?.answers?.sleepPosition || assessment?.sleepPosition;
 
   return (
     <ShowroomPanel
       tone="frost"
       data-testid="rest-test-completion"
       data-rest-test-state="completed"
-      className="pod-trial-feedback h-full min-h-0 overflow-y-auto p-[9px]"
+      className="pod-trial-feedback h-full min-h-0 overflow-y-auto"
     >
-      {focused && <RestTestProgress motionAvailable={triedMotion} current="Feedback" />}
-      <div className="grid min-h-0 gap-2 lg:grid-cols-[minmax(230px,0.6fr)_minmax(0,1.4fr)]">
-        <section className="flex min-h-0 flex-col justify-center px-3 py-2">
-          <h2 className="mt-1 text-[clamp(1.5rem,2.65vw,2.3rem)] font-black leading-none text-slate-950">How did this bed feel?</h2>
-          <p className="mt-1 text-[0.73rem] leading-snug text-slate-600">Rate how the mattress felt while you were lying flat.</p>
-        </section>
-
-        <section className="grid min-h-0 gap-2 lg:grid-cols-2">
-          <div className="grid content-center gap-1.5">
-            <FivePointRating label="Overall comfort" value={controller.state.ratings.comfort} onChange={(value) => changeRating("comfort", value)} testId="rest-rating-comfort" disabled={saving} />
-            <FivePointRating label="Pressure relief" value={controller.state.ratings.pressureRelief} onChange={(value) => changeRating("pressureRelief", value)} testId="rest-rating-pressure" disabled={saving} />
-            <FivePointRating label="Support" value={controller.state.ratings.support} onChange={(value) => changeRating("support", value)} testId="rest-rating-support" disabled={saving} />
-          </div>
-          <div className="grid content-center gap-1.5">
-            {triedMotion && <CompactOptionGroup label="Which position would you use again?" options={positionOptions} value={controller.state.preferredPosition} onChange={(value) => {
-              controller.setPreferredPosition(value);
-              if (saved) setSaveStatus({ state: "idle", favorite: false });
-            }} testId="rest-best-position" disabled={saving} />}
-            {saving ? <p role="status" className="text-[0.7rem] font-bold text-slate-700">Saving feedback…</p> : null}
-            {pending ? <p role="status" className="text-[0.7rem] font-bold text-amber-900">Feedback is on this device and waiting to sync.</p> : null}
-            {saved ? <p role="status" className="rounded-[11px] bg-emerald-50 px-2.5 py-2 text-[0.7rem] font-bold text-emerald-800">{saveStatus.favorite ? "Feedback and favorite saved." : "Feedback saved."} Snoozer can use it for your next step.</p> : null}
-            {failed ? <p role="alert" className="text-[0.7rem] font-bold text-amber-900">Couldn’t save feedback. Your ratings are still here.</p> : null}
-            {saved && <p className="text-sm text-slate-700">{nextAction}</p>}
-            {saved && focused && (
-              <button type="button" aria-haspopup="dialog" onClick={onAskStation}
-                className="min-h-11 rounded-xl bg-[#2f57e8] px-3 text-sm font-bold text-white focus-visible:ring-4 focus-visible:ring-indigo-200"
-              >Continue at Ask Snoozer</button>
-            )}
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                data-testid="rest-save-feedback"
-                disabled={!hasRatings || saving}
-                onClick={() => void save(false)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] bg-[#355ff1] px-2 text-[0.66rem] font-black text-white disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {saved ? <Check className="h-3.5 w-3.5" /> : null} {saved ? "Saved" : failed && !saveStatus.favorite ? "Retry Feedback" : "Save Feedback"}
+      {focused && <RestTestProgress motionAvailable={triedMotion} current="Preferences" />}
+      {saved && focused ? (
+        <RestTestNext controller={controller} assessment={assessment} firstName={firstName} mattressTitle={mattressTitle}
+          nextPod={nextPod} onAskStation={onAskStation} onTryAnotherMattress={onTryAnotherMattress}
+          onSavePreference={onSavePreference} speak={speak} />
+      ) : (
+        <div className="pod-rest-preferences">
+          <section className="pod-rest-preferences__intro">
+            <h2>How did this bed feel?</h2>
+            <p>{getRestTestPreferenceRecap(controller.state, sleepPosition)}</p>
+          </section>
+          <div className="pod-rest-preferences__form">
+            <div className="pod-rest-preferences__ratings">
+              <FivePointRating label="Overall comfort" value={ratings.comfort} onChange={(value) => controller.rate("comfort", value)} testId="rest-rating-comfort" disabled={saving} />
+              <FivePointRating label="Pressure relief" value={ratings.pressureRelief} onChange={(value) => controller.rate("pressureRelief", value)} testId="rest-rating-pressure" disabled={saving} />
+              <FivePointRating label="Support" value={ratings.support} onChange={(value) => controller.rate("support", value)} testId="rest-rating-support" disabled={saving} />
+            </div>
+            <div className="pod-rest-preferences__options">
+              <CompactOptionGroup label="Anything you noticed? (optional)" options={OBSERVATION_OPTIONS} value={observations}
+                onChange={controller.toggleObservation} testId="rest-observations" disabled={saving} />
+              {triedMotion && <CompactOptionGroup label="Which position would you use again?" options={positionOptions}
+                value={controller.state.preferredPosition} onChange={controller.setPreferredPosition} testId="rest-best-position" disabled={saving} />}
+            </div>
+            {saving && <p role="status">Saving your preferences…</p>}
+            {pending && <p role="status">Your preferences are on this iPad and waiting to sync.</p>}
+            {failed && <p role="alert">Couldn’t save your preferences. Your choices are still here.</p>}
+            {saved && <p role="status">Preferences saved.</p>}
+            <div className="pod-rest-preferences__actions">
+              <button type="button" data-testid="rest-save-feedback" disabled={!hasPreferences || saving} onClick={() => void save()}>
+                {failed || pending ? "Try saving again" : "Save my preferences"}
               </button>
-              <button
-                type="button"
-                data-testid="rest-save-favorite"
-                disabled={!hasRatings || saving}
-                onClick={() => void save(true)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-[#355ff1] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {favoriteSaved ? <Check className="h-3.5 w-3.5" /> : <Star className="h-3.5 w-3.5" />} {failed && saveStatus.favorite ? "Retry Favorite" : favoriteSaved ? "Saved" : "Favorite"}
+              <button type="button" data-testid="rest-save-favorite" aria-pressed={favorite} disabled={saving} onClick={() => setFavorite(!favorite)}>
+                <Star size={17} aria-hidden="true" /> {favorite ? "Favorite selected" : "Mark as favorite"}
               </button>
-              <button type="button" onClick={focused ? onReviewSetup : onBackHome} disabled={saving} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-slate-800">
-                {focused ? "Review this setup" : <><Home className="h-3.5 w-3.5" /> Pod Home</>}
-              </button>
-              <button type="button" onClick={onTryAnotherMattress} disabled={saving} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[11px] border border-[#dbe5ff] bg-white px-2 text-[0.66rem] font-black text-[#2340b8]">
-                Compare another mattress <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              {!focused && <button type="button" onClick={onBackHome} disabled={saving}><Home size={17} aria-hidden="true" /> Pod Home</button>}
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      )}
     </ShowroomPanel>
   );
 }
 
-export function GuidedRestTest({ controller, podLabel = "this pod", mattressTitle, onBackHome, onTryAnotherMattress, onReviewSetup, onAskStation, physicalControl, focused }) {
+export function GuidedRestTest({ controller, podLabel = "this pod", mattressTitle, physicalControl, focused, assessment, ...completionProps }) {
   if (!controller) return null;
   if (controller.state.phase === REST_TEST_PHASES.COMPLETED) {
-    return <RestTestCompletion controller={controller} onBackHome={onBackHome} onTryAnotherMattress={onTryAnotherMattress} onReviewSetup={onReviewSetup} onAskStation={onAskStation} focused={focused} />;
+    return <RestTestCompletion controller={controller} focused={focused} assessment={assessment} mattressTitle={mattressTitle} {...completionProps} />;
   }
   if (controller.state.phase === REST_TEST_PHASES.READY || controller.state.phase === REST_TEST_PHASES.ENDED_EARLY) {
     return <RestTestEntry controller={controller} podLabel={podLabel} mattressTitle={mattressTitle} focused={focused} />;
   }
-  return <ActiveRestTest controller={controller} physicalControl={physicalControl} focused={focused} />;
+  return <ActiveRestTest controller={controller} physicalControl={physicalControl} focused={focused} sleepPosition={assessment?.answers?.sleepPosition || assessment?.sleepPosition} />;
 }
 
 export default GuidedRestTest;
