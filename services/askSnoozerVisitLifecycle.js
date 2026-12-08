@@ -41,6 +41,7 @@ function getVisitLifecyclePolicy(env = process.env) {
     ],
     activeContextKeys: [
       "askSnoozerWorkingMemory",
+      "snoozerConversationState",
       "recentConversation",
       "candidates",
       "favorites",
@@ -65,6 +66,7 @@ function buildVisitId(sessionId, startedAt, rotationIndex) {
 function resetActiveVisitState(context = {}) {
   const next = { ...(isObject(context) ? context : {}) };
   delete next.askSnoozerWorkingMemory;
+  delete next.snoozerConversationState;
   delete next.recentConversation;
   next.candidates = [];
   next.favorites = [];

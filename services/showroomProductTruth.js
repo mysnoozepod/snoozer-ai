@@ -23,6 +23,11 @@ function isFittedBedding(product) {
   return ["Sheet Set", "Mattress Protector"].includes(product?.shopifyProductType);
 }
 
+function showroomDisplayComponents(podId) {
+  const evidence = merchandising.compatibility.historicalCartEvidence?.find((entry) => entry.podId === podId);
+  return (evidence?.shopifyAcceptedComponents || []).map((entry) => ({ ...entry, handle: catalogProducts.get(entry.productGid)?.handle }));
+}
+
 function fitsBeddingSize(bedding, mattressSize, geometry) {
   return Boolean(geometry && geometry !== "unverified" && (geometryForVariant(bedding) === geometry || (geometry === "split_king" && bedding?.geometry === "full_split")) &&
     folded(bedding?.size).replace(/\s*\(2pc\)$/, "").split(/\s*\/\s*/).includes(folded(mattressSize)));
@@ -52,6 +57,7 @@ function reconcileShowroomDisplays(products) {
     return { handle: definition?.handle ?? null, variantId: component.variantGid ?? null, status };
   }
   return merchandising.pods.map((pod) => {
+    const displayComponents = showroomDisplayComponents(pod.podId);
     const mattress = inspectComponent(pod.mattress);
     const base = pod.base ? inspectComponent(pod.base) : null;
     const components = base ? [mattress, base] : [mattress];
@@ -67,6 +73,10 @@ function reconcileShowroomDisplays(products) {
     return {
       podId: pod.podId, displaySize: pod.displaySize, geometry: pod.geometry,
       firmnessLabels: pod.firmnessLabels, mattress, base, quoteReadiness: pod.quoteReadiness,
+      ...(displayComponents.length ? { componentPricing: displayComponents.map((entry) => ({
+        handle: entry.handle, size: entry.option, quantity: entry.quantity,
+        status: inspectShopifyVariant(catalogProducts.get(entry.productGid), entry.variantGid, liveByHandle.get(entry.handle)).status,
+      })) } : {}),
       variantPairStatus: issues.length ? "held" : "live_variants_verified",
       issues: [...new Set(issues)],
     };
@@ -114,4 +124,4 @@ function showroomCartIssue(lines, { shopifyCart = false } = {}) {
   return null;
 }
 
-module.exports = { fittedBeddingTruth, inspectShopifyVariant, isFittedBedding, reconcileShowroomDisplays, showroomCartIssue };
+module.exports = { fittedBeddingTruth, inspectShopifyVariant, isFittedBedding, reconcileShowroomDisplays, showroomCartIssue, showroomDisplayComponents };

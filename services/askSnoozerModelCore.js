@@ -12,6 +12,7 @@ const historicalShowroom = require("../data/showroom-manifest.v1.json");
 const { sessionGuidance, confirmedPodTests, savedComfortSelection } = require("../shared/sessionGuidance.mjs");
 const { productFor } = require("../shared/merchandising.mjs");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
+const { readShopperSelection } = require("./activeJourney");
 const {
   WEBSITE_ASSESSMENT_INSTRUCTIONS,
   getWebsiteMattressCatalog,
@@ -213,6 +214,24 @@ function mentionedPodDisplays(message, manifest) {
   return ids.map((id) => resolveShowroomPodContext(id, manifest)).filter(Boolean);
 }
 
+function savedProductHandles(journey) {
+  return Object.entries(journey.savedProducts || {}).filter(([, saved]) => saved === true)
+    .map(([handle]) => handle).filter((handle) => productFor(handle)).slice(-12);
+}
+
+function savedPodSetup(journey, manifest) {
+  try {
+    const setup = JSON.parse(journey.retainedPreferences?.preferredPodSetup?.value || "null");
+    const pod = resolveShowroomPodContext(setup?.podId, manifest);
+    if (pod && pod.displayMattressHandle === setup?.productHandle) {
+      return { podId: pod.podId, productHandle: setup.productHandle, size: clean(setup.size).slice(0, 40), motion: clean(setup.motion).slice(0, 40) };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function shouldClarifyRestTest(message, journey, rejected) {
   const test = journey?.restTestState;
   if (!test?.productHandle || rejected.has(test.productHandle) || !assessRestTestEvidence(test).conflict) return false;
@@ -233,6 +252,11 @@ function buildConversationEnvelope({
 } = {}) {
   const recentTurns = normalizedConversationHistory(history, context?.recentConversation || [], message);
   const activeJourney = websiteAssessment ? {} : (context?.activeJourney || {});
+  const showroomDisplays = websiteAssessment ? [] : (manifest?.pods || []).map((entry) => {
+    const pod = resolveShowroomPodContext(entry.podId, manifest);
+    return pod && { podId: pod.podId, mattress: pod.displayMattressHandle, base: pod.baseHandle,
+      size: pod.displayedSize, firmness: pod.firmnessLabels, components: pod.components };
+  }).filter(Boolean);
   const guideSurface = activeJourney.currentSurface === "ask_snoozer" ? activeJourney.previousSurface : activeJourney.currentSurface;
   const guide = guideSurface ? sessionGuidance({
     surface: guideSurface, journey: { ...activeJourney, currentSurface: guideSurface }, podId: activeJourney.currentPod?.podId,
@@ -262,9 +286,14 @@ function buildConversationEnvelope({
       currentGoal: clean(activeJourney?.currentGoal) || null,
       canonicalRecommendation: activeJourney?.canonicalRecommendation || context?.canonicalRecommendation || null,
       sessionRecommendation: activeJourney?.sessionRecommendation || null,
-      activeConfiguration: activeJourney?.activeConfiguration || null,
+      activeConfiguration: activeJourney?.activeConfiguration?.acceptanceStatus ? activeJourney.activeConfiguration : null,
       quoteStatus: activeJourney?.activeQuote?.status || null,
       ...(websiteAssessment ? {} : {
+        selectedProduct: readShopperSelection(activeJourney),
+        savedProducts: savedProductHandles(activeJourney),
+        savedPodSetup: savedPodSetup(activeJourney, manifest),
+        rejectedProducts: (activeJourney.rejectedProducts || []).filter((entry) => entry.status !== "reconsidered")
+          .map(({ handle }) => handle).slice(-12),
         restTest: compactRestTestState(activeJourney.restTestState),
         priorRestTests: recentRestTestFeedback(activeJourney),
         ...(podTests.length ? { podTests } : {}),
@@ -273,6 +302,7 @@ function buildConversationEnvelope({
         sessionPrep: compactSessionPrep(context?.sessionPrep),
       }),
     },
+    ...(showroomDisplays.length ? { showroomDisplays } : {}),
     approvedProducts,
     ...(historicalProducts.length ? { historicalProducts } : {}),
     ...(currentProduct ? { websitePage: { productHandle: currentProduct.handle } } : {}),
@@ -312,6 +342,8 @@ function buildCoreInstructions(websiteAssessment) {
     "A hypothetical dollar amount is not an approved budget and must not change preference state. Price no longer being an issue removes the active budget preference.",
     "Prepared evidence is already verified for this turn. Cite its tool and do not call get_product_facts again for the same handles unless a required fact is absent.",
     "Keep the configured showroom display, live Shopify component availability, and exact order readiness distinct. For a quote hold, explain the recorded blocker. An available size variant does not verify per-side comfort fulfillment.",
+    "Use showroomDisplays for pod facts on any surface. A Pod 5 component_quote is a verified subtotal for two Twin XL mattresses and two Twin XL Premium Motion bases. Explain that firmness fulfillment still needs verification before placing an order. Never call it cart-ready. Use the verified_bundle_subtotal monetary claim for this component subtotal.",
+    "Use journey.savedProducts and savedPodSetup for explicit saves. Use journey.selectedProduct for an explicit mattress selection. Favorites are recorded with the tests. An activeConfiguration under consideration, a quote, or a sessionRecommendation is not a selection. Use get_cart for owned Shopify cart contents. Never say you saved a product or changed checkout unless a trusted result confirms it.",
     "For sheets and protectors, use get_live_commerce with the exact mattress size and split geometry. Its fittedBedding result verifies matching options even when several colors fit. Only list available matching options. Use no_verified_fit or unverified as reported. Frame this as verified sizing. Do not give an exact bedding price unless the specific variant price can be grounded.",
     "A prepared quote_configuration result is authoritative for that exact mattress, base, size, motion, compatibility, line prices, and subtotal; do not request the same quote again. If it is incompatible, explain its verified reason without naming a replacement product unless separate prepared evidence grounds that replacement.",
     "If prepared get_product_facts evidence lists a handle in missingHandles, its optional curated product document is unavailable. Do not repeat the same facts call; use other verified evidence and state the limitation when relevant.",
@@ -823,7 +855,7 @@ function verifiedMonetaryClaim(claim = {}, toolResults = []) {
   if (semantic === "verified_bundle_subtotal") {
     return toolResults.some((result) => (
       result?.ok && result.name === sourceTool && result.name === "quote_configuration" &&
-      result?.data?.ok === true && result?.data?.cartReady === true &&
+      result?.data?.ok === true && (result?.data?.cartReady === true || result?.data?.status === "component_quote") &&
       amountKey(result?.data?.subtotal) === expected &&
       clean(result?.data?.currencyCode || "USD").toUpperCase() === currencyCode
     ));
@@ -999,6 +1031,10 @@ async function runSnoozerConversationCore({
   const referencedPod = asksAboutDisplay && !websiteAssessment
     ? resolveShowroomPodContext(context?.activeJourney?.currentPod?.podId, manifest) : null;
   const explicitPods = websiteAssessment ? [] : mentionedPodDisplays(message, manifest);
+  const quoteDisplay = explicitPods.length === 1 ? explicitPods[0] : referencedPod;
+  const choiceReview = !websiteAssessment && /\b(?:sav(?:e|ed)|select(?:ed|ion)|chos[en]+|favorite|decid(?:e|ed))\b/i.test(message);
+  const savedChoiceHandles = choiceReview ? savedProductHandles(context.activeJourney || {}) : [];
+  const selectedChoice = choiceReview ? readShopperSelection(context.activeJourney || {}) : null;
   const savedReview = websiteAssessment ? null : savedConfigurationReview(message, context.activeJourney);
   const recalledTests = returningRecall ? confirmedPodTests(context.activeJourney).map(({ productHandle }) => productHandle) : [];
   const preparedHandles = websiteAssessment ? [] : unique([
@@ -1007,6 +1043,8 @@ async function runSnoozerConversationCore({
     referencedPod?.displayMattressHandle,
     referencedPod?.baseHandle,
     ...explicitPods.flatMap((pod) => [pod.displayMattressHandle, pod.baseHandle]),
+    selectedChoice?.productHandle,
+    ...savedChoiceHandles.slice(-2),
     ...recalledTests,
     referencedPod || postRestTestGuidance ? testedProduct : null,
     ...canonicalRecommendationHandles,
@@ -1016,11 +1054,11 @@ async function runSnoozerConversationCore({
     .filter((handle) => historicalProductRecall || recalledTests.includes(handle) || !rejected.has(handle))
     .slice(0, skipPreparedProductEvidence ? 0 : 4);
   const activeSize = preparedSize(message, context);
-  const requestsDisplayQuote = referencedPod?.baseHandle && /\b(?:quote|add|price|buy|order)\b/i.test(message)
-    && /\b(?:this|exact|pod)\b/i.test(message) && !mentionedApprovedHandles(message, manifest).length;
+  const requestsDisplayQuote = quoteDisplay?.baseHandle && /\b(?:quote|add|price|buy|order|cost|how much)\b/i.test(message)
+    && (explicitPods.length === 1 || /\b(?:this|exact|pod)\b/i.test(message)) && !mentionedApprovedHandles(message, manifest).length;
   const activeConfiguration = requestsDisplayQuote ? {
-    mattressHandle: referencedPod.displayMattressHandle, baseHandle: referencedPod.baseHandle,
-    size: referencedPod.displayedSize, motionKey: { split_head: "half_split", split_king: "full_split", standard: "standard" }[referencedPod.geometry],
+    mattressHandle: quoteDisplay.displayMattressHandle, baseHandle: quoteDisplay.baseHandle,
+    size: quoteDisplay.displayedSize, motionKey: { split_head: "half_split", split_king: "full_split", standard: "standard" }[quoteDisplay.geometry],
   } : savedReview || preparedConfiguration(message, context, manifest, preparedHandles);
   let preparedEvidence = [];
   if (preparedHandles.length) {
@@ -1244,7 +1282,7 @@ async function runSnoozerConversationCore({
         status: validated.fallback.used ? "fallback" : "answered",
         ...validated,
         products: productResult.products,
-        actions: requestsDisplayQuote && referencedPod.quoteReadiness === "blocked_missing_exact_variants" ? [] : websiteAssessment
+        actions: websiteAssessment
           ? websiteNavigationActions(validated.actionProposals, toolResults)
           : validatedActions(validated, toolResults, message),
         ...(websiteAssessment ? { chips: validated.chips.filter((chip) => chip.type === "prompt" && !chip.target) } : {}),

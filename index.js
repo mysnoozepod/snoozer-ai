@@ -2004,7 +2004,7 @@ async function loadActiveJourneyRecord(recordId) {
     : null;
 }
 
-async function saveActiveJourneyRecord({ recordId, journey, expectedStoredRevision }) {
+async function saveActiveJourneyRecord({ recordId, journey, expectedStoredRevision, expectedJourneyId }) {
   const updatedAt = nowIso();
   const ttl = ttlEpochSeconds(30);
   if (expectedStoredRevision === null || expectedStoredRevision === undefined) {
@@ -2028,12 +2028,13 @@ async function saveActiveJourneyRecord({ recordId, journey, expectedStoredRevisi
     TableName: SESSIONS_TABLE,
     Key: { sessionId: recordId },
     UpdateExpression: "SET #context.#activeJourney = :journey, journeyRevision = :nextRevision, updatedAt = :updatedAt, lastActiveAt = :updatedAt, #ttl = :ttl",
-    ConditionExpression: "journeyRevision = :expectedRevision",
-    ExpressionAttributeNames: { "#context": "context", "#activeJourney": "activeJourney", "#ttl": "ttl" },
+    ConditionExpression: "journeyRevision = :expectedRevision AND #context.#activeJourney.#journeyId = :expectedJourneyId",
+    ExpressionAttributeNames: { "#context": "context", "#activeJourney": "activeJourney", "#journeyId": "journeyId", "#ttl": "ttl" },
     ExpressionAttributeValues: {
       ":journey": journey,
       ":nextRevision": Number(journey.revision || 0),
       ":expectedRevision": Number(expectedStoredRevision || 0),
+      ":expectedJourneyId": expectedJourneyId,
       ":updatedAt": updatedAt,
       ":ttl": ttl,
     },

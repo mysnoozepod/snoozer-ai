@@ -8,7 +8,9 @@ const {
   hydrateAskContextFromActiveJourney,
   isAskJourneyPayloadEquivalent,
   makeActiveJourney,
+  readShopperSelection,
 } = require("../services/activeJourney");
+const { buildConversationEnvelope } = require("../services/askSnoozerModelCore");
 
 const products = new Set(["12-inch-memory-foam-mattress", "12-inch-dual-comfort-mattress", "12-inch-hybrid-mattress", "flex-l-adjustable-base"]);
 let nowMs = Date.parse("2026-09-12T16:00:00.000Z");
@@ -16,10 +18,10 @@ const clock = () => new Date(nowMs);
 const records = new Map();
 const storage = {
   async load(id) { return records.get(id) || null; },
-  async save({ recordId, journey, expectedStoredRevision }) {
+  async save({ recordId, journey, expectedStoredRevision, expectedJourneyId }) {
     const current = records.get(recordId)?.activeJourney || null;
     const currentRevision = current ? Number(current.revision || 0) : null;
-    if (currentRevision !== expectedStoredRevision) {
+    if (currentRevision !== expectedStoredRevision || (current && current.journeyId !== expectedJourneyId)) {
       const error = new Error("conditional"); error.name = "ConditionalCheckFailedException"; throw error;
     }
     records.set(recordId, { activeJourney: JSON.parse(JSON.stringify(journey)) });
@@ -113,11 +115,11 @@ const identity = { profileId: "profile-phase3", shopperId: "shopper-phase3" };
       motionConfiguration: "standard",
     },
   });
-  mattressOnlyContext.askSnoozerWorkingMemory.activeDeal.baseDecision = "skip";
-  mattressOnlyContext.askSnoozerWorkingMemory.activeDeal.activeBaseHandle = null;
-  mattressOnlyContext.askSnoozerWorkingMemory.activeDeal.activeMotionKey = "none";
-  const mattressOnlyPayload = buildAskJourneyPayload(mattressOnlyContext);
-  assert.equal(mattressOnlyPayload.activeConfiguration.baseDecision, "skip", "18 Ask bridge promotes mattress-only scope");
+  assert.equal(buildAskJourneyPayload(mattressOnlyContext, {
+    validatedTurn: {}, message: "Can you price the mattress only?",
+  }).activeConfiguration, undefined, "A mattress-only quote cannot remove the selected base");
+  const mattressOnlyPayload = buildAskJourneyPayload(mattressOnlyContext, { validatedTurn: {}, message: "Mattress only." });
+  assert.equal(mattressOnlyPayload.activeConfiguration.baseDecision, "mattress_only", "18 Ask bridge promotes an explicit mattress-only choice");
   assert.equal(mattressOnlyPayload.activeConfiguration.baseHandle, null, "19 Ask bridge clears the base");
   assert.equal(mattressOnlyPayload.activeConfiguration.motionConfiguration, "none", "20 Ask bridge clears motion");
 
@@ -131,5 +133,49 @@ const identity = { profileId: "profile-phase3", shopperId: "shopper-phase3" };
   const cart = applyEvent(makeActiveJourney({ recordId: "cart", identity, now: clock() }), { type: "cart_linked", payload: { cartId: "gid://shopify/Cart/test" } }, { expectedRevision: 0, allowedProductHandles: products }).journey;
   assert.equal(cart.cartReference.cartId, "gid://shopify/Cart/test", "21 journey stores only a cart reference");
   assert.equal(cart.cartReference.lines, undefined, "22 cart lines are not duplicated");
+
+  const phone = { profileId: "journey-two-pods" };
+  let { journey: active, recordId: phoneRecord } = await service.resolve({ identity: phone });
+  const update = async (type, payload) => {
+    active = (await service.transition({ recordId: phoneRecord, journey: active, expectedRevision: active.revision,
+      event: { type, payload }, trusted: true, allowedProductHandles: products })).journey;
+  };
+  const hybrid = "12-inch-hybrid-mattress";
+  const foam = "12-inch-memory-foam-mattress";
+  await update("rest_test_feedback", { podId: "pod-1", productHandle: foam, status: "completed", completedAt: clock().toISOString(), favorite: false, ratings: { comfort: 2 } });
+  await update("rest_test_feedback", { podId: "pod-2", productHandle: hybrid, status: "completed", completedAt: clock().toISOString(), favorite: true, ratings: { pressureRelief: 4 } });
+  await update("product_save_changed", { productHandle: hybrid, saved: true });
+  const firstComparison = hydrateAskContextFromActiveJourney({}, active);
+  firstComparison.askSnoozerWorkingMemory.activeDeal.activeProductHandle = foam;
+  assert.deepEqual(buildAskJourneyPayload(firstComparison, { validatedTurn: { quote: { ok: true, cartReady: true, productHandle: foam } } }), {
+    activeQuote: { ok: true, cartReady: true, productHandle: foam },
+  }, "Even a complete quote leaves the shopper selection and configuration alone");
+  const modelContext = buildConversationEnvelope({ context: firstComparison, message: "What have I saved?", manifest: require("../services/showroomManifest").loadShowroomManifest() });
+  assert.deepEqual(modelContext.journey.savedProducts, [hybrid]);
+  assert.equal(modelContext.journey.selectedProduct, null);
+  assert.equal(modelContext.journey.podTests.length, 2);
+  assert.deepEqual(modelContext.showroomDisplays.find(({ podId }) => podId === "pod-5").components.map(({ quantity }) => quantity), [2, 2]);
+
+  const choice = { productHandle: hybrid, status: "accepted", evidence: "I choose the Hybrid" };
+  const weakDecision = { ...choice, evidence: "I liked the Hybrid" };
+  assert.equal(buildAskJourneyPayload(firstComparison, { validatedTurn: { decisions: [weakDecision] } }).selectedProduct, undefined);
+  await update("ask_state_committed", buildAskJourneyPayload(firstComparison, { validatedTurn: { decisions: [choice] } }));
+  assert.equal(readShopperSelection(active).productHandle, hybrid);
+  await update("configuration_changed", { productHandle: foam, acceptanceStatus: "considering" });
+  assert.equal(readShopperSelection(active).productHandle, hybrid, "Browsing a different configuration preserves the confirmed selection");
+  await update("product_selected", { productHandle: foam, acceptanceStatus: "accepted" });
+  await update("product_save_changed", { productHandle: hybrid, saved: false });
+  const checkout = (await service.resolve({ identity: phone, surface: "cart" })).journey;
+  assert.equal(readShopperSelection(checkout).productHandle, foam);
+  assert.equal(checkout.savedProducts[hybrid], false);
+  assert.equal(checkout.podFeedback["pod-2"].favorite, true);
+  assert.deepEqual((await service.resolve({ identity: { profileId: "next-shopper" }, surface: "welcome" })).journey.podFeedback, {});
+
+  const sameRevisionRotation = await service.resolve({ identity, surface: "welcome", forceNew: true });
+  assert.equal(sameRevisionRotation.journey.revision, rotated.journey.revision);
+  await assert.rejects(service.transition({ recordId: rotated.recordId, journey: rotated.journey,
+    event: { type: "product_save_changed", payload: { productHandle: "12-inch-hybrid-mattress", saved: true } },
+  }), (error) => error.code === "ACTIVE_JOURNEY_VISIT_CHANGED");
+  assert.deepEqual((await service.resolve({ identity })).journey.savedProducts, {});
   console.log("Active Journey Phase 3 hardening assertions passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

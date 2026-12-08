@@ -5,7 +5,7 @@ const { resolveShowroomPodContext } = require("./showroomManifest");
 const { productFor } = require("../shared/merchandising.mjs");
 const { normalizeComfortChoice } = require("../shared/sessionGuidance.mjs");
 
-const ACTIVE_JOURNEY_VERSION = "1.1.0";
+const ACTIVE_JOURNEY_VERSION = "1.2.0";
 const ACTIVE_JOURNEY_TTL_MINUTES = 240;
 const VALID_SURFACES = new Set([
   "welcome", "what_to_expect", "assessment", "results", "pod", "rest_test", "ask_snoozer",
@@ -27,6 +27,10 @@ const PROTECTED_INPUT_KEYS = new Set([
   "checkoutUrl",
 ]);
 const REST_TEST_POSITIONS = new Set(["flat", "zero_gravity", "snore", "side_sleep"]);
+const ASK_JOURNEY_FIELDS = [
+  "sessionRecommendation", "rejectedProducts", "productFeedback", "retainedPreferences", "desiredDirection",
+  "activeConfiguration", "selectedProduct", "activeQuote", "comparisonSet", "currentGoal", "journeyStage",
+];
 
 function clean(value) { return String(value == null ? "" : value).trim(); }
 function isObject(value) { return value && typeof value === "object" && !Array.isArray(value); }
@@ -66,6 +70,23 @@ function activeRejectedHandles(journey = {}) {
     .filter(Boolean));
 }
 
+function readShopperSelection(journey = {}) {
+  if (Object.hasOwn(journey, "selectedProduct")) return journey.selectedProduct || null;
+  const config = journey.activeConfiguration;
+  return config?.acceptanceStatus === "accepted" && config.productHandle
+    ? { productHandle: config.productHandle, selectedAt: config.updatedAt || null, source: "showroom" } : null;
+}
+
+function recordSelection(journey, productHandle, timestamp, source) {
+  journey.selectedProduct = { productHandle, selectedAt: timestamp, source };
+  journey.rejectedProducts = (journey.rejectedProducts || []).filter((record) => record.handle !== productHandle);
+}
+
+function invalidateQuote(journey, timestamp, reason) {
+  if (!journey.activeQuote || journey.activeQuote.status === "invalidated") return;
+  journey.activeQuote = { ...journey.activeQuote, ok: false, cartReady: false, status: "invalidated", invalidationReason: reason, invalidatedAt: timestamp };
+}
+
 function makeActiveJourney({ recordId, identity = {}, canonicalRecommendation = null, surface = "unknown", now = new Date(), rotationIndex = 0 } = {}) {
   const timestamp = iso(now);
   const ttlMs = ACTIVE_JOURNEY_TTL_MINUTES * 60 * 1000;
@@ -93,6 +114,7 @@ function makeActiveJourney({ recordId, identity = {}, canonicalRecommendation = 
     retainedPreferences: {},
     desiredDirection: {},
     activeConfiguration: {},
+    selectedProduct: null,
     activeQuote: null,
     comparisonSet: [],
     restTestState: {},
@@ -154,11 +176,10 @@ function eventTouchedFields(event = {}) {
       /^(?:pod-)?[1-6]$/.test(clean(p.podId)) ? `podFeedback.pod-${clean(p.podId).at(-1)}` : "",
       "sessionRecommendation",
     ]);
-    case "product_selected": return ["activeConfiguration.productHandle", "activeConfiguration.comfortLeft", "activeConfiguration.comfortRight", "sessionRecommendation", "journeyStage"];
+    case "product_selected": return ["activeConfiguration", "selectedProduct", "rejectedProducts", "sessionRecommendation", "activeQuote", "journeyStage"];
     case "product_save_changed": return [`savedProducts.${normalizeHandle(p.productHandle)}`];
     case "product_rejected": return unique([
-      "rejectedProducts",
-      "activeConfiguration.productHandle", "activeConfiguration.comfortLeft", "activeConfiguration.comfortRight", "sessionRecommendation", "activeQuote",
+      "rejectedProducts", "selectedProduct", "activeConfiguration", "sessionRecommendation", "activeQuote",
     ]);
     case "configuration_changed": return unique([
       Object.prototype.hasOwnProperty.call(p, "productHandle") ? "activeConfiguration.productHandle" : "",
@@ -169,6 +190,8 @@ function eventTouchedFields(event = {}) {
       Object.hasOwn(p, "comfortLeft") || Object.hasOwn(p, "productHandle") ? "activeConfiguration.comfortLeft" : "",
       Object.hasOwn(p, "comfortRight") || Object.hasOwn(p, "productHandle") ? "activeConfiguration.comfortRight" : "",
       Object.prototype.hasOwnProperty.call(p, "acceptanceStatus") ? "activeConfiguration.acceptanceStatus" : "",
+      p.acceptanceStatus === "accepted" ? "selectedProduct" : "",
+      p.acceptanceStatus === "accepted" ? "rejectedProducts" : "",
       ["productHandle", "size", "baseDecision", "baseHandle", "motionConfiguration", "comfortLeft", "comfortRight"].some((key) => Object.hasOwn(p, key)) ? "activeQuote" : "",
       "journeyStage",
     ]);
@@ -176,10 +199,7 @@ function eventTouchedFields(event = {}) {
     case "desired_direction_changed": return [`desiredDirection.${clean(p.key) || "unknown"}`];
     case "cart_linked": return ["cartReference", "journeyStage"];
     case "checkout_handoff": return ["cartReference", "journeyStage"];
-    case "ask_state_committed": return [
-      "sessionRecommendation", "rejectedProducts", "productFeedback", "retainedPreferences",
-      "desiredDirection", "activeConfiguration", "activeQuote", "comparisonSet", "currentGoal", "journeyStage",
-    ];
+    case "ask_state_committed": return Object.keys(p).filter((key) => ASK_JOURNEY_FIELDS.includes(key));
     case "journey_completed": return ["visitStatus", "journeyStage"];
     default: return [];
   }
@@ -210,7 +230,8 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     throw error;
   }
   const conflictingFields = expected < revisionBefore
-    ? touchedFields.filter((field) => Number(current.fieldRevisions?.[field] || 0) > expected)
+    ? touchedFields.filter((field) => Object.entries(current.fieldRevisions || {}).some(([changed, revision]) =>
+      Number(revision) > expected && (field === changed || changed.startsWith(field + ".") || field.startsWith(changed + "."))))
     : [];
   if (conflictingFields.length) {
     const error = new Error("The journey changed on another surface. Re-read before changing the same decision.");
@@ -221,6 +242,7 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
   }
 
   const next = clone(current);
+  next.version = ACTIVE_JOURNEY_VERSION;
   const p = event.payload;
   const timestamp = iso(now);
   const handle = validateHandle(p.productHandle, allowedProductHandles);
@@ -296,17 +318,22 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     next.savedProducts = { ...next.savedProducts, [handle]: p.saved };
   } else if (event.type === "product_selected") {
     const changed = next.activeConfiguration?.productHandle !== handle;
-    next.activeConfiguration = { ...next.activeConfiguration, ...(changed ? { comfortLeft: null, comfortRight: null } : {}),
+    next.activeConfiguration = { ...next.activeConfiguration, ...(changed ? {
+      comfortLeft: null, comfortRight: null, baseHandle: null, motionConfiguration: null, baseDecision: null,
+    } : {}),
       productHandle: handle, acceptanceStatus: clean(p.acceptanceStatus) || "considering", updatedAt: timestamp };
+    recordSelection(next, handle, timestamp, "showroom");
+    if (changed) invalidateQuote(next, timestamp, "configuration_changed");
     next.sessionRecommendation = { productHandle: handle, source: "shopper_selection", updatedAt: timestamp };
     next.journeyStage = "product_selected";
   } else if (event.type === "product_rejected") {
     next.rejectedProducts = (next.rejectedProducts || []).filter((item) => normalizeHandle(item.handle) !== handle).concat({
       handle, reason: clean(p.reason) || "did_not_like", status: "rejected", rejectedAt: timestamp, source: "shopper_decision",
     });
+    if (readShopperSelection(current)?.productHandle === handle) next.selectedProduct = null;
     if (normalizeHandle(next.activeConfiguration?.productHandle) === handle) next.activeConfiguration = { ...next.activeConfiguration, productHandle: null, comfortLeft: null, comfortRight: null, acceptanceStatus: "invalidated", invalidationReason: "product_rejected" };
     if (normalizeHandle(next.sessionRecommendation?.productHandle) === handle) next.sessionRecommendation = null;
-    if (normalizeHandle(next.activeQuote?.productHandle) === handle || (next.activeQuote?.items || []).some((item) => normalizeHandle(item.handle) === handle)) next.activeQuote = { ...next.activeQuote, status: "invalidated", cartReady: false, invalidationReason: "product_rejected", invalidatedAt: timestamp };
+    if (normalizeHandle(next.activeQuote?.productHandle) === handle || (next.activeQuote?.items || []).some((item) => normalizeHandle(item.handle) === handle)) invalidateQuote(next, timestamp, "product_rejected");
   } else if (event.type === "configuration_changed") {
     const config = { ...next.activeConfiguration };
     const changedProduct = Object.hasOwn(p, "productHandle") && config.productHandle !== handle;
@@ -329,6 +356,7 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     if (Object.prototype.hasOwnProperty.call(p, "baseHandle")) config.baseHandle = validateHandle(p.baseHandle, allowedProductHandles) || null;
     config.updatedAt = timestamp;
     next.activeConfiguration = config;
+    if (p.acceptanceStatus === "accepted" && config.productHandle) recordSelection(next, config.productHandle, timestamp, "showroom");
     if (
       next.activeQuote &&
       ["productHandle", "size", "baseDecision", "baseHandle", "motionConfiguration", "comfortLeft", "comfortRight"]
@@ -355,7 +383,7 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
     next.cartReference = { cartId: cartId || next.cartReference?.cartId || null, checkoutUrl: trusted ? clean(p.checkoutUrl) || next.cartReference?.checkoutUrl || null : next.cartReference?.checkoutUrl || null, linkedAt: timestamp };
     next.journeyStage = event.type === "checkout_handoff" ? "checkout_handoff" : "cart";
   } else if (event.type === "ask_state_committed") {
-    for (const key of ["sessionRecommendation", "rejectedProducts", "productFeedback", "retainedPreferences", "desiredDirection", "activeConfiguration", "activeQuote", "comparisonSet", "currentGoal"]) {
+    for (const key of ASK_JOURNEY_FIELDS.filter((field) => field !== "journeyStage")) {
       if (Object.prototype.hasOwnProperty.call(p, key)) next[key] = clone(p[key]);
     }
     if (isObject(p.activeConfiguration) && isObject(next.activeConfiguration)) {
@@ -438,8 +466,64 @@ function hydrateAskContextFromActiveJourney(context = {}, journey = {}) {
   return next;
 }
 
-function buildAskJourneyPayload(context = {}) {
+function buildAskJourneyPayload(context = {}, { validatedTurn, message = "" } = {}) {
   const deal = context?.askSnoozerWorkingMemory?.activeDeal || {};
+  const journey = context.activeJourney;
+  if (journey) {
+    const updated = {
+      sessionRecommendation: deal.sessionRecommendation || null,
+      rejectedProducts: deal.rejectedProducts || [],
+      retainedPreferences: deal.retainedPreferences || {},
+      desiredDirection: deal.desiredDirection || {},
+      comparisonSet: deal.comparisonProductHandles || [],
+      currentGoal: deal.goal || null,
+    };
+    const decisions = validatedTurn?.decisions || [];
+    const accepted = decisions.findLast(({ status, productHandle, evidence }) => status === "accepted" &&
+      productFor(productHandle)?.category === "mattress" &&
+      /\b(?:i|we)\s*(?:(?:will|'ll)\s+(?:take|buy|order|go with)|(?:want to|would like to)\s+(?:buy|order|choose)|(?:choose|pick|select|decided on))\b/i.test(clean(evidence).replace(/[’‘]/g, "'")));
+    const currentSelection = readShopperSelection(journey);
+    const configuration = { ...(journey.activeConfiguration || {}) };
+    const choiceRejected = decisions.some(({ status, productHandle }) => status === "rejected" &&
+      productHandle && productHandle === currentSelection?.productHandle);
+    if (choiceRejected) {
+      updated.selectedProduct = null;
+      if (configuration.productHandle === currentSelection.productHandle) {
+        Object.assign(configuration, { productHandle: null, acceptanceStatus: "invalidated", comfortLeft: null, comfortRight: null });
+      }
+    }
+    if (accepted) {
+      if (accepted.productHandle !== configuration.productHandle) {
+        Object.assign(configuration, { comfortLeft: null, comfortRight: null, baseHandle: null, motionConfiguration: null, baseDecision: null });
+      }
+      Object.assign(configuration, { productHandle: accepted.productHandle, acceptanceStatus: "accepted" });
+      if (currentSelection?.productHandle !== accepted.productHandle) {
+        updated.selectedProduct = { productHandle: accepted.productHandle, source: "ask_snoozer", selectedAt: iso() };
+      }
+      updated.rejectedProducts = updated.rejectedProducts.filter(({ handle }) => handle !== accepted.productHandle);
+      updated.journeyStage = "product_selected";
+    }
+    const size = validatedTurn?.preferences?.findLast((entry) => entry.key === "size" && entry.subject === "shopper");
+    if (size && configuration.productHandle) {
+      if (size.operation === "remove") delete configuration.size;
+      else configuration.size = clean(size.value) || configuration.size;
+    }
+    // A request to price a mattress by itself is a quote scope. A direct choice changes the visit.
+    const mattressOnly = validatedTurn && /^(?:(?:i|we) (?:only want|want only|want just|prefer) (?:the )?mattress|mattress[- ]only|skip (?:the )?(?:motion )?base)[. !]*$/i.test(clean(message));
+    if (mattressOnly && configuration.productHandle) {
+      Object.assign(configuration, { baseDecision: "mattress_only", baseHandle: null, motionConfiguration: "none" });
+    }
+    if (!isAskJourneyPayloadEquivalent(journey, { activeConfiguration: configuration })) {
+      updated.activeConfiguration = { ...configuration, updatedAt: iso() };
+      const next = { activeQuote: journey.activeQuote };
+      invalidateQuote(next, iso(), choiceRejected ? "product_rejected" : "configuration_changed");
+      updated.activeQuote = next.activeQuote || null;
+    } else if (validatedTurn?.quote?.ok && validatedTurn.quote.cartReady) {
+      updated.activeQuote = validatedTurn.quote;
+    }
+    return Object.fromEntries(Object.entries(updated).filter(([key, value]) =>
+      !isAskJourneyPayloadEquivalent(journey, { [key]: value })));
+  }
   const activeConfiguration = {
     ...(isObject(deal.activeConfiguration) ? deal.activeConfiguration : {}),
   };
@@ -480,13 +564,15 @@ function isAskJourneyPayloadEquivalent(journey = {}, payload = {}) {
     retainedPreferences: journey.retainedPreferences || {},
     desiredDirection: journey.desiredDirection || {},
     activeConfiguration: journey.activeConfiguration || {},
+    selectedProduct: readShopperSelection(journey),
     activeQuote: journey.activeQuote || null,
     comparisonSet: journey.comparisonSet || [],
     currentGoal: journey.currentGoal || null,
     journeyStage: journey.journeyStage || "exploring",
     surface: "ask_snoozer",
   };
-  return JSON.stringify(stableValue(current)) === JSON.stringify(stableValue(payload));
+  return Object.entries(payload).every(([key, value]) =>
+    JSON.stringify(stableValue(current[key])) === JSON.stringify(stableValue(value)));
 }
 
 function createActiveJourneyService({ load, save, clock = () => new Date() } = {}) {
@@ -494,9 +580,9 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
     throw new Error("Active Journey persistence callbacks are required.");
   }
 
-  async function persist(recordId, journey, expectedStoredRevision) {
+  async function persist(recordId, journey, expectedStoredRevision, expectedJourneyId) {
     const started = Date.now();
-    await save({ recordId, journey, expectedStoredRevision });
+    await save({ recordId, journey, expectedStoredRevision, expectedJourneyId });
     return Date.now() - started;
   }
 
@@ -515,7 +601,7 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
         rotationIndex: Number(journey?.rotationIndex || 0) + (mustRotate ? 1 : 0),
       });
       try {
-        writeMs = await persist(recordId, next, journey ? Number(journey.revision || 0) : null);
+        writeMs = await persist(recordId, next, journey ? Number(journey.revision || 0) : null, journey?.journeyId);
         journey = next;
       } catch (error) {
         if (error?.name !== "ConditionalCheckFailedException" && error?.code !== "ConditionalCheckFailedException") throw error;
@@ -528,7 +614,7 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
         type: "assessment_completed",
         payload: { canonicalRecommendation, assessmentContext: {}, surface: normalizeSurface(surface) },
       }, { expectedRevision: journey.revision, trusted: true, now: clock() });
-      writeMs = await persist(recordId, result.journey, journey.revision);
+      writeMs = await persist(recordId, result.journey, journey.revision, journey.journeyId);
       journey = result.journey;
     }
     return {
@@ -545,9 +631,12 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
   async function transition({ recordId, journey, event, expectedRevision, trusted = false, allowedProductHandles = new Set(), manifest } = {}) {
     let current = journey;
     for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (current.journeyId !== journey.journeyId || current.visitStatus !== "active" || hasExpired(current, clock())) {
+        throw Object.assign(new Error("This update belongs to a previous Snooze Session."), { code: "ACTIVE_JOURNEY_VISIT_CHANGED" });
+      }
       const result = applyEvent(current, event, { expectedRevision, trusted, allowedProductHandles, manifest, now: clock() });
       try {
-        const writeMs = await persist(recordId, result.journey, Number(current.revision || 0));
+        const writeMs = await persist(recordId, result.journey, Number(current.revision || 0), current.journeyId);
         return { ...result, recordId, writeMs };
       } catch (error) {
         if ((error?.name !== "ConditionalCheckFailedException" && error?.code !== "ConditionalCheckFailedException") || attempt > 0) throw error;
@@ -559,7 +648,16 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
     throw new Error("Active Journey transition could not be saved.");
   }
 
-  return { resolve, transition };
+  async function assertCurrentVisit(recordId, journey) {
+    const row = await load(recordId);
+    const current = row?.activeJourney || row?.context?.activeJourney;
+    if (!current || current.journeyId !== journey.journeyId || current.visitStatus !== "active" || hasExpired(current, clock())) {
+      throw Object.assign(new Error("This update belongs to a previous Snooze Session."), { code: "ACTIVE_JOURNEY_VISIT_CHANGED" });
+    }
+    return current;
+  }
+
+  return { resolve, transition, assertCurrentVisit };
 }
 
 module.exports = {
@@ -575,4 +673,5 @@ module.exports = {
   isAskJourneyPayloadEquivalent,
   makeActiveJourney,
   normalizeSurface,
+  readShopperSelection,
 };

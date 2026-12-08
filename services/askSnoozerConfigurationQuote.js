@@ -1,5 +1,5 @@
 const { loadShowroomManifest } = require("./showroomManifest");
-const { inspectShopifyVariant } = require("./showroomProductTruth");
+const { inspectShopifyVariant, showroomDisplayComponents } = require("./showroomProductTruth");
 const { savedComfortSelection } = require("../shared/sessionGuidance.mjs");
 const { configurationSize, motionBasesFor, productFor, setupGeometry, geometryForVariant } = require("../shared/merchandising.mjs");
 const {
@@ -149,6 +149,39 @@ function buildQuoteProduct(product = {}, {
   };
 }
 
+async function quoteDisplayComponents({ mattressHandle, baseHandle, size, motionKey, fetchProductsByHandles, manifest, comfortSelection }) {
+  if (motionKey !== "full_split" || configurationSize(size, motionKey) !== "Split King") return null;
+  const components = showroomDisplayComponents("pod-5");
+  if (components.length !== 2 || !components.some((entry) => entry.role === "mattress" && entry.handle === mattressHandle) ||
+    !components.some((entry) => entry.role === "adjustable-base" && entry.handle === baseHandle)) return null;
+  let products;
+  try {
+    const result = await fetchProductsByHandles({ handles: [mattressHandle, baseHandle], lite: false });
+    products = Array.isArray(result?.items) ? result.items : null;
+  } catch {
+    products = null;
+  }
+  const items = components.flatMap((component) => {
+    const live = products?.find((item) => item.handle === component.handle);
+    const check = inspectShopifyVariant(productFor(component.handle), component.variantGid, live);
+    const variant = check.variant;
+    const price = variant && variantPrice(variant);
+    if (!variant || !Number.isFinite(price)) return [];
+    return [{ handle: component.handle, title: productTitle(component.handle, manifest), variantId: variant.id,
+      size: component.option, quantity: component.quantity, price, currencyCode: variantCurrency(variant, live) }];
+  });
+  const currencies = unique(items.map((item) => item.currencyCode));
+  const ok = items.length === components.length && currencies.length === 1;
+  return { version: CONFIGURATION_QUOTE_VERSION, status: ok ? "component_quote" : "partial", ok, cartReady: false,
+    productHandle: mattressHandle, baseHandle, size: "Split King", motionKey, podId: "pod-5", items,
+    subtotal: ok ? items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100 : null,
+    currencyCode: items[0]?.currencyCode || null, liveCommerceStatus: products ? "shopify_responded" : "shopify_unverified",
+    ...(comfortSelection ? { comfortSelection } : {}),
+    compatibility: { status: "compatible", reason: "recorded_split_king_components" },
+    missing: ["verified_comfort_configuration", ...components.filter((entry) => !items.some((item) => item.handle === entry.handle)).map((entry) => `variant:${entry.handle}`)],
+  };
+}
+
 async function quoteConfiguration({
   mattressHandle = "",
   baseHandle = "",
@@ -183,6 +216,10 @@ async function quoteConfiguration({
       compatibility: { status: "unresolved", reason: "configuration_incomplete" },
     };
   }
+
+  const componentQuote = await quoteDisplayComponents({ mattressHandle: normalizedMattress, baseHandle: normalizedBase,
+    size: clean(size), motionKey: normalizedMotion, fetchProductsByHandles, manifest, comfortSelection });
+  if (componentQuote) return componentQuote;
 
   const compatibility = resolveConfigurationCompatibility({
     mattressHandle: normalizedMattress,

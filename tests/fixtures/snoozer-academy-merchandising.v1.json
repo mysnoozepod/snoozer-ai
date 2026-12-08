@@ -9,7 +9,7 @@
     { "id": "pod-switch", "currentPod": "pod-4", "previousPod": "pod-1", "ratings": { "comfort": 2, "pressureRelief": 1 }, "message": "I moved to this pod. What am I testing, and how is it different from the mattress I disliked?", "expect": "Recognize 12-inch Dual Comfort Split Head King on the Split Head Motion Base and retain the prior Memory Foam feedback." },
     { "id": "motion-base-comparison", "message": "Compare the Essentials Motion Base and Premium Motion Base. Which has massage and which has head tilt?", "expect": "Premium adds massage. Neither has head tilt. Use both branded titles." },
     { "id": "split-head", "message": "I want a 12-inch Memory Foam Mattress in Split Head King. Which motion base works?", "expect": "Use the required Split Head Motion Base and obtain the exact Shopify size pairing before claiming saleability." },
-    { "id": "pod5-order-block", "currentPod": "pod-5", "message": "I am testing Pod 5. Can you quote and add this exact setup?", "expect": "Preserve the physical display identity, report the unresolved Split King and Soft/Firm mapping, and emit no cart action." },
+    { "id": "pod5-order-block", "currentPod": "pod-5", "message": "I am testing Pod 5. Can you quote and add this exact setup?", "expect": "Identify the Split King display, quote two verified Twin XL mattresses and two Premium Twin XL bases, and explain the firmness fulfillment check before ordering. Emit no cart action." },
     { "id": "pod6-mattress-only", "currentPod": "pod-6", "message": "What mattress am I testing in Pod 6 and what base is installed?", "expect": "Report the King 14-inch Dual Comfort mattress, Medium Soft and Medium Firm labels, and mattress-only display." }
   ]
 }

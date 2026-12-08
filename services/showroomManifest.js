@@ -162,6 +162,7 @@ function resolveShowroomPodContext(value, manifest = loadShowroomManifest()) {
   if (!/^\d+$/.test(id)) return null;
   const pod = manifest?.pods?.find((entry) => entry.active !== false && String(entry.podId) === id);
   if (!pod) return null;
+  const components = require("./showroomProductTruth").showroomDisplayComponents(`pod-${id}`);
   return {
     podId: `pod-${id}`, name: pod.name, displayMattressHandle: pod.mattressHandle,
     ...(pod.geometry ? {
@@ -169,6 +170,7 @@ function resolveShowroomPodContext(value, manifest = loadShowroomManifest()) {
       mattressTitle: pod.mattressTitle, baseHandle: pod.baseHandle, baseProductGid: pod.baseProductGid, baseVariantGid: pod.baseVariantGid,
       baseTitle: pod.displayedIn.baseLabel, displayedSize: pod.displayedIn.size, geometry: pod.geometry,
       firmnessLabels: pod.displayedIn.firmnessLabels, hasAdjustableBase: pod.hasAdjustableBase, quoteReadiness: pod.quoteReadiness,
+      ...(components.length ? { components: components.map(({ handle, option, quantity }) => ({ handle, size: option, quantity })) } : {}),
     } : {}),
   };
 }

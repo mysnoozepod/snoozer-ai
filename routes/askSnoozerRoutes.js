@@ -373,8 +373,14 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
       log("session.load.error", e.message, { traceId, effectiveSessionId });
     }
 
+    if (!websiteAssessment && sco?.profileId && sco.profileId !== askIdentity?.profileId) sco = null;
+    const storedJourneyId = sco?.activeJourney?.journeyId || null;
+
     // 2) Merge callerContext into SCO and normalize pod anchors
-    const callerContext = (!websiteAssessment && payload.context && typeof payload.context === "object" ? payload.context : {}) || {};
+    const callerContext = !websiteAssessment && isObject(payload.context) ? { ...payload.context } : {};
+    for (const key of ["activeJourney", "profileId", "askSnoozerWorkingMemory", "snoozerConversationState", "recentConversation", "visitLifecycle"]) {
+      delete callerContext[key];
+    }
 
     let context =
       sco && typeof sco === "object"
@@ -437,7 +443,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         ...visitMetadata,
       });
     }
-    const incomingConversation = websiteAssessment ? [] : buildBoundedConversationHistory(payload?.history);
+    const incomingConversation = websiteAssessment || !storedJourneyId || visitMetadata?.rotated ? [] : buildBoundedConversationHistory(payload?.history);
     context.recentConversation = incomingConversation.length
       ? incomingConversation
       : Array.isArray(context.recentConversation)
@@ -551,7 +557,9 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
 
     let activeJourneyResolution = null;
     let lastCommittedAskJourneyPayload = null;
-    const commitActiveJourneyFromAskContext = async (phase) => {
+    let visitChangedDuringTurn = false;
+    let journeyConflictDuringTurn = false;
+    const commitActiveJourneyFromAskContext = async (phase, validatedTurn) => {
       if (
         !activeJourneyResolution ||
         typeof buildAskJourneyPayload !== "function" ||
@@ -559,10 +567,20 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
       ) {
         return;
       }
-      const journeyPayload = buildAskJourneyPayload(context);
+      const journeyPayload = buildAskJourneyPayload(context, { validatedTurn, message: msg });
       const payloadFingerprint = JSON.stringify(journeyPayload);
       if (payloadFingerprint === lastCommittedAskJourneyPayload) return;
       if (typeof isAskJourneyPayloadEquivalent === "function" && isAskJourneyPayloadEquivalent(activeJourneyResolution.journey, journeyPayload)) {
+        if (typeof activeJourneyService.assertCurrentVisit === "function") {
+          try {
+            const current = await activeJourneyService.assertCurrentVisit(activeJourneyResolution.recordId, activeJourneyResolution.journey);
+            context.activeJourney = current;
+            responseActiveJourney = current;
+          } catch (error) {
+            visitChangedDuringTurn = error?.code === "ACTIVE_JOURNEY_VISIT_CHANGED";
+            log("active-journey.ask.error", error.code || error.message, { traceId, phase });
+          }
+        }
         lastCommittedAskJourneyPayload = payloadFingerprint;
         log("active-journey.ask.noop", "unchanged", {
           traceId,
@@ -600,6 +618,8 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
           writeMs: syncedJourney.writeMs,
         });
       } catch (error) {
+        visitChangedDuringTurn = error?.code === "ACTIVE_JOURNEY_VISIT_CHANGED";
+        journeyConflictDuringTurn = error?.code === "ACTIVE_JOURNEY_CONFLICT";
         if (error?.currentJourney) {
           activeJourneyResolution = {
             ...activeJourneyResolution,
@@ -618,7 +638,13 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
           identity: { ...askIdentity, shopperId, sessionId: effectiveSessionId },
           canonicalRecommendation: context?.canonicalRecommendation || null,
           surface: "ask_snoozer",
+          forceNew: payload?.startNewVisit === true && Boolean(askIdentity?.profileId),
         });
+        if (storedJourneyId !== activeJourneyResolution.journey.journeyId || visitMetadata?.rotated) {
+          delete context.askSnoozerWorkingMemory;
+          delete context.snoozerConversationState;
+          context.recentConversation = [];
+        }
         if (typeof hydrateAskContextFromActiveJourney === "function") {
           context = hydrateAskContextFromActiveJourney(context, activeJourneyResolution.journey);
         }
@@ -653,7 +679,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         coreResult = await runSnoozerConversationCore({
           requestId: traceId,
           message: msg,
-          history: websiteAssessment ? [] : payload?.history,
+          history: websiteAssessment ? [] : context.recentConversation,
           source: askSourceSurface,
           websiteProductHandle: websiteAssessment ? currentPage.productHandle : undefined,
           context,
@@ -741,6 +767,14 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
             { role: "assistant", content: coreResult.reply },
           ]);
           const persistenceStartedAt = Date.now();
+          await commitActiveJourneyFromAskContext("conversation_core_validated", coreResult);
+          if (visitChangedDuringTurn || journeyConflictDuringTurn) {
+            return flatResponse(event, 409, buildErrorResponse({
+              requestId: traceId, code: visitChangedDuringTurn ? "ACTIVE_JOURNEY_VISIT_CHANGED" : "ACTIVE_JOURNEY_CONFLICT",
+              message: visitChangedDuringTurn ? "This Snooze Session has changed. Please check in again."
+                : "Your selections changed on another screen. Review them and try again.",
+            }), { "X-Session-Id": effectiveSessionId });
+          }
           try {
             await saveSessionContext(effectiveSessionId, context);
             sco = context;
@@ -758,7 +792,6 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
               sessionId: effectiveSessionId,
             });
           }
-          await commitActiveJourneyFromAskContext("conversation_core_validated");
           lifecycleTiming.persistenceMs = Date.now() - persistenceStartedAt;
         }
 
