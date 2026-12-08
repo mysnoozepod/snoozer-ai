@@ -1,6 +1,7 @@
 const { resolveRewardsIdentity } = require("./rewards/identity");
 const customerProfile = require("./customerProfile");
 const shopify = require("./shopify");
+const { runCartAddOperation } = require("./shopperCartOperations");
 const { showroomCartIssue, inspectShopifyVariant, isFittedBedding } = require("./showroomProductTruth");
 const { productFor, variantFor, assessVariantPair } = require("../shared/merchandising.mjs");
 
@@ -173,6 +174,13 @@ async function addShopperCartLines(event, lines, options = {}) {
   const identity = await identityFor(event, options);
   const client = options.shopify || shopify;
   const existingCartId = clean(identity.profile?.shopifyCartId);
+  return runCartAddOperation({ profileId: identity.profileId, key: options.idempotencyKey, lines, ownedCartId: existingCartId },
+    () => addToCartForIdentity(identity, lines, options, client, existingCartId),
+    async (cartId) => cartResponse(identity, await client.getCart({ cartId }), { restored: true, replayed: true }),
+    options.cartOperationStorage);
+}
+
+async function addToCartForIdentity(identity, lines, options, client, existingCartId) {
   let cart = null;
   let recovered = false;
 

@@ -876,7 +876,7 @@ async function handleShopifyRoute({ event, method, routePath }) {
         if (!normalized.lines) {
           return json(400, { error: normalized.error || "Invalid lines", meta: buildMeta(event) });
         }
-        result = await shopperCart.addShopperCartLines(event, normalized.lines);
+        result = await shopperCart.addShopperCartLines(event, normalized.lines, { idempotencyKey: body.idempotencyKey });
       } else if (routePath === "/shopify/cart/owned/updateLines") {
         const lines = (Array.isArray(body.lines) ? body.lines : [])
           .map((line) => ({ id: clean(line?.id || line?.lineId), quantity: Number(line?.quantity) }))

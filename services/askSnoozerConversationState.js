@@ -160,6 +160,7 @@ function applyConversationState({ context = {}, response = {}, quote = null, mes
     references,
     decisions: decisions.slice(-30),
     rejectedProductHandles,
+    restTestClarification: clone(response.restTestClarification || state.restTestClarification) || null,
     updatedAt,
   };
 

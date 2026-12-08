@@ -506,6 +506,10 @@ const CART_FIELDS = `
         id
         quantity
         attributes { key value }
+        discountAllocations {
+          discountedAmount { amount currencyCode }
+          ... on CartCodeDiscountAllocation { code }
+        }
         merchandise {
           ... on ProductVariant {
             id

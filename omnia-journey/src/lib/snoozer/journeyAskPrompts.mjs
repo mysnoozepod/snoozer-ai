@@ -41,7 +41,7 @@ export function journeyAskSurface(pathname) {
   return Object.hasOwn(ROUTE_QUESTIONS, surface) ? surface : null;
 }
 
-export function journeyAskPrompts({ surface, stageId, phase, motionAvailable, savedPod, journey }) {
+function defaultJourneyAskPrompts({ surface, stageId, phase, motionAvailable, savedPod, journey }) {
   if (surface === "pod") {
     if (phase === "completed") {
       if (savedPod) {
@@ -66,4 +66,15 @@ export function journeyAskPrompts({ surface, stageId, phase, motionAvailable, sa
     return [`Why did you pick SnoozePod ${number} first?`, "What should I pay attention to?", "Can I compare another pod?"];
   }
   return ROUTE_QUESTIONS[surface] || [];
+}
+
+export function journeyAskPrompts(input) {
+  const { surface, stageId, phase, journey } = input;
+  const defaults = defaultJourneyAskPrompts(input);
+  const engagement = journey?.engagement;
+  if (!Array.isArray(engagement?.prompts) || engagement.journeyId !== journey.journeyId || engagement.revision !== journey.revision || engagement.surface !== surface) return defaults;
+  const relevant = engagement.prompts.filter(({ when }) => !when ||
+    (when === "after_test" && phase === "completed") ||
+    (when === "flat" && phase !== "completed" && ["back_flat", "side_flat", "back_recalibration"].includes(stageId)));
+  return [...new Set([...relevant.map(({ question }) => question), ...defaults])].slice(0, 5);
 }

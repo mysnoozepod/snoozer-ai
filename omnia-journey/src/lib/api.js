@@ -1249,6 +1249,11 @@ export async function createRewardRedemption(payload, idempotencyKey) {
   return { redemption: data.redemption || null, hud: data.hud || null };
 }
 
+export async function getRewardRedemption(reference) {
+  const data = await rewardRequest("/rewards/redemptions/" + encodeURIComponent(reference));
+  return data.redemption || null;
+}
+
 export async function claimRewardGift() {
   const data = await rewardRequest("/rewards/gift/claim", { method: "POST", body: {} });
   return data.gift || null;
@@ -1329,10 +1334,10 @@ export async function changeShopperCartLineVariant(payload) {
   return rewardRequest("/shopify/cart/owned/changeLineVariant", { method: "POST", body: payload });
 }
 
-export async function addLinesToShopperCart({ lines = [] } = {}) {
+export async function addLinesToShopperCart({ lines = [], idempotencyKey } = {}) {
   return rewardRequest("/shopify/cart/owned/addLines", {
     method: "POST",
-    body: { lines },
+    body: { lines, idempotencyKey },
   });
 }
 

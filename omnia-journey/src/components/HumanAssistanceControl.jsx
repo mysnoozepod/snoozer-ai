@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { emitDeviceHumanHelp } from "@/device/deviceActivityTracker";
+import { recordActiveJourneyEvent } from "@/lib/api";
+import { getSessionState } from "@/state/sessionStore";
 import brandyAvatarSrc from "@/assets/brandy-avatar-c1.png";
 
 export const BRANDY_AVATAR_SRC = brandyAvatarSrc;
@@ -23,9 +25,11 @@ export default function HumanAssistanceControl({
   inlineNotice = false,
 }) {
   const [showNotice, setShowNotice] = useState(false);
+  const [briefSaved, setBriefSaved] = useState(false);
   const noticeTimerRef = useRef(null);
   const helpTimerRef = useRef(null);
   const helpActiveRef = useRef(false);
+  const requestSequence = useRef(0);
 
   const clearHelpRequest = useCallback(() => {
     if (helpTimerRef.current) {
@@ -47,6 +51,16 @@ export default function HumanAssistanceControl({
       emitDeviceHumanHelp(true, { sourcePage: requestSource });
       helpActiveRef.current = true;
       setShowNotice(true);
+      setBriefSaved(false);
+      const sequence = ++requestSequence.current;
+      const { activeJourney, profileId } = getSessionState();
+      if (profileId && activeJourney?.journeyId && activeJourney.visitStatus === "active") {
+        void recordActiveJourneyEvent({ type: "human_assistance_requested", payload: { question: detail.question || "" } }, {
+          surface: activeJourney.currentSurface, expectedJourneyId: activeJourney.journeyId, expectedRevision: activeJourney.revision,
+        }).then(({ activeJourney: updated }) => {
+          if (sequence === requestSequence.current && updated?.assistanceRequest?.status === "pending") setBriefSaved(true);
+        }).catch(() => {});
+      }
 
       noticeTimerRef.current = window.setTimeout(() => setShowNotice(false), 8000);
       helpTimerRef.current = window.setTimeout(() => {
@@ -63,6 +77,7 @@ export default function HumanAssistanceControl({
     window.addEventListener(HUMAN_ASSISTANCE_REQUEST_EVENT, handleRequest);
     return () => {
       window.removeEventListener(HUMAN_ASSISTANCE_REQUEST_EVENT, handleRequest);
+      requestSequence.current += 1;
       if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
       clearHelpRequest();
     };
@@ -115,7 +130,7 @@ export default function HumanAssistanceControl({
           aria-live="polite"
           className={inlineNotice ? "human-assistance-inline__notice" : "mt-2 flex w-[min(320px,calc(100vw-32px))] items-center gap-3 rounded-[20px] border border-indigo-100 bg-white/98 p-3 text-left shadow-[0_16px_40px_rgba(34,57,112,0.22)]"}
         >
-          {inlineNotice ? "Please ask Brandy or a sleep specialist. Your session will stay open." : (
+          {inlineNotice ? (briefSaved ? "Your visit summary is ready for Brandy. Please ask her or a sleep specialist." : "Please ask Brandy or a sleep specialist. Your session will stay open.") : (
           <>
           <img
             src={BRANDY_AVATAR_SRC}
@@ -125,7 +140,7 @@ export default function HumanAssistanceControl({
           <div className="min-w-0">
             <div className="text-sm font-black text-slate-900">Need Human Help?</div>
             <p className="mt-0.5 text-xs leading-5 text-slate-600">
-              Please ask Brandy or a showroom sleep specialist. Your Snooze Session will stay right here.
+              {briefSaved ? "Your visit summary is ready for Brandy. Please ask her or a showroom sleep specialist." : "Please ask Brandy or a showroom sleep specialist. Your Snooze Session will stay right here."}
             </p>
           </div>
           </>

@@ -132,6 +132,7 @@ function previewOffer({ offer, cart, classifications }) {
 
   return {
     offerId: offer.id,
+    eligible: true,
     cartId: cart.id,
     cartFingerprint: fingerprintCart(cart),
     existingDiscountCodes,
@@ -167,6 +168,9 @@ async function getUnlockedOffer(identity, offerId, options = {}) {
 }
 
 async function previewRedemption(input, options = {}) {
+  if (!input.cartId || input.identity.profile?.shopifyCartId !== input.cartId) {
+    throw rewardError("REWARD_OWNED_CART_REQUIRED", "Open the cart for this Snooze Session before using a reward.", 403);
+  }
   const rules = input.rules;
   const offer = rules.offers.find((item) => item.id === input.offerId);
   if (!offer || offer.status !== "active") {
@@ -210,6 +214,30 @@ function canRedeemOfferInCart(offerId, options = {}) {
   catch { return false; }
 }
 
+function verifyRewardAllocation(cart, preview, code) {
+  const codes = (cart?.discountCodes || []).filter((entry) => entry.applicable).map((entry) => entry.code);
+  if (!codes.includes(code) || !preview.existingDiscountCodes.every((value) => codes.includes(value)) ||
+      cart?.lines?.pageInfo?.hasNextPage || fingerprintCart(cart) !== preview.cartFingerprint) return false;
+  let total = 0;
+  for (const line of classificationLoader.flattenCartLines(cart)) {
+    for (const allocation of line.discountAllocations || []) {
+      if (allocation.code !== code) continue;
+      if (line.merchandise?.id !== preview.target.variantId || allocation.discountedAmount?.currencyCode !== preview.currencyCode) return false;
+      const parsed = parseMoneyToMinorUnits(String(allocation.discountedAmount?.amount ?? ""));
+      if (!parsed.ok) return false;
+      total += parsed.minorUnits;
+    }
+  }
+  return total > 0 && total === preview.discountMinor;
+}
+
+function replayRedemption(existing, input) {
+  if (existing.offerId !== input.offerId || existing.cartId !== input.cartId || existing.cartFingerprint !== input.cartFingerprint) {
+    throw rewardError("REWARD_IDEMPOTENCY_CONFLICT", "Review the current cart and offer before trying again.", 409);
+  }
+  return existing;
+}
+
 async function createRedemption(input, options = {}) {
   if (!redemptionEnabled(options)) {
     throw rewardError(
@@ -218,15 +246,21 @@ async function createRedemption(input, options = {}) {
       503
     );
   }
-  if (!input.idempotencyKey) {
+  if (!/^[a-z0-9_-]{8,80}$/i.test(input.idempotencyKey || "")) {
     throw rewardError("REWARD_IDEMPOTENCY_REQUIRED", "An idempotency key is required.");
+  }
+  if (!input.cartId || input.identity.profile?.shopifyCartId !== input.cartId) {
+    throw rewardError("REWARD_OWNED_CART_REQUIRED", "Open the cart for this Snooze Session before using a reward.", 403);
+  }
+  if (!/^[a-f0-9]{64}$/i.test(input.cartFingerprint || "")) {
+    throw rewardError("REWARD_CART_REVIEW_REQUIRED", "Review this reward on the current cart before applying it.", 409);
   }
   const existing = await (options.repository || repository).getEntity(
     input.identity.profileId,
     `REDEMPTION#${input.idempotencyKey}`,
     options.repositoryOptions || options
   );
-  if (existing) return existing;
+  if (existing) return replayRedemption(existing, input);
 
   const preview = await previewRedemption(input, options);
   if (input.cartFingerprint && input.cartFingerprint !== preview.cartFingerprint) {
@@ -260,6 +294,7 @@ async function createRedemption(input, options = {}) {
   const repo = options.repository || repository;
   const pk = repository.profilePk(input.identity.profileId);
   const reservationEventId = crypto.randomUUID();
+  const unlockKey = { PK: pk, SK: `UNLOCK#${input.offerId}` };
   try {
     await repo.transactItems(
       [
@@ -269,6 +304,13 @@ async function createRedemption(input, options = {}) {
             ConditionExpression: "attribute_not_exists(PK)",
           },
         },
+        { Update: {
+          Key: unlockKey,
+          UpdateExpression: "SET activeRedemptionId = :redemptionId",
+          ConditionExpression: "#status = :unlocked AND attribute_not_exists(activeRedemptionId)",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: { ":redemptionId": redemptionId, ":unlocked": "unlocked" },
+        } },
         {
           Put: {
             Item: {
@@ -304,24 +346,29 @@ async function createRedemption(input, options = {}) {
       pending.SK,
       options.repositoryOptions || options
     );
-    if (concurrent) return concurrent;
-    throw error;
+    if (concurrent) return replayRedemption(concurrent, input);
+    throw rewardError("REWARD_REDEMPTION_IN_PROGRESS", "This reward is already being checked. Refresh your rewards and cart.", 409);
   }
 
+  const client = options.shopify || shopify;
+  const code = `SNOOZE-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+  let applyStarted = false;
   try {
-    const code = `SNOOZE-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
-    const issued = await (options.shopify || shopify).createDiscountCode({
+    const issued = await client.createDiscountCode({
       code,
       priceRuleId: mapping.priceRuleId,
     });
-    const boundCart = await (options.shopify || shopify).applyDiscountCodes({
+    const currentCart = await client.getCart({ cartId: preview.cartId });
+    const currentCodes = (currentCart.discountCodes || []).filter((entry) => entry.applicable).map((entry) => entry.code).sort();
+    if (fingerprintCart(currentCart) !== preview.cartFingerprint || JSON.stringify(currentCodes) !== JSON.stringify([...preview.existingDiscountCodes].sort())) {
+      throw rewardError("REWARD_CART_CHANGED", "The cart changed. Review the reward again.", 409);
+    }
+    applyStarted = true;
+    const boundCart = await client.applyDiscountCodes({
       cartId: preview.cartId,
       discountCodes: [...preview.existingDiscountCodes, code],
     });
-    const applied = (boundCart?.discountCodes || []).some(
-      (discount) => discount?.applicable && discount?.code === code
-    );
-    if (!applied) {
+    if (!verifyRewardAllocation(boundCart, preview, code)) {
       throw rewardError(
         "REWARD_SHOPIFY_NOT_APPLIED",
         "Shopify did not confirm the reward on this cart.",
@@ -353,8 +400,8 @@ async function createRedemption(input, options = {}) {
           Update: {
             Key: { PK: pk, SK: `UNLOCK#${input.offerId}` },
             UpdateExpression:
-              "SET #status = :status, redeemedAt = :now, redemptionId = :redemptionId, updatedAt = :now",
-            ConditionExpression: "#status = :unlocked",
+              "SET #status = :status, redeemedAt = :now, redemptionId = :redemptionId, updatedAt = :now REMOVE activeRedemptionId",
+            ConditionExpression: "#status = :unlocked AND activeRedemptionId = :redemptionId",
             ExpressionAttributeNames: { "#status": "status" },
             ExpressionAttributeValues: {
               ":status": "redeemed",
@@ -453,10 +500,30 @@ async function createRedemption(input, options = {}) {
       updatedAt: completedAt,
     };
   } catch (error) {
+    if (applyStarted) {
+      const recorded = await repo.getEntity(input.identity.profileId, pending.SK, options.repositoryOptions || options);
+      if (recorded?.status === "cart_bound") return recorded;
+      try {
+        const current = await client.getCart({ cartId: preview.cartId });
+        const codes = (current.discountCodes || []).map((entry) => entry.code).filter(Boolean);
+        if (codes.includes(code)) {
+          const restored = await client.applyDiscountCodes({ cartId: preview.cartId, discountCodes: codes.filter((entry) => entry !== code), allowEmpty: true });
+          if ((restored?.discountCodes || []).some((entry) => entry.code === code)) throw new Error("Reward rollback was not confirmed");
+        }
+      } catch {
+        throw rewardError("REWARD_REDEMPTION_NEEDS_REVIEW", "We could not confirm the cart. Refresh it before trying again.", 503);
+      }
+    }
     const failedAt = new Date().toISOString();
     const failureEventId = crypto.randomUUID();
     await repo.transactItems(
       [
+        { Update: {
+          Key: unlockKey,
+          UpdateExpression: "REMOVE activeRedemptionId",
+          ConditionExpression: "activeRedemptionId = :redemptionId",
+          ExpressionAttributeValues: { ":redemptionId": redemptionId },
+        } },
         {
           Update: {
             Key: { PK: pk, SK: pending.SK },
@@ -531,6 +598,7 @@ async function createRedemption(input, options = {}) {
         })
       );
     });
+    if (error.code === "REWARD_CART_CHANGED") throw error;
     throw rewardError(
       "REWARD_SHOPIFY_ISSUANCE_FAILED",
       "Your reward could not be applied, but normal checkout is still available.",
@@ -663,6 +731,7 @@ module.exports = {
   canRedeemOfferInCart,
   createRedemption,
   fingerprintCart,
+  verifyRewardAllocation,
   previewOffer,
   previewRedemption,
   reverseRedemption,

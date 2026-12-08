@@ -56,6 +56,13 @@ const snoozerConversationResponseSchema = {
     priority: { type: "string", enum: HUD_PRIORITIES },
     ttlMs: { type: "integer", minimum: 1000, maximum: 30000 },
     responseMode: { type: "string", enum: ["answer", "clarification", "safe_fallback", "medical_boundary"] },
+    restTestClarification: { anyOf: [
+      { type: "null" },
+      { type: "object", additionalProperties: false, properties: {
+        state: { type: "string", enum: ["clarified", "continue_without_clarifying"] },
+        evidence: { type: "string" },
+      }, required: ["state", "evidence"] },
+    ] },
     productHandles: { type: "array", maxItems: 6, items: { type: "string" } },
     chips: {
       type: "array",
@@ -179,7 +186,7 @@ const snoozerConversationResponseSchema = {
     },
   },
   required: [
-    "reply", "speech", "captions", "state", "priority", "ttlMs", "responseMode",
+    "reply", "speech", "captions", "state", "priority", "ttlMs", "responseMode", "restTestClarification",
     "productHandles", "chips", "actionProposals", "preferences", "references", "decisions", "claims", "monetaryClaims", "fallback",
   ],
 };

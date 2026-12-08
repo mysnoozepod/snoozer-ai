@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { isWebsiteAssessmentSource } = require("../services/askSnoozerWebsiteAssessment");
+const { buildShowroomEngagement } = require("../services/showroomEngagement");
 
 function buildBoundedConversationHistory(history = []) {
   return (Array.isArray(history) ? history : [])
@@ -116,12 +117,12 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
       }
     }
     if (
-      responseActiveJourney &&
+      responseActiveJourney && args[1] >= 200 && args[1] < 300 &&
       args[2] &&
       typeof args[2] === "object" &&
       !Array.isArray(args[2])
     ) {
-      args[2].activeJourney = responseActiveJourney;
+      args[2].activeJourney = { ...responseActiveJourney, engagement: buildShowroomEngagement(responseActiveJourney) };
     }
     return baseFlatResponse(...args);
   };

@@ -6,7 +6,7 @@ import { ArrowUp, BedDouble, Check, ChevronRight, ExternalLink, Gift, Loader2, R
 
 import { useSnoozer } from "@/Layout";
 import { canMutateCart, canNavigateTo, filterDeviceActions, isDeviceActionAllowed } from "@/device/deviceActionGuards";
-import { emitDeviceActiveResponse, emitDeviceHumanHelp } from "@/device/deviceActivityTracker";
+import { emitDeviceActiveResponse } from "@/device/deviceActivityTracker";
 import { makePodRoute } from "@/device/podRouteUtils";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { DEVICE_MODES } from "@/device/deviceModes";
@@ -26,6 +26,7 @@ import { useStore } from "@/lib/useStore";
 import { useSessionStore } from "@/state/sessionStore";
 import { useShowroomZoneExperience } from "@/iot/useShowroomZoneExperience";
 import CommerceHeader from "@/components/showroom/CommerceHeader";
+import { requestHumanAssistance } from "@/components/HumanAssistanceControl";
 import { ShowroomEyebrow, ShowroomFrame, ShowroomPageShell, ShowroomPanel, ShowroomTopRail } from "@/components/showroom/ShowroomPrimitives";
 
 const QUICK_STARTERS = [
@@ -144,7 +145,7 @@ export default function AskSnoozer() {
   const transcriptRef = useRef(null);
   const textareaRef = useRef(null);
   const handledPrefillLocationRef = useRef("");
-  const humanHelpTimerRef = useRef(null);
+  const cartActionKeys = useRef(new Map());
 
   const cart = useStore((state) => state.cart || []);
   const addToCart = useStore((state) => state.addToCart);
@@ -222,8 +223,6 @@ export default function AskSnoozer() {
     return () => window.removeEventListener(ASK_SNOOZER_VOICE_TIMING_EVENT, recordVoiceTiming);
   }, []);
   useEffect(() => () => {
-    if (humanHelpTimerRef.current) window.clearTimeout(humanHelpTimerRef.current);
-    emitDeviceHumanHelp(false, { reason: "humanHelp" });
     emitDeviceActiveResponse(false, { reason: "activeResponse" });
   }, []);
 
@@ -308,15 +307,18 @@ export default function AskSnoozer() {
     } finally { setPending(false); }
   }
 
-  async function handleAction(action) {
+  async function handleAction(action, messageId) {
     noteUserInteraction?.();
     if (!isDeviceActionAllowed(device, action)) return;
     if (action?.type === "add_to_cart") {
       if (!cartMutationAllowed || cartMutationPending) return;
       let success = false;
-      if (Array.isArray(action?.payload?.lines) && action.payload.lines.length) {
+      const lines = action.payload?.lines?.length ? action.payload.lines : action.payload?.merchandiseId ? [action.payload] : [];
+      if (lines.length) {
         try {
-          await addLinesToAuthoritativeCart({ lines: action.payload.lines, sourcePage: "ask-snoozer" });
+          const actionId = messageId && JSON.stringify([messageId, lines.map(({ merchandiseId, quantity }) => [merchandiseId, quantity])]);
+          if (actionId && !cartActionKeys.current.has(actionId)) cartActionKeys.current.set(actionId, globalThis.crypto?.randomUUID?.());
+          await addLinesToAuthoritativeCart({ lines, sourcePage: "ask-snoozer", idempotencyKey: cartActionKeys.current.get(actionId) });
           success = true;
         } catch {
           success = false;
@@ -327,7 +329,7 @@ export default function AskSnoozer() {
       const addedLabel = action?.payload?.lines?.length > 1
         ? "Your complete setup"
         : action.payload?.title || "That product";
-      setMessages((current) => [...current, { id: createMessageId("assistant"), role: "assistant", content: success ? `${addedLabel} was added to your cart.` : "I could not confirm that cart addition. Your cart was not changed; please try again.", createdAt: nowIso(), status: success ? "answered" : "warning", chips: [], actions: [], recommendations: [], canRetry: false }]);
+      setMessages((current) => [...current, { id: createMessageId("assistant"), role: "assistant", content: success ? `${addedLabel} was added to your cart.` : "I could not confirm that cart addition. Check your cart before trying again.", createdAt: nowIso(), status: success ? "answered" : "warning", chips: [], actions: [], recommendations: [], canRetry: false }]);
       return;
     }
     switch (action?.type) {
@@ -349,10 +351,9 @@ export default function AskSnoozer() {
   }
 
   function handleTalkToHuman() {
-    noteUserInteraction?.(); emitDeviceHumanHelp(true, { reason: "humanHelp" });
-    if (humanHelpTimerRef.current) window.clearTimeout(humanHelpTimerRef.current);
-    humanHelpTimerRef.current = window.setTimeout(() => emitDeviceHumanHelp(false, { reason: "humanHelp" }), 90000);
-    setDraft("I need human help."); textareaRef.current?.focus();
+    noteUserInteraction?.();
+    const latestQuestion = messages.findLast((entry) => entry.role === "user")?.content;
+    requestHumanAssistance({ sourcePage: "/ask-snoozer", question: latestQuestion });
   }
 
   function onComposerKeyDown(event) {
@@ -466,11 +467,11 @@ export default function AskSnoozer() {
                           </div>
                           <div className="whitespace-pre-wrap text-[15px] leading-6 text-slate-700">{message.content}</div>
                           {message.chips?.length ? <div className="mt-4"><div className="mb-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">Suggested next questions</div><div className="flex flex-wrap gap-2">{message.chips.map((chip) => <button key={`${message.id}-${chip.label}-${chip.value}`} type="button" onClick={() => handleChip(chip)} className="min-h-11 rounded-[13px] border border-[#cbd8ff] bg-[#f5f8ff] px-3 py-2 text-xs font-bold text-[#2346c6] hover:bg-[#eaf0ff] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">{chip.label}</button>)}</div></div> : null}
-                          {message.actions?.length ? <div className="mt-4"><div className="mb-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">Suggested actions</div><div className="flex flex-wrap gap-2">{message.actions.map((action) => <button key={`${message.id}-${action.label}`} type="button" disabled={action.type === "add_to_cart" && cartMutationPending} onClick={() => handleAction(action)} className="min-h-11 rounded-[13px] border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 disabled:opacity-50">{action.label}</button>)}</div></div> : null}
+                          {message.actions?.length ? <div className="mt-4"><div className="mb-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">Suggested actions</div><div className="flex flex-wrap gap-2">{message.actions.map((action) => <button key={`${message.id}-${action.label}`} type="button" disabled={action.type === "add_to_cart" && cartMutationPending} onClick={() => handleAction(action, message.id)} className="min-h-11 rounded-[13px] border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 disabled:opacity-50">{action.label}</button>)}</div></div> : null}
                           {message.recommendations?.length ? <div className="mt-4 grid gap-3 md:grid-cols-2">{message.recommendations.map((item) => {
                             const cardKey = `${message.id}-${item.id}`;
                             const canView = Boolean(item.url?.startsWith("/") && canNavigateTo(device, item.url));
-                            return <ProductCard key={cardKey} item={item} siblings={message.recommendations} imageFailed={Boolean(failedRecommendationImages[cardKey])} mutationPending={cartMutationPending} canAdd={cartMutationAllowed} canView={canView} onImageError={() => setFailedRecommendationImages((current) => ({ ...current, [cardKey]: true }))} onAdd={handleAction} onView={() => { noteUserInteraction?.(); if (canView) navigate(item.url); }} onCompare={(selected, siblings) => {
+                            return <ProductCard key={cardKey} item={item} siblings={message.recommendations} imageFailed={Boolean(failedRecommendationImages[cardKey])} mutationPending={cartMutationPending} canAdd={cartMutationAllowed} canView={canView} onImageError={() => setFailedRecommendationImages((current) => ({ ...current, [cardKey]: true }))} onAdd={(action) => handleAction(action, message.id)} onView={() => { noteUserInteraction?.(); if (canView) navigate(item.url); }} onCompare={(selected, siblings) => {
                               const productHandles = [selected?.handle, ...(siblings || []).map((candidate) => candidate?.handle)]
                                 .filter((handle, index, handles) => handle && handles.indexOf(handle) === index)
                                 .slice(0, 2);

@@ -10,7 +10,7 @@ import {
   canViewPodNavigation,
   shouldShowCheckoutLoungeHandoff,
 } from "@/device/deviceActionGuards";
-import { emitDeviceHumanHelp } from "@/device/deviceActivityTracker";
+import { requestHumanAssistance } from "@/components/HumanAssistanceControl";
 import { getPodNumber, makePodRoute, normalizePodId } from "@/device/podRouteUtils";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { useStore } from "@/lib/useStore";
@@ -520,10 +520,7 @@ export default function Cart() {
   }
 
   function handleTalkToHuman() {
-    emitDeviceHumanHelp(true, { reason: "humanHelp", sourcePage: "cart-page" });
-    window.setTimeout(() => {
-      emitDeviceHumanHelp(false, { reason: "humanHelp", sourcePage: "cart-page" });
-    }, 90000);
+    requestHumanAssistance({ sourcePage: "/cart", question: "I’d like help reviewing my checkout." });
     setToast("Please ask a showroom sleep specialist for checkout help. Your cart is saved.");
   }
 

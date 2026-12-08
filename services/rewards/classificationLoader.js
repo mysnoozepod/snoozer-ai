@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { GetObjectCommand, S3Client } = require("@aws-sdk/client-s3");
 const { validateProductClassification } = require("../rewardsDomain/offers");
-const { productFor } = require("../../shared/merchandising.mjs");
+const { productFor, variantFor, revision } = require("../../shared/merchandising.mjs");
 
 let cache = null;
 
@@ -98,8 +98,17 @@ function classifyCart(cart, document) {
     const handle = String(merchandise.product?.handle || "").trim().toLowerCase();
     const verified = productFor(merchandise.product?.id);
     const configured = byHandle.get(verified?.handle || handle);
+    const exact = verified?.handle === handle && variantFor(merchandise.id)?.productGid === verified?.productGid;
+    const categories = exact ? {
+      mattress: verified.merchandising.dualComfortCapable ? ["mattress", "dual_comfort_mattress"] : ["mattress"],
+      adjustable_base: ["adjustable_base"],
+      bedding: ["bedding", "accessory"],
+      furniture: ["accessory"],
+    }[verified.category] : null;
     const classification = configured && (!configured.shopifyProductGid ||
-      configured.shopifyProductGid === merchandise.product?.id) ? configured : null;
+      configured.shopifyProductGid === merchandise.product?.id) ? configured : categories ? {
+      handle, canonicalProductId: verified.productGid, categories, classificationVersion: revision, source: "manifest",
+    } : null;
     return {
       lineId: line.id,
       quantity: Number(line.quantity || 0),

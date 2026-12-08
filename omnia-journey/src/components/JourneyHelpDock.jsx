@@ -36,6 +36,7 @@ export default function JourneyHelpDock({ children, restTest, compact = false })
   const podId = restTest?.podId;
   const savedPod = Boolean(journey?.podFeedback?.[podId]?.completedAt);
   const questions = journeyAskPrompts({ surface, ...restTest, savedPod, journey });
+  const nudgeAllowed = journey?.engagement?.idleNudgeAllowed !== false;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState([]);
@@ -48,7 +49,7 @@ export default function JourneyHelpDock({ children, restTest, compact = false })
   const { ready: nudge, acknowledge } = useJourneyAskNudge({
     scope: scope + ":" + resetEpoch,
     visitKey: visitKey === "guest" ? visitKey + ":" + resetEpoch : visitKey,
-    enabled: Boolean(questions.length && !guarded && online),
+    enabled: Boolean(questions.length && !guarded && online && nudgeAllowed),
     hasVisit: Boolean(journey),
     composing: open,
     muted,

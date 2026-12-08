@@ -4,6 +4,7 @@ const { assessRestTestEvidence } = require("./restTestEvidence");
 const { resolveShowroomPodContext } = require("./showroomManifest");
 const { productFor } = require("../shared/merchandising.mjs");
 const { normalizeComfortChoice } = require("../shared/sessionGuidance.mjs");
+const { buildAssistanceRequest } = require("./showroomEngagement");
 
 const ACTIVE_JOURNEY_VERSION = "1.2.0";
 const ACTIVE_JOURNEY_TTL_MINUTES = 240;
@@ -15,6 +16,7 @@ const CLIENT_EVENT_TYPES = new Set([
   "journey_surface_changed", "rest_test_feedback", "product_selected",
   "product_rejected", "configuration_changed", "cart_linked", "checkout_handoff",
   "preference_retained", "desired_direction_changed", "product_save_changed",
+  "human_assistance_requested",
 ]);
 const TRUSTED_EVENT_TYPES = new Set([
   ...CLIENT_EVENT_TYPES, "assessment_completed", "ask_state_committed",
@@ -199,6 +201,7 @@ function eventTouchedFields(event = {}) {
     case "desired_direction_changed": return [`desiredDirection.${clean(p.key) || "unknown"}`];
     case "cart_linked": return ["cartReference", "journeyStage"];
     case "checkout_handoff": return ["cartReference", "journeyStage"];
+    case "human_assistance_requested": return ["assistanceRequest"];
     case "ask_state_committed": return Object.keys(p).filter((key) => ASK_JOURNEY_FIELDS.includes(key));
     case "journey_completed": return ["visitStatus", "journeyStage"];
     default: return [];
@@ -394,6 +397,8 @@ function applyEvent(current, rawEvent, { expectedRevision, trusted = false, allo
       }
     }
     next.journeyStage = clean(p.journeyStage) || next.journeyStage;
+  } else if (event.type === "human_assistance_requested") {
+    next.assistanceRequest = buildAssistanceRequest(next, p, timestamp);
   } else if (event.type === "journey_completed") {
     next.visitStatus = "completed";
     next.journeyStage = "completed";
