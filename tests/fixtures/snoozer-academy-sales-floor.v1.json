@@ -1,0 +1,26 @@
+{
+  "id": "research-to-price-surprise",
+  "source": "Anonymized owner account of a showroom sale",
+  "turns": [
+    {
+      "id": "researched-shopper",
+      "message": "We looked up Pod 5 online before coming in. Quick answer first: if I buy the mattress, is the adjustable base in the picture included? I like a firmer feel and my partner likes to sink in a little."
+    },
+    {
+      "id": "teach-the-rest-test",
+      "message": "We haven't tried it yet. How should we feel the mattress first, and what should we pay attention to when you show us Zero Gravity?"
+    },
+    {
+      "id": "price-surprise",
+      "message": "We tried Pod 5. I liked how the firmer side held me up. My partner liked sinking in a bit, and we both liked being able to raise our own side. I didn't expect the base to cost extra. What's the mattress price, the base price, and the total for Pod 5? Just give me the quote."
+    },
+    {
+      "id": "weigh-the-value",
+      "message": "Given the price difference, help us decide. Does wanting different firmnesses mean we need to pay for separate movement too?"
+    },
+    {
+      "id": "decline-the-base",
+      "message": "We won't use the movement at home. Skip the base. Please quote only the 12-inch Memory Foam Mattress in Queen. We're still deciding."
+    }
+  ]
+}

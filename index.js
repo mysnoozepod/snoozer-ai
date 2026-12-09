@@ -23,6 +23,8 @@
 require("dotenv").config();
 
 const crypto = require("crypto");
+const { addAbortSignal } = require("node:stream");
+const { synthesizeHudVoice } = require("./services/hudVoiceSynthesis");
 const fs = require("fs");
 const path = require("path");
 const releaseFile = path.join(__dirname, "build-release.json");
@@ -1122,6 +1124,7 @@ async function synthesizePollyAudio({
   voiceId = "Ruth",
   engine = "generative",
   format = "mp3",
+  signal,
 }) {
   if (!polly || !SynthesizeSpeechCommand) {
     throw new Error("Polly client is not available in this runtime.");
@@ -1148,7 +1151,10 @@ async function synthesizePollyAudio({
     VoiceId: String(voiceId || "Ruth"),
   });
 
-  const out = await polly.send(cmd);
+  const out = await polly.send(cmd, signal ? { abortSignal: signal } : undefined);
+  if (signal && typeof out?.AudioStream?.destroy === "function") {
+    addAbortSignal(signal, out.AudioStream);
+  }
   const audioBuffer = await streamToBuffer(out?.AudioStream);
 
   if (!audioBuffer || !audioBuffer.length) {
@@ -3195,11 +3201,12 @@ async function handle(event = {}) {
   if (method === "POST" && routePath === "/hud/tts") {
     const body = safeJsonBody(event);
 
+    const startedAt = Date.now();
     try {
       const text = typeof body?.text === "string" ? body.text : "";
       const ssml = typeof body?.ssml === "string" ? body.ssml : "";
       const voiceId = body?.voiceId || "Ruth";
-      const engine = body?.engine || "generative";
+      const engine = normalizePollyEngine(body?.engine || "generative");
       const format = body?.format || "mp3";
 
       if (!text && !ssml) {
@@ -3209,33 +3216,23 @@ async function handle(event = {}) {
         });
       }
 
-      const voiceStep = await measureStep("hud_tts", () =>
-        withTimeout(
-          synthesizePollyAudio({
-            text,
-            ssml,
-            voiceId,
-            engine,
-            format,
-          }),
-          POLLY_TIMEOUT_MS,
-          "POLLY_TIMEOUT",
-          `HUD TTS exceeded ${POLLY_TIMEOUT_MS}ms`
-        )
-      );
-
-      if (!voiceStep.ok) throw voiceStep.error;
-
-      const out = voiceStep.value;
+      const out = await synthesizeHudVoice({ text, ssml, voiceId, engine, format }, {
+        synthesize: synthesizePollyAudio,
+        timeoutMs: POLLY_TIMEOUT_MS,
+      });
+      const pollyMs = Date.now() - startedAt;
 
       log("hud.tts", "ok", {
         traceId,
         voiceId: out.voiceId,
+        requestedEngine: engine,
         engine: out.engine,
+        fallbackUsed: out.fallbackUsed,
+        fallbackReason: out.fallbackReason || null,
         format: out.format,
         requestCharacters: out.requestCharacters,
-        pollyMs: voiceStep.ms,
-        totalMs: voiceStep.ms,
+        pollyMs,
+        totalMs: pollyMs,
       });
 
       return response(event, 200, {
@@ -3245,12 +3242,13 @@ async function handle(event = {}) {
         voiceId: out.voiceId,
         engine: out.engine,
         format: out.format,
+        fallbackUsed: out.fallbackUsed,
       });
     } catch (e) {
       log("hud.tts.error", e.message, {
         traceId,
         timeoutMs: isTimeoutError(e) ? POLLY_TIMEOUT_MS : null,
-        totalMs: 0,
+        totalMs: Date.now() - startedAt,
       });
 
       return response(event, 500, {

@@ -12,6 +12,9 @@ const { handleActiveJourneyRoutes } = require("../../../routes/activeJourneyRout
 const { resolveRecommendation } = require("../../../services/recommendationResolver");
 const { loadShowroomManifest } = require("../../../services/showroomManifest");
 const { getShowroomCommerceCatalog } = require("../../../services/showroomCommerceCatalog");
+const { runSnoozerConversationCore } = require("../../../services/askSnoozerModelCore");
+const { applyConversationState } = require("../../../services/askSnoozerConversationState");
+const { callOpenAIResponses } = require("../../../services/openaiModelRuntime");
 const questions = JSON.parse(await readFile(new URL("../../../s3 files/snoozerassetsprod/sleep_assessment.json", import.meta.url), "utf8"));
 const manifest = loadShowroomManifest();
 
@@ -19,6 +22,27 @@ export const sampleCode = "246810";
 export const welcomeToken = "A".repeat(43);
 const money = (amount) => ({ amount: String(amount), currencyCode: "USD" });
 const samplePrices = { mattress: 1199, base: 749, pillow: 119, bedding: 129 };
+const liveCatalogUrl = "https://u6zcsiqgj0.execute-api.us-east-1.amazonaws.com/prod/shopify/showroom/catalog";
+let liveCatalog;
+
+async function loadLiveProducts() {
+  if (!liveCatalog || Date.now() - liveCatalog.requestedAt > 300_000) {
+    liveCatalog = {
+      requestedAt: Date.now(),
+      products: fetch(liveCatalogUrl, {
+        method: "POST", headers: { "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(10000),
+      }).then(async (response) => {
+        const result = response.ok ? await response.json() : null;
+        if (!Array.isArray(result?.catalog?.products)) throw new Error("Live catalog unavailable");
+        return result.catalog.products;
+      }).catch((error) => {
+        liveCatalog = null;
+        throw error;
+      }),
+    };
+  }
+  return liveCatalog.products;
+}
 
 const products = merchandising.products.map((product) => ({
   id: product.productGid,
@@ -51,7 +75,7 @@ function sampleAssessment() {
   };
 }
 
-export function makeFixture(visitId, origin) {
+export function makeFixture(visitId, origin, { liveAsk = false } = {}) {
   const row = new Map();
   const identity = { profileId: "review-" + visitId, shopperId: sampleCode, snoozeCode: sampleCode, sessionId: visitId, threadId: visitId };
   const journeyService = createActiveJourneyService({
@@ -67,6 +91,8 @@ export function makeFixture(visitId, origin) {
   let lines = [];
   let answers = null;
   let snapshot = null;
+  let conversationState;
+  const history = [];
   const discounts = new Map();
   const rewardOffer = { id: "review-mattress-reward", label: "sample $25 reward", unlocked: true, status: "unlocked", cartRedemptionAvailable: true };
   const sampleRewardCode = "REVIEW-REWARD";
@@ -231,6 +257,40 @@ export function makeFixture(visitId, origin) {
     }
     if (path === "/ask-snoozer" && ownsVisit(body)) {
       const { journey } = await resolve("ask_snoozer");
+      if (liveAsk && typeof body.message === "string" && body.message.trim()) {
+        const message = body.message.trim().slice(0, 1800);
+        const context = { activeJourney: journey, snoozerConversationState: conversationState };
+        const requestId = "walkthrough-" + randomUUID();
+        const answer = await runSnoozerConversationCore({
+          requestId,
+          message, history, context,
+          shopify: {
+            fetchProductsByHandles: async ({ handles }) => ({
+              items: (await loadLiveProducts()).filter(({ handle }) => handles.includes(handle)),
+            }),
+          },
+          runtime: (request) => callOpenAIResponses({ ...request, serviceTier: "ultrafast" }),
+        });
+        const { coreVersion, modelRounds, tools, totalMs, retrievalWallMs, fallbackReason } = answer.telemetry;
+        console.info(JSON.stringify({
+          event: "walkthrough.ask.completed", requestId, coreVersion, modelRounds, totalMs, retrievalWallMs,
+          fallbackReason: fallbackReason ? fallbackReason.split(":")[0] : null,
+          tools: tools.map(({ name, evidenceStatus, latencyMs, prepared, afterModelCall }) =>
+            ({ name, evidenceStatus, latencyMs, prepared, afterModelCall })),
+        }));
+        if (answer.ok) {
+          ({ snoozerConversationState: conversationState } = applyConversationState({ context, response: answer, quote: answer.quote, message }));
+          history.push({ role: "user", content: message }, { role: "assistant", content: answer.reply });
+          if (history.length > 6) history.splice(0, history.length - 6);
+        }
+        return success({
+          ok: answer.ok, status: answer.status, reply: { role: "assistant", content: answer.reply },
+          conversationId: "review-" + visitId, activeJourney: journey,
+          chips: answer.chips, products: answer.products, actions: answer.actions,
+          voice: { speak: answer.ok, speech: answer.speech },
+          metadata: { metrics: { totalMs: answer.telemetry.totalMs } },
+        });
+      }
       const tests = confirmedPodTests(journey);
       const facts = tests.slice(0, 2).map((test) => {
         const ratings = Object.entries({ comfort: "comfort", pressureRelief: "pressure relief" })

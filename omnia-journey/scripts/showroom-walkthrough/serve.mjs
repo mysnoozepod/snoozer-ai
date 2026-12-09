@@ -4,9 +4,12 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { makeFixture } from "./fixture.mjs";
 
-const port = 4317;
+const liveAsk = process.argv.includes("--live-ask");
+const port = liveAsk ? 4327 : 4317;
 const origin = "http://127.0.0.1:" + port;
 const root = fileURLToPath(new URL("../../", import.meta.url));
+// Tailwind resolves its configuration and content relative to the working directory.
+process.chdir(root);
 const shell = await readFile(new URL("./shell.html", import.meta.url), "utf8");
 const controls = await readFile(new URL("./controls.js", import.meta.url), "utf8");
 const fixtures = new Map();
@@ -32,6 +35,16 @@ const server = await createServer({
           'window.__SNOOZER_API_BASE__ = location.origin + "/fixture/" + (visit || "missing") + "/dev";',
           'if (station) localStorage.setItem("snooze.station-id.v1", station);',
           'if (sessionStorage.getItem("snooze.hudMuted") === null) sessionStorage.setItem("snooze.hudMuted", "1");',
+          ...(liveAsk ? [
+            'const fetchForReview = window.fetch.bind(window);',
+            'window.fetch = (url, options) => {',
+            '  if (window.parent !== window && typeof url === "string" && url.endsWith("/ask-snoozer/quality-event")) {',
+            '    const timing = JSON.parse(options.body);',
+            '    if (timing.phase === "display") window.parent.postMessage({ askReviewMs: timing.requestToDisplayMs }, location.origin);',
+            '  }',
+            '  return fetchForReview(url, options);',
+            '};',
+          ] : []),
         ].join("\n"),
         }],
       }),
@@ -48,7 +61,9 @@ const server = await createServer({
           res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
           res.end(body);
         };
-        if (pathname === "/walkthrough" || pathname === "/walkthrough/") return send(200, "text/html; charset=utf-8", shell);
+        if (pathname === "/walkthrough" || pathname === "/walkthrough/") {
+          return send(200, "text/html; charset=utf-8", liveAsk ? shell.replace('<html lang="en">', '<html lang="en" data-live-ask>') : shell);
+        }
         if (pathname === "/walkthrough-controls.js") return send(200, "text/javascript; charset=utf-8", controls);
         if (pathname === "/walkthrough-payment") {
           return send(200, "text/html; charset=utf-8", '<!doctype html><html lang="en"><meta charset="utf-8"><title>Simulated checkout</title><body style="font:18px system-ui;background:#fcf9f4;color:#15264b;max-width:42rem;margin:15vh auto;padding:2rem"><h1>Ready for Shopify checkout</h1><p>The reviewed cart reached the payment handoff. This walkthrough uses a local payment screen and sample prices.</p><a href="/cart">Return to cart</a></body></html>');
@@ -57,8 +72,9 @@ const server = await createServer({
         const match = pathname.match(/^\/fixture\/([0-9a-f-]{36})\/dev(\/.*)$/);
         if (!match) return send(404, "application/json", JSON.stringify({ message: "Open the showroom walkthrough to start a test visit." }));
         const [, visitId, endpoint] = match;
-        if (endpoint === "/hud/tts" && (req.method !== "POST" || req.headers.origin !== origin)) {
-          return send(403, "application/json", '{"message":"Narration is only available from the local walkthrough."}');
+        if ((endpoint === "/hud/tts" || (liveAsk && endpoint === "/ask-snoozer")) &&
+            (req.method !== "POST" || req.headers.origin !== origin)) {
+          return send(403, "application/json", '{"message":"Open the local walkthrough to use this feature."}');
         }
         try {
           let input = "";
@@ -68,7 +84,7 @@ const server = await createServer({
           }
           if (!fixtures.has(visitId)) {
             if (fixtures.size >= 24) fixtures.delete(fixtures.keys().next().value);
-            fixtures.set(visitId, makeFixture(visitId, origin));
+            fixtures.set(visitId, makeFixture(visitId, origin, { liveAsk }));
           }
           const request = input ? JSON.parse(input) : {};
           const { status, data } = await fixtures.get(visitId)(endpoint, request, req.method);

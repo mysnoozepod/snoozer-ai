@@ -348,6 +348,7 @@ async function callOpenAIResponses({
   maxOutputTokens = 2200,
   timeoutMs = AXIOS_TIMEOUT_MS,
   reasoningEffort = FINAL_REASONING_EFFORT,
+  serviceTier = null,
   parallelToolCalls = true,
   store = false,
   deadlineAt = null,
@@ -372,12 +373,14 @@ async function callOpenAIResponses({
     parallel_tool_calls: Boolean(parallelToolCalls),
   };
   if (Array.isArray(tools) && tools.length) payload.tools = tools;
+  if (serviceTier) payload.service_tier = serviceTier;
   if (text && typeof text === "object") payload.text = text;
   if (!store && supportsReasoning(model)) payload.include = ["reasoning.encrypted_content"];
   logEvent("openai.responses.start", {
     reqId,
     model,
     reasoningEffort,
+    ...(serviceTier ? { requestedServiceTier: serviceTier } : {}),
     timeoutMs,
     inputItemCount: Array.isArray(payload.input) ? payload.input.length : 1,
     toolCount: Array.isArray(payload.tools) ? payload.tools.length : 0,
@@ -432,6 +435,7 @@ async function callOpenAIResponses({
         reqId,
         attempt,
         model: data.model || model,
+        ...(data.service_tier ? { serviceTier: data.service_tier } : {}),
         responseId: data.id || null,
         modelRequestId: response.headers?.["x-request-id"] || response.headers?.["openai-request-id"] || null,
         elapsedMs: Date.now() - attemptStartedAt,

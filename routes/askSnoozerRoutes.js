@@ -735,6 +735,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         reasoningEffort: coreTelemetry.reasoningEffort || conversationCoreConfig?.reasoningEffort || null,
         modelCallCount: Number(coreTelemetry.modelCallCount || 0),
         modelMs: Number(coreTelemetry.modelMs || 0),
+        modelRounds: coreTelemetry.modelRounds || [],
         toolRounds: Number(coreTelemetry.toolRounds || 0),
         toolCallCount: Number(coreTelemetry.toolCallCount || 0),
         toolProposalCount: Number(coreTelemetry.toolProposalCount || coreTelemetry.toolCallCount || 0),
@@ -889,6 +890,16 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
           startedAtMs: startedAt,
           debug,
         });
+        if (mode === "ask_snoozer_page" && !websiteAssessment &&
+            coreResult?.ok && !coreResult?.fallback?.used && coreResult.speech) {
+          normalized.voice = {
+            speak: true,
+            speech: coreResult.speech,
+            engine: "neural",
+            ttsEndpoint: "/hud/tts",
+            audioUrl: null,
+          };
+        }
         logContractResponse(normalized);
         if (wantHud) {
           const hud = await buildHudFromAny(normalized, {

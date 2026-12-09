@@ -63,6 +63,10 @@ function normalizeScriptKey(value) {
   return String(value || "").trim().toLowerCase();
 }
 
+function hudAudioEngine(job) {
+  return String(job?.metadata?.ttsEngine || job?.engine || "generative").trim().toLowerCase();
+}
+
 function getHudAudioTimeoutMs(job) {
   const speechLength = String(job?.speech || job?.captions || "").trim().length;
   const actionType = normalizeActionType(job?.metadata?.actionType);
@@ -185,7 +189,7 @@ async function buildCacheKey(job) {
       text: String(job?.speech || "").trim(),
       voiceStyle: String(job?.voiceStyle || "default").trim().toLowerCase(),
       voiceId: String(job?.voiceId || "Ruth").trim(),
-      engine: String(job?.engine || "generative").trim().toLowerCase(),
+      engine: hudAudioEngine(job),
       format: String(job?.format || "mp3").trim().toLowerCase(),
     })
   );
@@ -213,7 +217,7 @@ async function fetchAndDecodeHudAudio(job) {
         captions: job.captions,
         style: job.voiceStyle || "default",
         voiceId: job.voiceId || "Ruth",
-        engine: job.engine || "generative",
+        engine: hudAudioEngine(job),
         format: job.format || "mp3",
       }),
       signal: controller.signal,

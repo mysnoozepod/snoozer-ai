@@ -108,7 +108,7 @@ const comparePrompt = buildComparePrompt(normalized, [
 check(comparePrompt === "Compare 14 Hybrid with 12-inch All Foam Mattress", "Compare uses shopper-facing product names");
 check(!comparePrompt.includes("14-hybrid") && !comparePrompt.includes("12-all-foam-mattress"), "Compare does not expose product handles");
 check(page.includes("sendMessage(buildComparePrompt(selected, siblings)"), "product-card comparisons send distinct shopper-facing questions for accurate telemetry");
-check(page.includes('addLinesToAuthoritativeCart({ lines: action.payload.lines, sourcePage: "ask-snoozer" })'), "complete setup actions use one authoritative multi-line cart mutation");
+check(page.includes('addLinesToAuthoritativeCart({ lines, sourcePage: "ask-snoozer", idempotencyKey: cartActionKeys.current.get(actionId) })'), "complete setup actions use one idempotent authoritative multi-line cart mutation");
 check(cartItemCount([{ quantity: 2 }, { quantity: 1 }]) === 3, "cart count sums authoritative quantities");
 
 console.log(`Ask Snoozer station frontend tests passed (${checks} checks).`);

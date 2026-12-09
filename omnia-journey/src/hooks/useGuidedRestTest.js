@@ -121,7 +121,7 @@ export function useGuidedRestTest({
   const stageSpeech = stage.id === "back_flat" && state.returningToFlat
     ? "Use the handheld remote to bring the bed back to flat. Then settle onto your back."
     : stage.id === "side_flat" && String(sleepPosition).toLowerCase() === "side"
-      ? "Turn onto your side, the way you usually sleep. Give your shoulder and hip a moment to settle, and notice any pressure."
+      ? "Turn onto your side the way you usually sleep. Does your shoulder have room to settle in, or does the bed feel like it's pushing back? Check how your hip feels, too."
       : stage.speech;
   const requiresPositionConfirmation = requiresRestTestPositionConfirmation(state);
   const duration = useMemo(() => getRestTestDuration(state.durationId), [state.durationId]);

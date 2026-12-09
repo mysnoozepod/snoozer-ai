@@ -451,6 +451,18 @@ function testClaimSourceAndJourneyProjectionIntegrity() {
   });
   assert.equal(commerceSource.valid, true, JSON.stringify(commerceSource.errors));
 
+  const displayClaim = {
+    kind: "showroom_display", value: "Pod 2 displays a King mattress.",
+    sourceTool: "showroom_manifest", sourceKey: "pod-2",
+  };
+  const validateDisplay = (claim) => validateConversationResponse(finalResponse({
+    reply: claim.value, productHandles: [], preferences: [], decisions: [], claims: [claim],
+    references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+  }), { manifest, showroomDisplayIds: ["pod-2"] });
+  assert.equal(validateDisplay(displayClaim).valid, true);
+  assert(validateDisplay({ ...displayClaim, sourceKey: "pod-9" }).errors.includes("claim_source_invalid:showroom_display"));
+  assert(validateDisplay({ ...displayClaim, kind: "commerce" }).errors.includes("claim_source_missing:commerce"));
+
   const priorContext = {
     askSnoozerWorkingMemory: {
       activeDeal: {
@@ -874,6 +886,40 @@ async function testPreparedExactConfigurationUsesOneModelCall() {
   assert.deepEqual(result.actions, []);
 }
 
+async function testPreparedPolicyUsesOneModelCall() {
+  const message = "How long does delivery take after I place an order?";
+  const result = await runSnoozerConversationCore({
+    message, env: ENV, context: {}, shopify,
+    toolOverrides: {
+      ...toolOverrides,
+      resolvePolicyTruth: async ({ topic, query }) => {
+        assert.equal(topic, "delivery");
+        assert.equal(query, message);
+        return { known: true, topic, sourceKey: "delivery-policy", terms: ["3 to 7 business days"] };
+      },
+    },
+    runtime: async ({ input }) => {
+      const { preparedEvidence } = JSON.parse(input[0].content);
+      assert.equal(preparedEvidence[0].tool, "get_policy");
+      assert.equal(preparedEvidence[0].data.known, true);
+      return {
+        text: finalResponse({
+          reply: "Standard delivery typically takes 3 to 7 business days.",
+          productHandles: [], preferences: [], decisions: [],
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+          claims: [{ kind: "policy", value: "3 to 7 business days", sourceTool: "get_policy", sourceKey: "delivery-policy" }],
+        }),
+        output: [], functionCalls: [],
+      };
+    },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.telemetry));
+  assert.equal(result.telemetry.modelRounds.length, 1);
+  assert.equal(result.telemetry.tools[0].prepared, true);
+  assert.equal(result.telemetry.tools[0].afterModelCall, null);
+  assert.equal(result.telemetry.toolRounds, 0);
+}
+
 async function testPreparedMattressOnlyQuoteOffersVerifiedCartAction() {
   let calls = 0;
   const handle = "12-dual-comfort-hybrid";
@@ -1061,6 +1107,7 @@ async function main() {
   await testOperatingContractAndSessionGuidanceFastPath();
   await testFactsCardHydrationFormattingAndRepeatSuppression();
   await testPreparedExactConfigurationUsesOneModelCall();
+  await testPreparedPolicyUsesOneModelCall();
   await testPreparedMattressOnlyQuoteOffersVerifiedCartAction();
   await testRequestScopedEvidenceReuseAndParallelTelemetry();
   await testTypedEvidenceAndAbortAwareDeadline();

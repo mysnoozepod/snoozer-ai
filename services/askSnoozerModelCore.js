@@ -10,7 +10,7 @@ const { compactConversationState, existingReferenceHandles, normalizedConversati
 const { buildCartAction } = require("./askSnoozerConfigurationQuote");
 const historicalShowroom = require("../data/showroom-manifest.v1.json");
 const { sessionGuidance, confirmedPodTests, savedComfortSelection } = require("../shared/sessionGuidance.mjs");
-const { productFor } = require("../shared/merchandising.mjs");
+const { configurationSize, productFor, setupGeometry } = require("../shared/merchandising.mjs");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
 const { readShopperSelection } = require("./activeJourney");
 const { clarifiableRestTest, compareRecordedTests, isSimpleRestTestNextStep, restTestDecisionEvidence,
@@ -24,7 +24,7 @@ const {
   websiteNavigationActions,
 } = require("./askSnoozerWebsiteAssessment");
 
-const CONVERSATION_CORE_VERSION = "conversation-core.v1.4";
+const CONVERSATION_CORE_VERSION = "conversation-core.v1.5";
 const EXPECTED_MODEL = "gpt-6.1-sol";
 const RESPONSE_RESERVE_MS = 2500;
 let modelCircuit = { failures: 0, openedAt: 0 };
@@ -115,6 +115,7 @@ function getConversationCoreConfig(env = process.env) {
     mode: clean(env.ASK_SNOOZER_CONVERSATION_CORE_MODE || encodedMode).toLowerCase(),
     model: clean(env.ASK_SNOOZER_CONVERSATION_CORE_MODEL || env.OPENAI_FINAL_MODEL || FINAL_MODEL),
     reasoningEffort: clean(env.ASK_SNOOZER_CONVERSATION_CORE_REASONING_EFFORT || env.OPENAI_FINAL_REASONING_EFFORT || FINAL_REASONING_EFFORT || "low"),
+    serviceTier: clean(env.ASK_SNOOZER_CONVERSATION_CORE_SERVICE_TIER) === "ultrafast" ? "ultrafast" : null,
     maxToolRounds: boundedInt(env.ASK_SNOOZER_CONVERSATION_CORE_MAX_TOOL_ROUNDS, 3, 0, 3),
     maxToolCalls: boundedInt(env.ASK_SNOOZER_CONVERSATION_CORE_MAX_TOOL_CALLS, 6, 1, 10),
     totalTimeoutMs: boundedInt(
@@ -326,6 +327,10 @@ function buildCoreInstructions(websiteAssessment) {
       "First listen, understand, clarify only material ambiguity, verify consequential facts, and evaluate the confirmed journey evidence. Recommend one useful next step, confirm consequential decisions, act through validated proposals, and remember only evidence-backed decisions. Do not narrate the cycle.",
       "Compare podTests by pod and configuration even when both tests share a mattress handle. Use mentionedDisplays for the confirmed showroom setup of any pod the shopper names. If comparing pods, connect the exact displays with their recorded scores when available. Do not assume a missing rating or a change in firmness. Saved comfortLeft and comfortRight are shopper preferences, not a verified fulfillment or a completed order.",
       "Guide one useful next step at a time. Use journey stage, current surface, current goal, active configuration, and Rest Test feedback to keep the shopper oriented instead of restarting the interview.",
+      "When coaching a test, tell shoppers what to notice directly. Ask at most one focused follow-up question when it helps them take the next step.",
+      "When shoppers arrive with a model in mind, build on what they have already researched. Give a direct answer to a direct question, then invite each sleeper's perspective when their preferences differ. Keep each person's words and priorities attached to the right sleeper.",
+      "Teach shoppers what to notice using their own language, such as how far they sink in, whether their shoulder has room, or whether their lower back feels held up. To find their starting feel, compare on the back, then on the side, then on the back again with the bed flat. Once they know how the mattress feels on its own, use the motion demo to compare what changes when the head rises first and the legs rise next. Adapt to steps already completed.",
+      "Clear up what's included as soon as a shopper raises it, including when a photo shows the mattress and base together. Use the verified scope of the exact price or quote. If a separate component raises the total, acknowledge the surprise, itemize the verified pieces and subtotal, and connect each option to what the shopper actually liked or needed. Verified separate mattress feels and independent head movement answer different needs. If the shopper has tried movement, ask one practical question about whether they would use it at home. If they decline the base, move on to the eligible mattress-only option or quote.",
       "For Rest Test guidance, use decisionSupport to connect recorded strengths and concerns to the shopper's sleep position and stated pressure areas. Treat ratings as the shopper's experience. Keep a favorite, a saved product and an explicit selection distinct.",
       "Observations and scores describe the shopper's experience. Neither implies a rejection, favorite, acceptance, or purchase. For a strong test, use the tested mattress as the benchmark and suggest a step that builds on those ratings. For mixed ratings, preserve what worked and focus the next comparison on what did not.",
       "Use journey.currentPod as the verified last pod opened and its display mattress mapping. journey.restTest describes the latest mattress tested, and priorRestTests are earlier mattress feedback. Do not ask which pod or mattress is current if the verified mapping already answers it. Do not claim physical location from an opened screen.",
@@ -338,7 +343,7 @@ function buildCoreInstructions(websiteAssessment) {
     ]),
     "Use conversationState to resolve grounded references such as those two, the first one, the other mattress, the cheaper option, and that setup.",
     "When recommendations are requested and candidates do not exist, call discover_products using the appropriate productCategory. Rank only mattresses for suitability. Missing handles require discovery.",
-    "Use verified currentPod size, geometry, firmness labels and branded base to describe a physical test. Pod 5 is a display with unverified exact components; do not promise its price or cartability. Pod 6 is mattress only.",
+    "Use verified currentPod size, geometry, firmness labels and branded base to describe a physical test. Pod 6 is mattress only.",
     "Separate comfort feel and base movement. Split Head requires the Split Head Motion Base. Standard and Split King use the Essentials or Premium families subject to exact verified options. Head tilt is separate from head elevation. Use branded names and check live commerce before quoting.",
     "Use a modular Dual Comfort label to explain verified separate feel choices. Specific interchangeable parts, coil or foam layers, material performance, and vendor fulfillment require explicit evidence in the current fact tool. A product name or a modular label alone does not verify those details.",
     "discover_products already returns approved candidates, verified product facts when available, and live commerce cards for the requested size. Do not repeat those reads unless a required fact is actually missing.",
@@ -356,7 +361,7 @@ function buildCoreInstructions(websiteAssessment) {
     "Use showroomDisplays for pod facts on any surface. A Pod 5 component_quote is a verified subtotal for two Twin XL mattresses and two Twin XL Premium Motion bases. Explain that firmness fulfillment still needs verification before placing an order. Never call it cart-ready. Use the verified_bundle_subtotal monetary claim for this component subtotal.",
     "Use journey.savedProducts and savedPodSetup for explicit saves. Use journey.selectedProduct for an explicit mattress selection. Favorites are recorded with the tests. An activeConfiguration under consideration, a quote, or a sessionRecommendation is not a selection. Use get_cart for owned Shopify cart contents. Never say you saved a product or changed checkout unless a trusted result confirms it.",
     "For sheets and protectors, use get_live_commerce with the exact mattress size and split geometry. Its fittedBedding result verifies matching options even when several colors fit. Only list available matching options. Use no_verified_fit or unverified as reported. Frame this as verified sizing. Do not give an exact bedding price unless the specific variant price can be grounded.",
-    "A prepared quote_configuration result is authoritative for that exact mattress, base, size, motion, compatibility, line prices, and subtotal; do not request the same quote again. If it is incompatible, explain its verified reason without naming a replacement product unless separate prepared evidence grounds that replacement.",
+    "A prepared quote_configuration result is authoritative for that exact mattress, base, size, motion, compatibility, line prices, and subtotal; do not request the same quote again. For a multi-unit quote, show each quantity and its verified unit price, then the verified subtotal. If it is incompatible, explain its verified reason without naming a replacement product unless separate prepared evidence grounds that replacement.",
     "If prepared get_product_facts evidence lists a handle in missingHandles, its optional curated product document is unavailable. Do not repeat the same facts call; use other verified evidence and state the limitation when relevant.",
     "Never invent a product, handle, fact, price, variant, availability state, policy, assessment, recommendation, quote, or commitment.",
     "Live commerce tool results control price, variants, availability, cart, and checkout. Curated facts control product attributes. Missing facts remain unknown.",
@@ -373,7 +378,8 @@ function buildCoreInstructions(websiteAssessment) {
     "If a source fails, state the exact shopper-facing limitation. Clarify only genuine ambiguity.",
     "Keep the shopper-facing reply concise, normally no more than 120 words, while still answering every part of the request.",
     "Return the strict structured response. The server derives speech, captions, and HUD delivery fields. Product handles must come from tool results or the supplied reference ledger.",
-    "Every non-general claim must cite the successful source tool and source key.",
+    "Every non-general claim must cite its source. For a physical pod's displayed mattress, base, size, or firmness labels, use kind showroom_display, sourceTool showroom_manifest, and the exact podId from showroomDisplays. That source covers the physical display only. Product design, prices, availability, fulfillment, and purchase compatibility still require their respective tools.",
+    "If prepared policy evidence addresses the shopper's question, use it directly. If the policy fact is unknown, state the limitation without repeating the same policy read.",
     "For every dollar amount in reply, add a monetaryClaims entry. Classify verified_product_price, verified_starting_at_price, verified_exact_variant_price, verified_bundle_subtotal, shopper_budget, hypothetical_spending_example, suggested_budget_threshold, or unverified_product_price exactly.",
     "Verified commerce money requires its authoritative tool and source key. Shopper budgets and hypothetical amounts require an exact shopperEvidence phrase from the current message. Suggested budget thresholds require no product handle or source tool and must be phrased explicitly as a budget question or spending threshold, never as a product price.",
     "Never relabel an unsupported product price as a budget or hypothetical amount. If commerce is unavailable, omit the amount and state that live pricing could not be verified.",
@@ -583,15 +589,20 @@ function validatedActions(response, toolResults, message = "") {
 }
 
 function aggregateUsage(calls = []) {
-  const tokens = calls.reduce((acc, call) => ({
-    prompt: acc.prompt + Number(call?.tokens?.prompt || 0),
-    cached: acc.cached + Number(call?.tokens?.cached || 0),
-    completion: acc.completion + Number(call?.tokens?.completion || 0),
-    reasoning: acc.reasoning + Number(call?.tokens?.reasoning || 0),
-    total: acc.total + Number(call?.tokens?.total || 0),
-  }), { prompt: 0, cached: 0, completion: 0, reasoning: 0, total: 0 });
-  tokens.estimatedCostUsd = ((tokens.prompt - Math.min(tokens.prompt, tokens.cached)) * 2 + Math.min(tokens.prompt, tokens.cached) * 0.1 + tokens.completion * 10) / 1_000_000;
-  return tokens;
+  return calls.reduce((acc, call) => {
+    const prompt = Number(call?.tokens?.prompt || 0);
+    const cached = Math.min(prompt, Number(call?.tokens?.cached || 0));
+    const completion = Number(call?.tokens?.completion || 0);
+    const rateMultiplier = call.raw?.service_tier === "ultrafast" ? 6 : 1;
+    return {
+      prompt: acc.prompt + prompt,
+      cached: acc.cached + cached,
+      completion: acc.completion + completion,
+      reasoning: acc.reasoning + Number(call?.tokens?.reasoning || 0),
+      total: acc.total + Number(call?.tokens?.total || 0),
+      estimatedCostUsd: acc.estimatedCostUsd + ((prompt - cached) * 2 + cached * 0.1 + completion * 10) * rateMultiplier / 1_000_000,
+    };
+  }, { prompt: 0, cached: 0, completion: 0, reasoning: 0, total: 0, estimatedCostUsd: 0 });
 }
 
 function safeFallback({ reason, toolResults = [] } = {}) {
@@ -726,16 +737,22 @@ function mentionedApprovedHandles(message = "", manifest = {}) {
     .map((item) => item.handle));
 }
 
+function singleSizeInMessage(message) {
+  const sizes = unique(Array.from(clean(message).matchAll(/\b(split\s*head\s*(?:queen|king)|twin\s*xl|california\s*king|cal\s*king|split\s*king|twin|full(?!\s+(?:price|cost|total|setup|bundle|amount|package|quote|system|split)\b)|queen|king)\b/gi),
+    ([size]) => size.replace(/\s+/g, " ")));
+  return sizes.length === 1 ? sizes[0] : null;
+}
+
 function preparedSize(message = "", context = {}) {
+  const explicitSize = singleSizeInMessage(message);
+  if (explicitSize) return explicitSize;
   const state = compactConversationState(context);
   const configured = clean(
     context?.activeJourney?.activeConfiguration?.size ||
     context?.askSnoozerWorkingMemory?.activeDeal?.activeConfiguration?.size ||
     Object.values(state.preferences || {}).find((item) => item?.key === "size" && item?.status !== "removed")?.value
   );
-  if (configured) return configured;
-  const match = clean(message).match(/\b(twin\s*xl|california\s*king|cal\s*king|split\s*king|twin|full|queen|king)\b/i);
-  return match ? match[1].replace(/\s+/g, " ") : null;
+  return configured || null;
 }
 
 function preparedMotionKey(message = "", context = {}) {
@@ -753,10 +770,31 @@ function preparedMotionKey(message = "", context = {}) {
   return null;
 }
 
-function preparedConfiguration(message = "", context = {}, manifest = {}, handles = []) {
+function requestsMattressOnly(message = "") {
+  return /\b(?:mattress[- ]only|just (?:the )?mattress|only (?:the )?mattress|without (?:(?:the|a|an) )?(?:(?:motion|adjustable) )?base|skip (?:the )?(?:(?:motion|adjustable) )?base)\b/i.test(clean(message));
+}
+
+function explicitConfigurationQuote(message, handles, definitions) {
+  if (handles.length !== 2 || requestsMattressOnly(message) ||
+      !/\b(?:compatib\w*|work with|fits?|pair with|price|cost|quote|subtotal|how much)\b/i.test(message)) return null;
+  const mattressHandle = handles.find((handle) => definitions.get(handle)?.catalogType === "mattress");
+  const baseHandle = handles.find((handle) => definitions.get(handle)?.catalogType === "base");
+  const size = singleSizeInMessage(message);
+  if (!mattressHandle || !baseHandle || !size) return null;
+  const explicitMotion = preparedMotionKey(message);
+  const geometry = setupGeometry(configurationSize(size, explicitMotion || "none"));
+  const motionKey = { standard: "standard", split_head: "half_split", split_king: "full_split" }[geometry];
+  if (!motionKey || (explicitMotion && explicitMotion !== motionKey)) return null;
+  return { mattressHandle, baseHandle, size, motionKey };
+}
+
+function preparedConfiguration(message = "", context = {}, manifest = {}, handles = [], mentionedHandles = []) {
   const definitions = new Map((manifest?.products || []).map((item) => [clean(item?.handle).toLowerCase(), item]));
-  const mattressHandle = handles.find((handle) => definitions.get(handle)?.catalogType === "mattress") || null;
-  const baseHandle = handles.find((handle) => definitions.get(handle)?.catalogType === "base") || null;
+  const exact = explicitConfigurationQuote(message, mentionedHandles.filter((handle) => handles.includes(handle)), definitions);
+  if (exact) return exact;
+  const preferredHandles = [...mentionedHandles.filter((handle) => handles.includes(handle)), ...handles];
+  const mattressHandle = preferredHandles.find((handle) => definitions.get(handle)?.catalogType === "mattress") || null;
+  const baseHandle = preferredHandles.find((handle) => definitions.get(handle)?.catalogType === "base") || null;
   const size = preparedSize(message, context);
   const motionKey = preparedMotionKey(message, context);
   const deal = context?.askSnoozerWorkingMemory?.activeDeal || {};
@@ -765,14 +803,25 @@ function preparedConfiguration(message = "", context = {}, manifest = {}, handle
     deal?.activeConfiguration?.baseDecision ||
     deal?.baseDecision
   ).toLowerCase();
-  const mattressOnly = baseDecision === "mattress_only" ||
-    /\b(?:mattress[- ]only|just (?:the )?mattress|only (?:the )?mattress|without (?:(?:the|a|an) )?(?:(?:motion|adjustable) )?base|skip (?:the )?(?:(?:motion|adjustable) )?base)\b/i.test(clean(message));
+  const mattressOnly = baseDecision === "mattress_only" || requestsMattressOnly(message);
   if (mattressHandle && size && mattressOnly) {
     return { mattressHandle, baseHandle: null, size, motionKey: "none" };
   }
   return mattressHandle && baseHandle && size && motionKey
     ? { mattressHandle, baseHandle, size, motionKey }
     : null;
+}
+
+const POLICY_QUESTION_TERMS = {
+  delivery: /\b(?:delivery|deliver(?:ed)?|shipping|white glove)\b/i,
+  returns: /\b(?:returns|refunds?|sleep trial|trial period|return policy|exchange policy|(?:return|exchange) (?:it|the (?:bed|mattress|base)))\b/i,
+  warranty: /\b(?:warranty|warranties)\b/i,
+  financing: /\b(?:financing|payment plans?|monthly payments?|pay over time|apr)\b/i,
+};
+
+function preparedPolicyTopic(message) {
+  const topics = Object.keys(POLICY_QUESTION_TERMS).filter((topic) => POLICY_QUESTION_TERMS[topic].test(message));
+  return topics.length === 1 ? topics[0] : null;
 }
 
 function savedConfigurationReview(message, journey) {
@@ -1048,12 +1097,13 @@ async function runSnoozerConversationCore({
   const asksAboutDisplay = /\b(?:pod\s*-?\s*[1-6]|(?:am|are) (?:i|we) testing|this (?:pod|exact setup)|which (?:base|mattress) is installed|moved to)\b/i.test(message);
   const referencedPod = asksAboutDisplay && !websiteAssessment
     ? resolveShowroomPodContext(context?.activeJourney?.currentPod?.podId, manifest) : null;
-  const quoteDisplay = explicitPods.length === 1 ? explicitPods[0] : referencedPod;
+  const quoteDisplay = explicitPods.length === 1 ? explicitPods[0] : explicitPods.length === 0 ? referencedPod : null;
   const choiceReview = !websiteAssessment && /\b(?:sav(?:e|ed)|select(?:ed|ion)|chos[en]+|favorite|decid(?:e|ed))\b/i.test(message);
   const savedChoiceHandles = choiceReview ? savedProductHandles(context.activeJourney || {}) : [];
   const selectedChoice = choiceReview ? readShopperSelection(context.activeJourney || {}) : null;
   const savedReview = websiteAssessment ? null : savedConfigurationReview(message, context.activeJourney);
   const recalledTests = returningRecall ? confirmedPodTests(context.activeJourney).map(({ productHandle }) => productHandle) : [];
+  const mentionedHandles = mentionedApprovedHandles(message, manifest);
   const preparedHandles = websiteAssessment ? [] : unique([
     savedReview?.mattressHandle,
     savedReview?.baseHandle,
@@ -1064,23 +1114,23 @@ async function runSnoozerConversationCore({
     ...savedChoiceHandles.slice(-2),
     ...recalledTests,
     referencedPod || postRestTestGuidance ? testedProduct : null,
+    ...mentionedHandles,
     ...canonicalRecommendationHandles,
     ...existingReferenceHandles(context),
-    ...mentionedApprovedHandles(message, manifest),
   ])
     .filter((handle) => historicalProductRecall || recalledTests.includes(handle) || !rejected.has(handle))
     .slice(0, skipPreparedProductEvidence ? 0 : 4);
   const activeSize = preparedSize(message, context);
-  const requestsDisplayQuote = quoteDisplay?.baseHandle && /\b(?:quote|add|price|buy|order|cost|how much)\b/i.test(message)
-    && (explicitPods.length === 1 || /\b(?:this|exact|pod)\b/i.test(message)) && !mentionedApprovedHandles(message, manifest).length;
-  const activeConfiguration = requestsDisplayQuote ? {
+  const requestsDisplayQuote = quoteDisplay?.baseHandle && !requestsMattressOnly(message) && /\b(?:quote|add|price|buy|order|cost|how much)\b/i.test(message)
+    && (explicitPods.length === 1 || /\b(?:this|exact|pod)\b/i.test(message)) && !mentionedHandles.length;
+  const activeConfiguration = explicitPods.length > 1 ? null : requestsDisplayQuote ? {
     mattressHandle: quoteDisplay.displayMattressHandle, baseHandle: quoteDisplay.baseHandle,
     size: quoteDisplay.displayedSize, motionKey: { split_head: "half_split", split_king: "full_split", standard: "standard" }[quoteDisplay.geometry],
-  } : savedReview || preparedConfiguration(message, context, manifest, preparedHandles);
-  let preparedEvidence = [];
-  if (preparedHandles.length) {
-    const preparedStartedAt = Date.now();
-    const preparedRequests = [
+  } : savedReview || preparedConfiguration(message, context, manifest, preparedHandles, mentionedHandles);
+  const policyTopic = !websiteAssessment && !clarifyRestTest ? preparedPolicyTopic(message) : null;
+  const preparedRequests = [
+    ...(policyTopic ? [["get_policy", { topic: policyTopic, question: message }]] : []),
+    ...(preparedHandles.length ? [
       ["get_product_facts", {
         productHandles: preparedHandles,
         factClasses: ["product_features", "comfort", "support", "temperature", "partner_fit"],
@@ -1090,7 +1140,11 @@ async function runSnoozerConversationCore({
         size: activeSize,
         motionKey: null,
       }]] : []),
-    ];
+    ] : []),
+  ];
+  let preparedEvidence = [];
+  if (preparedRequests.length) {
+    const preparedStartedAt = Date.now();
     const preparedBudgetMs = Math.max(1, Math.min(8000, deadlineAt - Date.now() - RESPONSE_RESERVE_MS));
     const preparedResults = await Promise.all(preparedRequests.map(([name, args]) => (
       toolExecutor.execute(name, args, { prepared: true, timeoutMs: preparedBudgetMs })
@@ -1125,6 +1179,7 @@ async function runSnoozerConversationCore({
         reqId: `${requestId || "conversation_core"}_${modelCalls.length + 1}`,
         model: config.model,
         reasoningEffort: config.reasoningEffort,
+        serviceTier: config.serviceTier,
         instructions: clarifyRestTest
           ? `${instructions} For this turn return responseMode clarification. Acknowledge the conflicting feedback and ask exactly one focused question about what felt uncomfortable. Use no product recommendations, product cards, decisions, or actions.`
           : instructions,
@@ -1146,9 +1201,11 @@ async function runSnoozerConversationCore({
         parallelToolCalls: true,
         store: false,
       });
-      modelCalls.push({ ...response, latencyMs: Date.now() - modelStartedAt });
+      const modelCall = { ...response, latencyMs: Date.now() - modelStartedAt };
+      modelCalls.push(modelCall);
       noteModelSuccess();
       if (response.functionCalls.length) {
+        modelCall.continuation = "tool_requests";
         if (toolRounds >= config.maxToolRounds) { failureReason = "tool_round_limit"; break; }
         if (totalToolCalls + response.functionCalls.length > config.maxToolCalls) { failureReason = "tool_call_limit"; break; }
         toolRounds += 1;
@@ -1160,7 +1217,7 @@ async function runSnoozerConversationCore({
           toolExecutor.execute(call.name, call.arguments, { timeoutMs: toolBudgetMs })
         )));
         toolExecutionMs += Date.now() - toolRoundStartedAt;
-        toolResults.push(...results);
+        toolResults.push(...results.map((result) => ({ ...result, afterModelCall: modelCalls.length })));
         response.functionCalls.forEach((call, index) => input.push({
           type: "function_call_output", call_id: call.callId, output: toolOutputForModel(results[index]),
         }));
@@ -1174,6 +1231,7 @@ async function runSnoozerConversationCore({
         rejectedProductHandles: compactConversationState(context).rejectedProductHandles,
         successfulTools: toolResults.filter((result) => result.ok).map((result) => result.name),
         successfulToolResults: toolResults.filter((result) => result.ok),
+        showroomDisplayIds: (envelope.showroomDisplays || []).map(({ podId }) => podId),
         manifest: validationManifest,
         websiteAssessment,
       };
@@ -1233,6 +1291,7 @@ async function runSnoozerConversationCore({
         ) {
           recoveryAttempts += 1;
           recoveryKind = "monetary_claim_correction";
+          modelCall.continuation = recoveryKind;
           input.push(...response.output);
           input.push({
             role: "user",
@@ -1251,6 +1310,7 @@ async function runSnoozerConversationCore({
         ) {
           recoveryAttempts += 1;
           recoveryKind = "claim_provenance_correction";
+          modelCall.continuation = recoveryKind;
           const sourceHints = claimSourceHints(toolResults);
           input.push(...response.output);
           input.push({
@@ -1264,6 +1324,7 @@ async function runSnoozerConversationCore({
           modelCalls.length < config.maxToolRounds + 1 &&
           deadlineAt - Date.now() >= 2500
         ) {
+          modelCall.continuation = "discovery_correction";
           input.push(...response.output);
           input.push({
             role: "user",
@@ -1293,7 +1354,7 @@ async function runSnoozerConversationCore({
       finalTelemetry.cardEnrichment = productResult.enrichment;
       finalTelemetry.provenanceMetadataRepairs = provenanceMetadataRepairs;
       finalTelemetry.preparedContext = {
-        enabled: preparedHandles.length > 0,
+        enabled: preparedRequests.length > 0,
         skippedReason: clarifyRestTest ? "rest_test_clarification" : skipPreparedProductEvidence ? "session_process_guidance" : null,
         handles: preparedHandles,
         size: activeSize,
@@ -1350,6 +1411,12 @@ function telemetry({
   return {
     coreVersion: CONVERSATION_CORE_VERSION, mode: config.mode, model: config.model, reasoningEffort: config.reasoningEffort,
     modelCallCount: modelCalls.length, modelMs: modelCalls.reduce((sum, call) => sum + call.latencyMs, 0),
+    modelRounds: modelCalls.map((call, index) => ({
+      sequence: index + 1,
+      latencyMs: call.latencyMs,
+      serviceTier: call.raw?.service_tier || null,
+      continuation: call.continuation || null,
+    })),
     toolRounds,
     toolCallCount: totalToolCalls,
     toolProposalCount: Number(toolExecutionStats.proposalCount || totalToolCalls),
@@ -1365,6 +1432,7 @@ function telemetry({
       errorType: result.ok ? null : result.errorType || "unknown",
       retryable: result.retryable === true,
       prepared: result.prepared === true,
+      afterModelCall: result.afterModelCall ?? null,
       reused: result.reused === true,
       duplicateSuppressed: result.duplicateSuppressed === true,
       error: result.ok ? null : result.error,

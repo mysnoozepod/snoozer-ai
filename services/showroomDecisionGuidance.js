@@ -79,7 +79,10 @@ function compareRecordedTests(tests, mentionedPods = []) {
 }
 
 function shopperWantsTime(message = "") {
-  return /\b(?:not ready(?: yet)?(?=\s*(?:to (?:buy|order|decide|purchase)\b|[.!?;,]|$))|(?:still|just|only) (?:browsing|looking|comparing)|(?:do not|don't|don’t) add|no cart|(?:quote|price) only|(?:have not|haven't|haven’t) decided(?: yet)?|need (?:more )?time to (?:think|decide)|(?:need|want) to think (?:it|this) over)\b/i.test(String(message));
+  const text = String(message).replace(/’/g, "'");
+  const quoteOnly = /\b(?:(?:quote|price) only|(?:just|only) (?:give me |want |need |looking for )?(?:a |the |an itemized )?(?:quote|price)(?=\s*(?:for\b|[,!.?;]|$)))\b/i;
+  return quoteOnly.test(text) ||
+    /\b(?:not ready(?: yet)?(?=\s*(?:to (?:buy|order|decide|purchase)\b|[.!?;,]|$))|(?:still|just|only) (?:browsing|looking|comparing)|(?:do not|don't) add|no cart|(?:have not|haven't) decided(?: yet)?|need (?:more )?time to (?:think|decide)|(?:need|want) to think (?:it|this) over)\b/i.test(text);
 }
 
 module.exports = { clarifiableRestTest, compareRecordedTests, isSimpleRestTestNextStep, restTestDecisionEvidence, shopperWantsTime, validateRestTestClarification };

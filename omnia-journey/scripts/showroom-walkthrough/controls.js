@@ -10,10 +10,14 @@ const cart = document.getElementById("cart");
 const audioButton = document.getElementById("narration");
 const restartConfirm = document.getElementById("restart-confirm");
 const navigation = [...document.querySelectorAll("[data-step]")];
+const liveAsk = document.documentElement.hasAttribute("data-live-ask");
+const defaultSection = liveAsk ? "ask" : "welcome";
 const locations = {
   welcome: { station: "welcome-01", path: "/welcome", tip: "Review Welcome, What to Expect, Assessment, and Results. Select Pod iPad to move to the next station." },
   pod: { tip: "Choose any SnoozePod. Use Skip to sample feedback to review the save and handoff without running the timer." },
-  ask: { station: "ask-snoozer-01", path: "/ask-snoozer", tip: "Your checked-in visit carries forward here. Replies use sample data." },
+  ask: { station: "ask-snoozer-01", path: "/ask-snoozer", tip: liveAsk
+    ? "Live Ask Snoozer · Ultrafast · Ask any question to see time to answer. Alex is a sample shopper."
+    : "Your checked-in visit carries forward here. Replies use sample data." },
   checkout: { station: "checkout-01", path: "/cart", tip: "Load a sample cart to try the purchase checklist. Use SNOOZE10 for a sample discount." },
 };
 const visitKey = "walkthrough.visit";
@@ -87,7 +91,7 @@ async function enter(step) {
   cart.hidden = step !== "checkout";
   instruction.textContent = locations[step].tip;
   frame.title = navigation.find((button) => button.dataset.step === step).textContent;
-  if (step === "pod" && !state.profileId) {
+  if ((step === "pod" || (step === "ask" && liveAsk)) && !state.profileId) {
     feedback.disabled = true;
     instruction.textContent = "Connecting Alex’s sample visit…";
     try {
@@ -96,7 +100,7 @@ async function enter(step) {
       instruction.textContent = locations[step].tip;
     } catch {
       if (id !== navigationId) return;
-      instruction.textContent = "The sample visit couldn’t connect. Select Pod iPad to try again.";
+      instruction.textContent = "The sample visit couldn’t connect. Select the station again to retry.";
     }
   }
   if (id !== navigationId) return;
@@ -122,7 +126,14 @@ function startNew() {
   sessionStorage.setItem("snooze.hudMuted", audioButton.getAttribute("aria-pressed") === "true" ? "0" : "1");
   pod.value = "1";
   active = "";
-  enter("welcome");
+  enter(defaultSection);
+}
+
+if (liveAsk) {
+  window.addEventListener("message", ({ source, origin, data }) => {
+    if (source !== frame.contentWindow || origin !== location.origin || active !== "ask" || !Number.isFinite(data?.askReviewMs)) return;
+    instruction.textContent = locations.ask.tip + " Last answer displayed in " + (data.askReviewMs / 1000).toFixed(1) + " seconds.";
+  });
 }
 
 for (const button of navigation) button.addEventListener("click", () => enter(button.dataset.step));
@@ -187,6 +198,6 @@ cart.addEventListener("click", async () => {
 if (!sessionStorage.getItem(visitKey)) startNew();
 else {
   pod.value = sessionStorage.getItem(selectedPodKey) || "1";
-  enter(sessionStorage.getItem(sectionKey) || "welcome");
+  enter(sessionStorage.getItem(sectionKey) || defaultSection);
 }
 sizeFrame();

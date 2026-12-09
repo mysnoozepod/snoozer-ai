@@ -769,6 +769,7 @@ function normalizeSuccessResponse(payload, { conversationId, requestId, message 
     voice: {
       speak: Boolean(root?.voice?.speak),
       speech: sanitizeShopperCopy(firstNonEmptyString([root?.voice?.speech])) || null,
+      engine: root?.voice?.engine === "neural" ? "neural" : null,
       ttsEndpoint:
         firstNonEmptyString([root?.voice?.ttsEndpoint, root?.voice?.tts_endpoint]) ||
         "/hud/tts",

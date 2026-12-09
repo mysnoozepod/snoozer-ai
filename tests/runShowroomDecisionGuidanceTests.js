@@ -4,13 +4,18 @@ const { runSnoozerConversationCore } = require("../services/askSnoozerModelCore"
 const { applyConversationState } = require("../services/askSnoozerConversationState");
 const { buildAskJourneyPayload } = require("../services/activeJourney");
 const { productFor } = require("../shared/merchandising.mjs");
+const salesFloor = require("./fixtures/snoozer-academy-sales-floor.v1.json");
+const { callOpenAIResponses } = require("../services/openaiModelRuntime");
 
 const live = process.argv.includes("--live");
+const ultrafast = process.argv.includes("--ultrafast");
 const requestId = "phase3-guidance-" + randomUUID();
 const foam = "12-inch-memory-foam-mattress";
 const hybrid = "12-inch-hybrid-mattress";
 const base = "flex-l-adjustable-base";
 const dual = "12-inch-dual-comfort-mattress";
+const dualSplit = "14-inch-dual-comfort-mattress";
+const premiumBase = "flex-lsx-adjustable-base";
 const fixtureTime = "2026-12-07T15:10:00.000Z";
 
 function response(reply, fields = {}) {
@@ -23,15 +28,16 @@ function response(reply, fields = {}) {
   };
 }
 
-const fixtureProducts = [foam, hybrid, base, dual].map((handle) => {
+const fixtureProducts = [foam, hybrid, base, dual, dualSplit, premiumBase].map((handle) => {
   const product = productFor(handle);
   return { id: product.productGid, handle, title: product.title, variants: product.variants.map((variant) => ({
-    id: variant.variantGid, title: variant.size, available: true, price: 1200, currencyCode: "USD",
+    id: variant.variantGid, title: variant.size, available: true, price: handle === premiumBase ? 900 : 1200, currencyCode: "USD",
     selectedOptions: [{ name: "Size", value: variant.size }],
   })) };
 });
 
 async function main() {
+  assert.ok(!ultrafast || live, "--ultrafast requires --live");
   let products = fixtureProducts;
   if (live) {
     assert.ok(process.env.OPENAI_API_KEY || process.env.OPENAI_SECRET_ID, "Use the configured Snoozer OpenAI integration.");
@@ -48,22 +54,69 @@ async function main() {
     }),
   };
   const turns = [];
-  async function ask(name, context, message, fixture, verifyEnvelope = () => {}) {
+  async function ask(name, context, message, fixture, verifyEnvelope = () => {}, history = []) {
     const run = await runSnoozerConversationCore({
-      requestId: requestId + "-" + name, message, context, shopify, toolOverrides,
+      requestId: requestId + "-" + name, message, context, history, shopify, toolOverrides,
       env: { ...process.env, ASK_SNOOZER_CONVERSATION_CORE_MODE: "active" },
-      ...(live ? {} : { runtime: async (request) => {
+      ...(live && ultrafast ? { runtime: (request) => callOpenAIResponses({ ...request, serviceTier: "ultrafast" }) } : {}),
+      ...(!live ? { runtime: async (request) => {
         verifyEnvelope(JSON.parse(request.input[0].content), request.instructions);
         return { text: JSON.stringify(fixture), output: [], functionCalls: [] };
-      } }),
+      } } : {}),
     });
     if (live) console.log(JSON.stringify({ name, reply: run.reply, ms: run.telemetry.totalMs,
+      modelMs: run.telemetry.modelMs, modelCalls: run.telemetry.modelCallCount,
+      modelRounds: run.telemetry.modelRounds,
+      tools: run.telemetry.tools.map(({ name, latencyMs, evidenceStatus, prepared, afterModelCall }) =>
+        ({ name, latencyMs, evidenceStatus, prepared, afterModelCall })),
+      preModelMs: run.telemetry.lifecycle.preModelMs, retrievalMs: run.telemetry.retrievalWallMs,
+      validationMs: run.telemetry.lifecycle.validationMs, hydrationMs: run.telemetry.lifecycle.productHydrationMs,
+      inputTokens: run.telemetry.usage.prompt, outputTokens: run.telemetry.usage.completion,
       fallback: run.telemetry.fallbackReason, recovery: run.telemetry.recovery?.kind, transport: run.telemetry.transportFailure?.kind,
       actions: run.actions.map(({ type }) => type), clarification: run.restTestClarification?.state || null }));
     assert.equal(run.ok, true, name + ": " + JSON.stringify(run.telemetry));
     assert.equal(run.fallback?.used, false);
     turns.push(name);
     return run;
+  }
+
+  if (process.argv.includes("--tool-rounds")) {
+    assert.ok(live, "--tool-rounds requires --live");
+    const questions = [
+      ["display-compare", "Compare Pod 2 and Pod 6. Which would be a useful second test if I feel like I sink in too far?", /\bpod 6\b/i],
+      ["exact-compatibility", "Will the Queen 12-inch Hybrid Mattress work with the Queen Essentials Motion Base? Just checking compatibility.", /\bqueen\b/i],
+      ["delivery-timing", "How long does delivery take after I place an order?", /\bdeliver\w*\b/i],
+      ["component-quote", "What's the mattress price, base price and subtotal for Pod 5? Just give me the quote.", /\$[\d,]+/],
+      ["orientation", "I just got here. How does the Rest Test work?", /\b(?:flat|side|feel|comfort)\b/i],
+    ];
+    let failures = 0;
+    const samples = Number(process.env.TOOL_ROUND_SAMPLES || 1);
+    assert.ok(Number.isInteger(samples) && samples >= 1 && samples <= 10);
+    for (let index = 1; index <= samples; index += 1) {
+      for (const [name, message, expected] of questions) {
+        try {
+          const result = await ask(name + "-" + index, { activeJourney: { currentSurface: "ask_snoozer" } }, message);
+          assert.match(result.reply, expected);
+          if (name === "component-quote") {
+            assert.equal(result.quote?.status, "component_quote");
+            assert.ok(result.reply.includes("$" + result.quote.subtotal.toLocaleString("en-US")));
+            assert.ok(!result.actions.some(({ type }) => type === "add_to_cart"));
+          }
+          if (name === "exact-compatibility") assert.ok(!result.actions.some(({ type }) => type === "add_to_cart"));
+        } catch (error) {
+          failures += 1;
+          console.error(name, error.message);
+        }
+      }
+    }
+    assert.equal(failures, 0, "Tool-round replay failures");
+    return;
+  }
+
+  if (process.argv.includes("--academy-only")) {
+    await runSalesFloorCase(ask, products);
+    console.log("Snoozer Academy passed (" + turns.join(", ") + ").");
+    return;
   }
 
   const test = { status: "completed", currentPod: "pod-1", productHandle: foam, completedAt: fixtureTime,
@@ -160,6 +213,87 @@ async function main() {
   assert.deepEqual(pausedQuote.actions.filter(({ type, target }) => type === "add_to_cart" || /^\/(?:cart|checkout)/i.test(target || "")), []);
 
   console.log("Decision guidance passed (" + turns.join(", ") + ").");
+}
+
+async function runSalesFloorCase(ask, products) {
+  let context = { activeJourney: { journeyId: salesFloor.id, currentSurface: "pod", currentPod: { podId: "pod-5" },
+    activeConfiguration: { productHandle: dualSplit, baseHandle: premiumBase, size: "Split King", motionConfiguration: "full_split" } } };
+  const history = [];
+  const money = (amount) => "$" + Number(amount).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  function price(handle, size) {
+    const product = products.find((item) => item.handle === handle);
+    const variant = product?.variants.find((item) => item.selectedOptions?.some(({ name, value }) => /size/i.test(name) && value === size));
+    assert.ok(variant && Number.isFinite(Number(variant.price)), "Missing price for " + handle + " in " + size);
+    return Number(variant.price);
+  }
+  function claim(handle, amount, semantic = "verified_exact_variant_price") {
+    return { semantic, amount, currencyCode: "USD", productHandle: handle, sourceTool: "quote_configuration",
+      sourceKey: handle, shopperEvidence: null, evidence: money(amount) };
+  }
+  async function turn(index, fixture, verifyEnvelope) {
+    const { id, message } = salesFloor.turns[index];
+    const result = await ask(id, context, message, fixture, verifyEnvelope, history);
+    history.push({ role: "user", content: message }, { role: "assistant", content: result.reply });
+    context = applyConversationState({ context, response: result, quote: result.quote, message });
+    assert.doesNotMatch(result.reply, /Sleep Number|\bi8\b/i);
+    assert.ok((result.reply.match(/\?/g) || []).length <= 1, id + " should ask at most one focused question");
+    assert.ok(!result.actions.some(({ type, target }) => type === "add_to_cart" || /^\/(?:cart|checkout)/i.test(target || "")));
+    assert.ok(!result.decisions.some(({ status }) => ["accepted", "rejected", "cart_confirmed"].includes(status)));
+    return result;
+  }
+
+  const included = await turn(0, response(
+    "No, the base in the photo is a separate purchase. Since you prefer firmer and your partner likes to sink in a little, try each side flat to see how those two feels suit you.",
+  ), (_, instructions) => assert.match(instructions, /build on what they have already researched/));
+  assert.match(included.reply.split(/[.!?]/)[0], /\bno\b|\bseparat\w+\b|\bnot included\b/i);
+  assert.match(included.reply, /firm/i);
+  assert.match(included.reply, /partner|both/i);
+  assert.match(included.reply, /sink|softer|soft/i);
+
+  const coached = await turn(1, response(
+    "Start flat on your back. See if your lower back feels held up. Roll onto your side and notice if your shoulder has room to sink in, then roll back onto your back. In Zero Gravity the head rises first. See how that feels across your shoulders, then notice what changes for your lower back when your legs rise.",
+  ), (envelope, instructions) => {
+    assert.equal(envelope.recentTurns[0].content, salesFloor.turns[0].message);
+    assert.match(instructions, /compare on the back, then on the side, then on the back again/);
+  });
+  assert.match(coached.reply, /\bbacks?\b[\s\S]*\bsides?\b[\s\S]*\bbacks?\b/i);
+  assert.match(coached.reply, /\bhead\b[\s\S]*\b(?:legs|feet)\b/i);
+  assert.match(coached.reply, /shoulder|sink|held up/i);
+
+  const mattress = price(dualSplit, "Twin XL");
+  const motion = price(premiumBase, "Twin XL");
+  const subtotal = (Math.round(mattress * 100) + Math.round(motion * 100)) * 2 / 100;
+  const quoted = await turn(2, response(
+    "I can see why that changes the decision. It's " + money(mattress) + " each for the two mattresses and " + money(motion) +
+    " each for the two bases. That's " + money(subtotal) + " before tax, with the firmness choices still to verify. You can care about different feels even if separate head movement isn't something you'd use at home. Would you use it regularly?",
+    { monetaryClaims: [claim(dualSplit, mattress), claim(premiumBase, motion), claim(dualSplit, subtotal, "verified_bundle_subtotal")] },
+  ), (envelope) => assert.equal(envelope.journey.decisionSupport.shopperWantsTime, true));
+  assert.equal(quoted.quote?.status, "component_quote");
+  assert.equal(quoted.quote?.subtotal, subtotal);
+  const amounts = [...quoted.reply.matchAll(/\$\s*([\d,]+(?:\.\d{1,2})?)/g)].map(([, value]) => Number(value.replace(/,/g, "")));
+  assert.ok(amounts.includes(mattress) || amounts.includes(mattress * 2), "Include the verified mattress price");
+  assert.ok(amounts.includes(motion) || amounts.includes(motion * 2), "Include the verified base price");
+  assert.ok(amounts.includes(subtotal), "Include the verified component subtotal");
+  assert.match(quoted.reply, /firmness|comfort|feel/i);
+
+  const value = await turn(3, response(
+    "No. You liked the firmer feel and your partner liked sinking in a little. Those are mattress choices. The base earns its place if you'd use the separate head movement you both enjoyed. Would either of you raise your side while the other stayed flat at home?",
+  ));
+  assert.match(value.reply.split(/[.!?]/)[0], /\bno\b|\bdon't\b|\bdon’t\b|\bdo not\b/i);
+  assert.match(value.reply, /\b(?:firmness|feel|softer|firmer)\b/i);
+  assert.match(value.reply, /\b(?:movement|motion|rais\w*|elevat\w*)\b/i);
+  assert.match(value.reply, /\b(?:home|use|night|often|regularly)\b/i);
+
+  const mattressOnly = price(foam, "Queen");
+  const declined = await turn(4, response("The Queen 12-inch Memory Foam Mattress is " + money(mattressOnly) + " on its own.",
+    { actionProposals: [{ type: "add_to_cart", label: "Add to cart", productHandles: [foam] }],
+      monetaryClaims: [claim(foam, mattressOnly)] }));
+  assert.equal(declined.quote?.productHandle, foam);
+  assert.equal(declined.quote?.baseHandle, null);
+  assert.equal(declined.quote?.subtotal, mattressOnly);
+  assert.match(declined.reply, /queen/i);
+  assert.ok(declined.reply.includes(money(mattressOnly)));
+  assert.doesNotMatch(declined.reply, /reconsider|give the base another|are you sure/i);
 }
 
 main().catch((error) => {

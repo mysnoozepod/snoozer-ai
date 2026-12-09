@@ -296,6 +296,7 @@ export default function AskSnoozer() {
             responseReceivedAt: turnTiming.responseReceivedAt,
             responsePolicyVersion: response?.meta?.quality?.responsePolicyVersion || "baseline-v1",
             audioScope: "ask_snoozer_conversation",
+            ttsEngine: response.voice.engine,
             conversationTurnId: turnTiming.id,
           },
         }).catch(() => {});

@@ -140,6 +140,7 @@ async function main() {
       sessionId,
       accessCode: "9876",
       shopperId: "9876",
+      mode: "ask_snoozer_page",
       history: [],
       message: "I'm a side sleeper, my shoulders get sore, and I sleep hot. Where should I start?",
     }));
@@ -154,6 +155,10 @@ async function main() {
     assert.equal(body.metadata.conversationCore.toolCallCount, 1);
     assert(body.metadata.conversationCore.estimatedCostUsd > 0);
     assert.equal(body.chips[0].label, "Compare these two");
+    assert.equal(body.voice?.speak, true);
+    assert.equal(body.voice.engine, "neural");
+    assert.equal(body.voice.ttsEndpoint, "/hud/tts");
+    assert.match(body.voice.speech, /compare the 12-inch All Foam/);
     const stored = [...sessionStore.values()].map((item) => item?.context).find((item) => item?.snoozerConversationState);
     assert(stored?.snoozerConversationState, "validated conversation state should be persisted");
     assert.equal(Object.keys(stored.snoozerConversationState.preferences).length, 3);
@@ -171,6 +176,7 @@ async function main() {
     assert.equal(web.statusCode, 200);
     const webBody = JSON.parse(web.body);
     assert(webBody.actions.some(({ target }) => target === "/pages/book-a-snooze-session"));
+    assert.notEqual(webBody.voice?.speak, true);
     const command = await lambdaHandler(event({ source: "website", message: "Book", command: {} }));
     assert.equal(command.statusCode, 400);
     assert.equal(coreCalls, 2, "typed website commands must not reach the conversation core");

@@ -147,7 +147,7 @@ const snoozerConversationResponseSchema = {
         type: "object",
         additionalProperties: false,
         properties: {
-          kind: { type: "string", enum: ["product", "commerce", "compatibility", "policy", "rewards", "cart", "general_guidance"] },
+          kind: { type: "string", enum: ["product", "showroom_display", "commerce", "compatibility", "policy", "rewards", "cart", "general_guidance"] },
           value: { type: "string" },
           sourceTool: nullableString("Tool that supplied the claim."),
           sourceKey: nullableString("Source handle, key, or identifier."),
@@ -290,6 +290,7 @@ function validateConversationResponse(raw, {
   rejectedProductHandles = [],
   successfulTools = [],
   successfulToolResults = [],
+  showroomDisplayIds = [],
   manifest = loadShowroomManifest(),
   websiteAssessment = false,
 } = {}) {
@@ -330,6 +331,12 @@ function validateConversationResponse(raw, {
     if (claim?.kind === "general_guidance") continue;
     const kind = clean(claim?.kind);
     const sourceTool = clean(claim?.sourceTool);
+    if (kind === "showroom_display") {
+      if (sourceTool !== "showroom_manifest" || !showroomDisplayIds.includes(clean(claim?.sourceKey))) {
+        errors.push("claim_source_invalid:showroom_display");
+      }
+      continue;
+    }
     const allowedTools = CLAIM_SOURCE_TOOLS[kind];
     const matchingResults = successfulToolResults.filter((result) => result?.ok && result.name === sourceTool);
     if (!sourceTool || !toolSet.has(sourceTool) || !clean(claim?.sourceKey)) {

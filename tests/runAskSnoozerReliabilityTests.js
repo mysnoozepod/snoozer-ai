@@ -5,6 +5,7 @@ const assert = require("assert");
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || "test-only-openai-key";
 
 const { fetchWithDeadline } = require("../services/boundedHttp");
+const { synthesizeHudVoice } = require("../services/hudVoiceSynthesis");
 const {
   callOpenAIResponses,
   classifyOpenAIError,
@@ -183,12 +184,60 @@ function testCoherentDefaults() {
   assert(config.modelTimeoutMs < config.totalTimeoutMs);
 }
 
+async function testHudVoiceTimeoutAndFallback() {
+  const requests = [];
+  const input = { text: "Compare the beds with the base flat.", voiceId: "Ruth", engine: "generative" };
+  const recovered = await synthesizeHudVoice(input, {
+    timeoutMs: 140,
+    synthesize: ({ engine, voiceId, signal }) => {
+      requests.push({ engine, voiceId, signal });
+      return engine === "generative" ? new Promise(() => {}) : Promise.resolve({ engine, audioBuffer: Buffer.from("speech") });
+    },
+  });
+  assert.deepEqual(requests.map(({ engine, voiceId }) => [engine, voiceId]), [["generative", "Ruth"], ["neural", "Ruth"]]);
+  assert.equal(requests[0].signal.aborted, true, "cancel the slow Polly request before starting its fallback");
+  assert.equal(recovered.fallbackUsed, true);
+  assert.equal(recovered.fallbackReason, "POLLY_TIMEOUT");
+
+  const rateLimited = Object.assign(new Error("Throttled"), { $metadata: { httpStatusCode: 429 } });
+  const nextEngines = [];
+  const resumed = await synthesizeHudVoice({ ...input, engine: "neural" }, {
+    timeoutMs: 140,
+    synthesize: async ({ engine }) => {
+      nextEngines.push(engine);
+      if (engine === "neural") throw rateLimited;
+      return { engine, audioBuffer: Buffer.from("speech") };
+    },
+  });
+  assert.deepEqual(nextEngines, ["neural", "generative"]);
+  assert.equal(resumed.engine, "generative");
+
+  for (const request of [{ ...input, ssml: "<speak>Hello.</speak>" }, { ...input, voiceId: "Tiffany" }]) {
+    let calls = 0;
+    await assert.rejects(synthesizeHudVoice(request, {
+      timeoutMs: 140,
+      synthesize: async () => { calls += 1; throw rateLimited; },
+    }), rateLimited);
+    assert.equal(calls, 1, "keep explicit SSML and other voice engines intact");
+  }
+  let badInputCalls = 0;
+  await assert.rejects(synthesizeHudVoice(input, {
+    timeoutMs: 140,
+    synthesize: async () => {
+      badInputCalls += 1;
+      throw Object.assign(new Error("Bad input"), { $metadata: { httpStatusCode: 400 } });
+    },
+  }), /Bad input/);
+  assert.equal(badInputCalls, 1);
+}
+
 async function main() {
   testFailureClassificationMatrix();
   testCoherentDefaults();
   await testNeverReturningHttpRequestIsBounded();
   await testBoundedRetryAndRetryExhaustion();
   await testLambdaConstraintAndCircuitRecovery();
+  await testHudVoiceTimeoutAndFallback();
   console.log(JSON.stringify({
     status: "passed",
     suite: "ask-snoozer-latency-reliability",

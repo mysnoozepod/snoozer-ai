@@ -33,6 +33,7 @@
     "test:ask-snoozer-reliability": "node tests/runAskSnoozerReliabilityTests.js",
     "test:ask-snoozer-conversation-core-route": "node tests/runAskSnoozerConversationCoreRouteTests.js",
     "test:snoozer-academy:live": "node tests/runSnoozerAcademyE2E.js",
+    "test:snoozer-academy:sales-floor": "node tests/runShowroomDecisionGuidanceTests.js --academy-only",
     "deploy:snoozer-conversation-core:config": "node scripts/updateSnoozerConversationCoreConfig.js",
     "test:ask-snoozer-model-planner": "node tests/runAskSnoozerModelLedPlannerTests.js",
     "test:ask-snoozer-semantic-integrity": "node tests/runAskSnoozerSemanticStateIntegrityTests.js",
