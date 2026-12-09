@@ -747,7 +747,7 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
       productFeedback: { [earlierHandle]: { podId: "pod-4", source: "rest_test", ratings: { comfort: 2 } } },
     },
   };
-  const fastShowroomEnv = { ...ENV, ASK_SNOOZER_CONVERSATION_CORE_SERVICE_TIER: "ultrafast" };
+  const fastShowroomEnv = { ...ENV, ASK_SNOOZER_MODEL_ONLY: "cc_active_fast" };
   const recall = await runSnoozerConversationCore({
     requestId: "rest-test-reference-grounding", message: "What did I try earlier?", context: continuity, env: fastShowroomEnv,
     runtime: async ({ serviceTier }) => {
@@ -1099,6 +1099,9 @@ async function testTypedEvidenceAndAbortAwareDeadline() {
 async function main() {
   assert.equal(getConversationCoreConfig({ ASK_SNOOZER_MODEL_ONLY: "cc_shadow", OPENAI_FINAL_MODEL: "gpt-6.1-sol" }).mode, "shadow");
   assert.equal(getConversationCoreConfig({ ASK_SNOOZER_MODEL_ONLY: "cc_active", OPENAI_FINAL_MODEL: "gpt-6.1-sol" }).mode, "active");
+  const fastRollout = getConversationCoreConfig({ ASK_SNOOZER_MODEL_ONLY: "cc_active_fast" });
+  assert.equal(fastRollout.mode, "active");
+  assert.equal(fastRollout.serviceTier, "ultrafast");
   await testFreshDiscoveryAndState();
   await testInvalidUngroundedResponseFallsBack();
   testValidationAndHistoryDiscipline();

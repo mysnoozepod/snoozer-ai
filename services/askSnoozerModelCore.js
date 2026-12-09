@@ -106,16 +106,18 @@ function boundedInt(value, fallback, min, max) {
 
 function getConversationCoreConfig(env = process.env) {
   const legacyFlag = clean(env.ASK_SNOOZER_MODEL_ONLY).toLowerCase();
+  const fastShowroomRollout = legacyFlag === "cc_active_fast";
   const encodedMode = legacyFlag === "cc_shadow"
     ? "shadow"
-    : legacyFlag === "cc_active"
+    : legacyFlag === "cc_active" || fastShowroomRollout
       ? "active"
       : "legacy";
+  const serviceTier = clean(env.ASK_SNOOZER_CONVERSATION_CORE_SERVICE_TIER ?? (fastShowroomRollout ? "ultrafast" : ""));
   return {
     mode: clean(env.ASK_SNOOZER_CONVERSATION_CORE_MODE || encodedMode).toLowerCase(),
     model: clean(env.ASK_SNOOZER_CONVERSATION_CORE_MODEL || env.OPENAI_FINAL_MODEL || FINAL_MODEL),
     reasoningEffort: clean(env.ASK_SNOOZER_CONVERSATION_CORE_REASONING_EFFORT || env.OPENAI_FINAL_REASONING_EFFORT || FINAL_REASONING_EFFORT || "low"),
-    serviceTier: clean(env.ASK_SNOOZER_CONVERSATION_CORE_SERVICE_TIER) === "ultrafast" ? "ultrafast" : null,
+    serviceTier: serviceTier === "ultrafast" ? "ultrafast" : null,
     maxToolRounds: boundedInt(env.ASK_SNOOZER_CONVERSATION_CORE_MAX_TOOL_ROUNDS, 3, 0, 3),
     maxToolCalls: boundedInt(env.ASK_SNOOZER_CONVERSATION_CORE_MAX_TOOL_CALLS, 6, 1, 10),
     totalTimeoutMs: boundedInt(
