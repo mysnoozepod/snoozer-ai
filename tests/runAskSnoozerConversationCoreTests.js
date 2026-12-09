@@ -747,16 +747,20 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
       productFeedback: { [earlierHandle]: { podId: "pod-4", source: "rest_test", ratings: { comfort: 2 } } },
     },
   };
+  const fastShowroomEnv = { ...ENV, ASK_SNOOZER_CONVERSATION_CORE_SERVICE_TIER: "ultrafast" };
   const recall = await runSnoozerConversationCore({
-    requestId: "rest-test-reference-grounding", message: "What did I try earlier?", context: continuity, env: ENV,
-    runtime: async () => ({
-      text: finalResponse({
-        reply: "You rated the 12-inch All Foam poorly earlier and have since tried the 10-inch All Foam.",
-        productHandles: [earlierHandle, currentHandle], claims: [], preferences: [], decisions: [],
-        references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: currentHandle, lastDiscussedBaseHandle: null },
-      }),
-      output: [], functionCalls: [],
-    }),
+    requestId: "rest-test-reference-grounding", message: "What did I try earlier?", context: continuity, env: fastShowroomEnv,
+    runtime: async ({ serviceTier }) => {
+      assert.equal(serviceTier, "ultrafast");
+      return {
+        text: finalResponse({
+          reply: "You rated the 12-inch All Foam poorly earlier and have since tried the 10-inch All Foam.",
+          productHandles: [earlierHandle, currentHandle], claims: [], preferences: [], decisions: [],
+          references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: currentHandle, lastDiscussedBaseHandle: null },
+        }),
+        output: [], functionCalls: [],
+      };
+    },
   });
   assert.equal(recall.ok, true, JSON.stringify(recall.telemetry));
   assert.equal(recall.telemetry.toolExecutionCount, 0, "recorded mattress identities are valid for recall without a new evidence read");
@@ -766,8 +770,9 @@ async function testOperatingContractAndSessionGuidanceFastPath() {
   }).handles, [currentHandle], "historical exclusions cannot become displayed product cards");
 
   const website = await runSnoozerConversationCore({
-    requestId: "website-assessment-release-parity", source: "website", message: "How can I book a Snooze Session?", env: ENV,
-    runtime: async ({ tools, instructions }) => {
+    requestId: "website-assessment-release-parity", source: "website", message: "How can I book a Snooze Session?", env: fastShowroomEnv,
+    runtime: async ({ tools, instructions, serviceTier }) => {
+      assert.equal(serviceTier, null);
       assert.deepEqual(tools.map(({ name }) => name).sort(), ["discover_products", "get_live_commerce", "get_policy", "get_product_facts"]);
       assert.match(instructions, /never claim a booking was made/i);
       return {

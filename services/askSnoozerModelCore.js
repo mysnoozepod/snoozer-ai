@@ -1179,7 +1179,7 @@ async function runSnoozerConversationCore({
         reqId: `${requestId || "conversation_core"}_${modelCalls.length + 1}`,
         model: config.model,
         reasoningEffort: config.reasoningEffort,
-        serviceTier: config.serviceTier,
+        serviceTier: websiteAssessment ? null : config.serviceTier,
         instructions: clarifyRestTest
           ? `${instructions} For this turn return responseMode clarification. Acknowledge the conflicting feedback and ask exactly one focused question about what felt uncomfortable. Use no product recommendations, product cards, decisions, or actions.`
           : instructions,
