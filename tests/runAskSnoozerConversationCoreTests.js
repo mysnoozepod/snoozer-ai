@@ -23,6 +23,7 @@ const {
   executeConversationTool,
 } = require("../services/askSnoozerConversationTools");
 const { buildAskJourneyPayload } = require("../services/activeJourney");
+const { loadShowroomManifest } = require("../services/showroomManifest");
 
 const ENV = {
   ASK_SNOOZER_CONVERSATION_CORE_MODE: "active",
@@ -956,7 +957,7 @@ async function testPreparedMattressOnlyQuoteOffersVerifiedCartAction() {
     assert.equal(quoteEvidence?.data?.items?.length, 1);
     return {
       text: finalResponse({
-        reply: "Your verified Queen mattress-only quote is ready.",
+        reply: "Your verified Queen mattress-only subtotal is $2,499. This is for one Queen mattress with no adjustable base, and you can review the details in your cart when you’re ready.",
         productHandles: [handle], preferences: [], decisions: [], actionProposals: [],
         references: {
           presentedProductHandles: [handle], comparisonProductHandles: [],
@@ -965,6 +966,11 @@ async function testPreparedMattressOnlyQuoteOffersVerifiedCartAction() {
         claims: [{
           kind: "commerce", value: "The Queen mattress-only quote is ready.",
           sourceTool: "quote_configuration", sourceKey: `${handle}:queen:none`,
+        }],
+        monetaryClaims: [{
+          semantic: "verified_bundle_subtotal", amount: 2499, currencyCode: "USD", productHandle: handle,
+          sourceTool: "quote_configuration", sourceKey: `${handle}:queen:none`, shopperEvidence: null,
+          evidence: "subtotal is $2,499",
         }],
       }),
       output: [], functionCalls: [], tokens: {},
@@ -977,9 +983,43 @@ async function testPreparedMattressOnlyQuoteOffersVerifiedCartAction() {
   assert.equal(calls, 1);
   assert.equal(result.quote?.cartReady, true);
   assert.equal(result.quote?.items?.length, 1);
+  assert.match(result.reply, /one Queen mattress with no adjustable base/);
+  assert.match(result.speech, /subtotal is \$2,499/);
+  assert(result.speech.length < result.reply.length);
+  assert.equal(result.captions, result.speech);
   assert.equal(result.actions?.[0]?.type, "add_to_cart");
   assert.equal(result.actions?.[0]?.payload?.lines?.length, 1);
   assert.equal(result.actions?.[0]?.payload?.lines?.[0]?.handle, handle);
+}
+
+async function testSplitHeadComparisonPreparesNamedProductsAndBase() {
+  const handles = ["12-inch-hybrid-mattress", "12-inch-dual-comfort-mattress", "flex-sh-adjustable-base"];
+  const runtime = async ({ input }) => {
+    const { preparedEvidence } = JSON.parse(input[0].content);
+    const facts = preparedEvidence.find((item) => item.tool === "get_product_facts");
+    assert.deepEqual(new Set(facts.data.productFacts.map(({ handle }) => handle)), new Set(handles));
+    assert.equal(preparedEvidence.some(({ tool }) => tool === "quote_configuration"), false);
+    return {
+      text: finalResponse({
+        reply: "Compare the mattress feel first, then use the base separately to compare elevation.",
+        productHandles: [], preferences: [], decisions: [], claims: [],
+        references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+      }),
+      output: [], functionCalls: [],
+    };
+  };
+  const result = await runSnoozerConversationCore({
+    requestId: "split-head-comparison-evidence",
+    message: "What's the difference between the 12-inch Hybrid and 12-inch Dual Comfort in Split Head Queen if we want one head up while the other stays flat?",
+    context: { activeJourney: { activeConfiguration: { motionKey: "half_split" } } },
+    env: ENV,
+    shopify,
+    runtime,
+    toolOverrides: { ...toolOverrides, manifest: loadShowroomManifest() },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.telemetry));
+  assert.equal(result.telemetry.modelCallCount, 1);
+  assert.deepEqual(result.actions, []);
 }
 
 async function testRequestScopedEvidenceReuseAndParallelTelemetry() {
@@ -1117,6 +1157,7 @@ async function main() {
   await testPreparedExactConfigurationUsesOneModelCall();
   await testPreparedPolicyUsesOneModelCall();
   await testPreparedMattressOnlyQuoteOffersVerifiedCartAction();
+  await testSplitHeadComparisonPreparesNamedProductsAndBase();
   await testRequestScopedEvidenceReuseAndParallelTelemetry();
   await testTypedEvidenceAndAbortAwareDeadline();
   console.log("Ask Snoozer Conversation Core tests passed (Sol guard, tool correlation, request-scoped evidence reuse, typed evidence, parallel telemetry, abort-aware deadlines, grounding, state validation, history precedence, and safe fallback).");

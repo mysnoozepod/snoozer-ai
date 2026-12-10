@@ -203,18 +203,20 @@ async function fetchAndDecodeHudAudio(job) {
       : Date.now();
   const timeoutMs = getHudAudioTimeoutMs(job);
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  const conversationAudio = job?.metadata?.audioScope === "ask_snoozer_conversation";
 
   try {
     const response = await fetch(toApiUrl("/hud/tts"), {
       method: "POST",
       ...(job?.metadata?.privateAudio ? { cache: "no-store" } : {}),
-      headers: {
-        "Content-Type": "application/json",
-        "x-hud": "true",
-      },
+      // This endpoint parses the JSON body independently of its media type.
+      // A simple cross-origin request skips the extra preflight for Ask Snoozer.
+      headers: conversationAudio
+        ? { "Content-Type": "text/plain;charset=UTF-8" }
+        : { "Content-Type": "application/json", "x-hud": "true" },
       body: JSON.stringify({
         text: job.speech,
-        captions: job.captions,
+        ...(!conversationAudio ? { captions: job.captions } : {}),
         style: job.voiceStyle || "default",
         voiceId: job.voiceId || "Ruth",
         engine: hudAudioEngine(job),

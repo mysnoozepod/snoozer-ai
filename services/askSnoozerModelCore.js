@@ -10,7 +10,7 @@ const { compactConversationState, existingReferenceHandles, normalizedConversati
 const { buildCartAction } = require("./askSnoozerConfigurationQuote");
 const historicalShowroom = require("../data/showroom-manifest.v1.json");
 const { sessionGuidance, confirmedPodTests, savedComfortSelection } = require("../shared/sessionGuidance.mjs");
-const { configurationSize, productFor, setupGeometry } = require("../shared/merchandising.mjs");
+const { configurationSize, motionBasesFor, productFor, setupGeometry } = require("../shared/merchandising.mjs");
 const { buildProductCardTruth } = require("./askSnoozerProductCardTruth");
 const { readShopperSelection } = require("./activeJourney");
 const { clarifiableRestTest, compareRecordedTests, isSimpleRestTestNextStep, restTestDecisionEvidence,
@@ -359,6 +359,7 @@ function buildCoreInstructions(websiteAssessment) {
     "Do not discard an existing recommendation only because price matters. Explain its verified fit and price, compare verified lower-cost tradeoffs, and ask one budget clarification only when it would materially narrow the choice.",
     "A hypothetical dollar amount is not an approved budget and must not change preference state. Price no longer being an issue removes the active budget preference.",
     "Prepared evidence is already verified for this turn. Cite its tool and do not call get_product_facts again for the same handles unless a required fact is absent.",
+    "Use the exact product handle shown in prepared productFacts as the source key for product claims. A base's verified movement features are product facts. Use a compatibility claim only when an exact quote_configuration result verifies the proposed pairing.",
     "Keep the configured showroom display, live Shopify component availability, and exact order readiness distinct. For a quote hold, explain the recorded blocker. An available size variant does not verify per-side comfort fulfillment.",
     "Use showroomDisplays for pod facts on any surface. A Pod 5 component_quote is a verified subtotal for two Twin XL mattresses and two Twin XL Premium Motion bases. Explain that firmness fulfillment still needs verification before placing an order. Never call it cart-ready. Use the verified_bundle_subtotal monetary claim for this component subtotal.",
     "Use journey.savedProducts and savedPodSetup for explicit saves. Use journey.selectedProduct for an explicit mattress selection. Favorites are recorded with the tests. An activeConfiguration under consideration, a quote, or a sessionRecommendation is not a selection. Use get_cart for owned Shopify cart contents. Never say you saved a product or changed checkout unless a trusted result confirms it.",
@@ -729,12 +730,16 @@ function normalizedReferenceText(value) {
 function mentionedApprovedHandles(message = "", manifest = {}) {
   const normalizedMessage = normalizedReferenceText(message);
   if (!normalizedMessage) return [];
+  const sentence = ` ${normalizedMessage} `;
   return unique((manifest?.products || [])
     .filter((item) => item?.active !== false)
     .filter((item) => {
       const title = normalizedReferenceText(item?.title);
       const handle = normalizedReferenceText(item?.handle);
-      return (title && normalizedMessage.includes(title)) || (handle && normalizedMessage.includes(handle));
+      const namedMattress = item?.catalogType === "mattress" && /^\d+ inch .+ mattress$/.test(title)
+        ? title.replace(/ mattress$/, "")
+        : null;
+      return [title, handle, namedMattress].some((name) => name && sentence.includes(` ${name} `));
     })
     .map((item) => item.handle));
 }
@@ -941,6 +946,44 @@ function verifiedMonetaryClaim(claim = {}, toolResults = []) {
   });
 }
 
+function quoteNarration(response, toolResults, message) {
+  if (!/\b(?:quote|price|pricing|cost|subtotal|how much)\b/i.test(message) || response.fallback?.used) return null;
+  const claims = response.monetaryClaims.filter((claim) => clean(claim.currencyCode).toUpperCase() === "USD");
+  const quoteByConfiguration = new Map(toolResults
+    .filter(({ name, ok, data }) => ok && name === "quote_configuration" && clean(data?.currencyCode).toUpperCase() === "USD")
+    .map(({ data }) => [`${data.productHandle}:${data.baseHandle}:${data.size}:${data.motionKey}`, data]));
+  const quotes = [...quoteByConfiguration.values()].filter((quote) =>
+    quote.ok || quote.missing?.includes("verified_comfort_configuration"));
+  if (!quotes.length || quotes.length > 2) return null;
+  const usd = (price) => new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
+  }).format(price);
+  const amounts = quotes.map((quote) => {
+    const mattress = quote.items?.find((item) => item.handle === quote.productHandle);
+    const title = mattress?.title || productFor(quote.productHandle)?.title;
+    if (!title) return null;
+    if (quote.ok) {
+      const claimed = claims.some((claim) => claim.semantic === "verified_bundle_subtotal" &&
+        claim.sourceTool === "quote_configuration" && amountKey(claim.amount) === amountKey(quote.subtotal) &&
+        (claim.productHandle === quote.productHandle || (!claim.productHandle &&
+          quotes.filter((candidate) => amountKey(candidate.subtotal) === amountKey(quote.subtotal)).length === 1)));
+      if (claimed) return `The ${title}${quote.baseHandle ? " setup" : ""} subtotal is ${usd(quote.subtotal)}.`;
+    }
+    const base = quote.items?.find((item) => item.handle === quote.baseHandle);
+    const priced = (item) => item && claims.some((claim) =>
+      ["verified_exact_variant_price", "verified_product_price"].includes(claim.semantic) &&
+      [claim.productHandle, claim.sourceKey].includes(item.handle) && amountKey(claim.amount) === amountKey(item.price));
+    if (!priced(mattress)) return null;
+    return `The ${title} is ${usd(mattress.price)}${priced(base) ? `, and the base is ${usd(base.price)}` : ""}.`;
+  });
+  if (amounts.some((amount) => !amount)) return null;
+  const caveat = quotes.some((quote) => quote.missing?.includes("verified_comfort_configuration"))
+    ? "We still need to verify the exact firmness choices before ordering."
+    : "See the breakdown on screen for what’s included.";
+  const baseIsSeparate = /\b(?:included|comes? with)\b/i.test(message) && quotes.every((quote) => quote.baseHandle);
+  return [...(baseIsSeparate ? ["The base is priced separately."] : []), ...amounts, caveat].join(" ");
+}
+
 function validateReplyMonetaryClaims(response = {}, toolResults = [], message = "") {
   const errors = [];
   const reply = clean(response?.reply);
@@ -1106,6 +1149,13 @@ async function runSnoozerConversationCore({
   const savedReview = websiteAssessment ? null : savedConfigurationReview(message, context.activeJourney);
   const recalledTests = returningRecall ? confirmedPodTests(context.activeJourney).map(({ productHandle }) => productHandle) : [];
   const mentionedHandles = mentionedApprovedHandles(message, manifest);
+  const comparesMattresses = mentionedHandles.filter((handle) =>
+    manifest.products.some((product) => product.handle === handle && product.catalogType === "mattress")).length > 1;
+  const explicitSize = singleSizeInMessage(message);
+  const splitHeadBase = !websiteAssessment && !requestsMattressOnly(message) && setupGeometry(explicitSize) === "split_head" &&
+    /\b(?:base|motion|head up|heads? (?:moves?|movement|rise|raises?|adjust\w*))\b/i.test(message)
+    ? motionBasesFor("split_head")[0]?.handle
+    : null;
   const preparedHandles = websiteAssessment ? [] : unique([
     savedReview?.mattressHandle,
     savedReview?.baseHandle,
@@ -1117,6 +1167,7 @@ async function runSnoozerConversationCore({
     ...recalledTests,
     referencedPod || postRestTestGuidance ? testedProduct : null,
     ...mentionedHandles,
+    splitHeadBase,
     ...canonicalRecommendationHandles,
     ...existingReferenceHandles(context),
   ])
@@ -1125,7 +1176,7 @@ async function runSnoozerConversationCore({
   const activeSize = preparedSize(message, context);
   const requestsDisplayQuote = quoteDisplay?.baseHandle && !requestsMattressOnly(message) && /\b(?:quote|add|price|buy|order|cost|how much)\b/i.test(message)
     && (explicitPods.length === 1 || /\b(?:this|exact|pod)\b/i.test(message)) && !mentionedHandles.length;
-  const activeConfiguration = explicitPods.length > 1 ? null : requestsDisplayQuote ? {
+  const activeConfiguration = explicitPods.length > 1 || comparesMattresses ? null : requestsDisplayQuote ? {
     mattressHandle: quoteDisplay.displayMattressHandle, baseHandle: quoteDisplay.baseHandle,
     size: quoteDisplay.displayedSize, motionKey: { split_head: "half_split", split_king: "full_split", standard: "standard" }[quoteDisplay.geometry],
   } : savedReview || preparedConfiguration(message, context, manifest, preparedHandles, mentionedHandles);
@@ -1339,6 +1390,7 @@ async function runSnoozerConversationCore({
         break;
       }
       const validated = finalValidation.value;
+      const narration = websiteAssessment ? null : quoteNarration(validated, toolResults, message);
       const chips = shopperWantsTime(message) ? validated.chips.filter((chip) =>
         !/^\/(?:cart|checkout)(?:[/?#]|$)/i.test(clean(chip.target))) : validated.chips;
       const clarificationUpdate = validateRestTestClarification(restTestClarification, validated.restTestClarification, message)
@@ -1369,6 +1421,7 @@ async function runSnoozerConversationCore({
         ok: true,
         status: validated.fallback.used ? "fallback" : "answered",
         ...validated,
+        ...(narration ? { speech: narration, captions: narration } : {}),
         chips,
         restTestClarification: clarificationUpdate,
         products: productResult.products,

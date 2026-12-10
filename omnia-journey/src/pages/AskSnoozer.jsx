@@ -284,7 +284,7 @@ export default function AskSnoozer() {
         await speechSupersession;
         sayHud({
           speech: response.voice.speech,
-          captions: assistantMessage.content,
+          captions: response.voice.speech,
           state: "speaking",
           priority: "normal",
           ttlMs: 5000,
