@@ -6,7 +6,15 @@ import { join } from "node:path";
 
 const name = "snoozer-ascension-rehearsal-http";
 const functionName = "snoozer-staging-rehearsal";
-const alias = "ascension-candidate";
+const [mode, expectedCommit] = process.argv.slice(2);
+assert(!mode || mode === "--promote-development");
+const development = mode === "--promote-development";
+if (development) assert.match(expectedCommit || "", /^[a-f0-9]{40}$/);
+const candidateAlias = "ascension-candidate";
+const devAlias = "ascension-development";
+const alias = development ? devAlias : candidateAlias;
+const apiId = "kk5q02okq4";
+const prefixRoute = (route) => route.replace(" /", " /dev/");
 const region = "us-east-1";
 const headers = ["content-type", "x-request-id", "x-session-id", "x-snooze-code", "x-access-code",
   "x-showroom-visit", "x-showroom-station", "x-showroom-enrollment", "idempotency-key", "if-none-match", "x-hud"];
@@ -34,24 +42,45 @@ function json(name, payload) {
 }
 
 try {
-  const { AliasArn, FunctionVersion } = aws("lambda", "get-alias", "--function-name", functionName, "--name", alias);
-  assert(Number(FunctionVersion) >= 7);
+  const candidate = aws("lambda", "get-alias", "--function-name", functionName, "--name", candidateAlias);
+  const { FunctionVersion } = candidate;
+  assert(Number(FunctionVersion) >= 12);
+  const awsConfig = aws("lambda", "get-function-configuration", "--function-name", functionName, "--qualifier", FunctionVersion,
+    "--query", "{visit:Environment.Variables.SHOWROOM_VISIT_CREDENTIALS,device:Environment.Variables.SHOWROOM_DEVICE_CREDENTIALS,admin:Environment.Variables.SHOPIFY_ADMIN_OPERATIONS,inline:Environment.Variables.SHOPIFY_ADMIN_TOKEN != `null`,secret:Environment.Variables.SHOPIFY_ADMIN_SECRET_ID != `null`}");
+  assert.deepEqual(awsConfig, { visit: "required", device: "required", admin: "disabled", inline: false, secret: false });
+  const AliasArn = candidate.AliasArn.replace(/:[^:]+$/, ":" + alias);
   const cors = json("cors.json", { AllowOrigins: ["https://staging.d1yszajjlde5t5.amplifyapp.com", "https://ascension-rehearsal.d1yszajjlde5t5.amplifyapp.com"],
     AllowHeaders: headers, AllowMethods: ["GET", "POST", "OPTIONS"], MaxAge: 600 });
   const previous = aws("apigatewayv2", "get-apis").Items.filter((api) => api.Name === name);
-  assert(previous.length <= 1);
-  const api = previous[0] || aws("apigatewayv2", "create-api", "--name", name, "--protocol-type", "HTTP",
-    "--cors-configuration", cors);
+  assert.equal(previous.length, 1);
+  const api = previous[0];
+  assert.equal(api.ApiId, apiId);
   assert.equal(api.ProtocolType, "HTTP");
-  if (previous.length) aws("apigatewayv2", "update-api", "--api-id", api.ApiId, "--cors-configuration", cors);
+  const endpoint = api.ApiEndpoint + "/isolated";
+  if (development) {
+    const response = await fetch(endpoint + "/health");
+    assert.equal(response.status, 200);
+    const { data } = await response.json();
+    assert.equal(data?.commit, expectedCommit);
+    assert.equal(data.shopifyAdmin, "disabled");
+    const current = aws("lambda", "list-aliases", "--function-name", functionName).Aliases.find(({ Name }) => Name === alias);
+    if (!current) aws("lambda", "create-alias", "--function-name", functionName, "--name", alias, "--function-version", FunctionVersion);
+    else if (current.FunctionVersion !== FunctionVersion) {
+      aws("lambda", "update-alias", "--function-name", functionName, "--name", alias,
+        "--revision-id", current.RevisionId, "--function-version", FunctionVersion);
+    }
+  }
+  aws("apigatewayv2", "update-api", "--api-id", api.ApiId, "--cors-configuration", cors);
   const id = api.ApiId;
   const integrations = aws("apigatewayv2", "get-integrations", "--api-id", id).Items;
-  assert(integrations.every((item) => item.IntegrationUri === AliasArn), "The isolated gateway has an unexpected integration");
-  const { IntegrationId } = integrations[0] || aws("apigatewayv2", "create-integration", "--api-id", id,
+  const suffix = (arn) => arn.split(":").at(-1);
+  assert(integrations.every(({ IntegrationUri }) => [candidateAlias, devAlias].includes(suffix(IntegrationUri)) &&
+    IntegrationUri === candidate.AliasArn.replace(/:[^:]+$/, ":" + suffix(IntegrationUri))), "Unexpected integration");
+  const { IntegrationId } = integrations.find(({ IntegrationUri }) => IntegrationUri === AliasArn) || aws("apigatewayv2", "create-integration", "--api-id", id,
     "--integration-type", "AWS_PROXY", "--integration-uri", AliasArn, "--payload-format-version", "2.0");
   const configured = new Map(aws("apigatewayv2", "get-routes", "--api-id", id).Items.map((route) => [route.RouteKey, route.Target]));
-  assert([...configured.keys()].every((route) => routes.includes(route)), "Unexpected route on rehearsal gateway");
-  for (const route of routes) {
+  assert([...configured.keys()].every((route) => routes.includes(route) || routes.map(prefixRoute).includes(route)), "Unexpected route on rehearsal gateway");
+  for (const route of development ? routes.map(prefixRoute) : routes) {
     const target = "integrations/" + IntegrationId;
     if (configured.has(route)) {
       assert.equal(configured.get(route), target);
@@ -67,16 +96,18 @@ try {
   })();
   if (!policy.Statement.some(({ Sid }) => Sid === sid)) aws("lambda", "add-permission",
     "--function-name", functionName, "--qualifier", alias, "--statement-id", sid, "--action", "lambda:InvokeFunction",
-    "--principal", "apigateway.amazonaws.com", "--source-arn", "arn:aws:execute-api:" + region + ":" + account + ":" + id + "/isolated/*/*");
+    "--principal", "apigateway.amazonaws.com", "--source-arn", "arn:aws:execute-api:" + region + ":" + account + ":" + id + (development ? "/isolated/*/dev/*" : "/isolated/*/*"));
   const limits = json("limits.json", { ThrottlingRateLimit: 15, ThrottlingBurstLimit: 30 });
-  const routeLimits = json("model-limits.json", { "POST /ask-snoozer": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 },
+  const modelLimits = { "POST /ask-snoozer": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 },
     "POST /hud/ask": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 },
-    "POST /ask-snoozer/quality-event": { ThrottlingRateLimit: 4, ThrottlingBurstLimit: 12 } });
+    "POST /ask-snoozer/quality-event": { ThrottlingRateLimit: 4, ThrottlingBurstLimit: 12 } };
+  const routeLimits = json("model-limits.json", { ...modelLimits, ...Object.fromEntries(Object.entries(modelLimits)
+    .filter(([route]) => development || configured.has(prefixRoute(route))).map(([route, limit]) => [prefixRoute(route), limit])) });
   const stages = aws("apigatewayv2", "get-stages", "--api-id", id).Items;
   assert(stages.every((stage) => stage.StageName === "isolated"));
   aws("apigatewayv2", stages.length ? "update-stage" : "create-stage", "--api-id", id, "--stage-name", "isolated",
     "--auto-deploy", "--default-route-settings", limits, "--route-settings", routeLimits);
-  console.log(JSON.stringify({ id, endpoint: api.ApiEndpoint + "/isolated", alias, version: FunctionVersion }));
+  console.log(JSON.stringify({ id, endpoint: endpoint + (development ? "/dev" : ""), alias, version: FunctionVersion }));
 } catch (error) {
   console.error(String(error.stderr || error.message));
   process.exitCode = 1;

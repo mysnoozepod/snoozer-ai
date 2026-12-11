@@ -57,7 +57,8 @@ try {
 
 const REGION = process.env.AWS_REGION || "us-east-1";
 const REWARDS_TABLE = process.env.REWARDS_TABLE || "rewards_balances";
-const ISSUE_COUPONS = ["1", "true", "yes"].includes(String(process.env.REWARDS_ISSUE_COUPONS || "0").toLowerCase());
+const ISSUE_COUPONS = ["1", "true", "yes"].includes(String(process.env.REWARDS_ISSUE_COUPONS || "0").toLowerCase()) &&
+  shopify?.isAdminAvailable?.() === true;
 const DEFAULT_PRICE_RULE_ID = process.env.REWARDS_DEFAULT_PRICE_RULE_ID || "";
 
 // Initialize DDB DocClient

@@ -218,7 +218,7 @@ async function updateGift(identity, nextStatus, options = {}) {
 
 async function handleRewardsRoutes(event = {}, options = {}) {
   const method = methodOf(event);
-  const routePath = pathOf(event);
+  const routePath = options.routePath || pathOf(event);
   const isShopifyWebhook = routePath === "/webhooks/shopify/rewards";
   if (!routePath.startsWith("/rewards") && !isShopifyWebhook) return null;
   const requestId = requestIdOf(event);

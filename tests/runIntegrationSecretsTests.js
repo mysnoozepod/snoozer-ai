@@ -12,6 +12,9 @@ const ENV_KEYS = [
   "SHOPIFY_STOREFRONT_TOKEN",
   "SHOPIFY_ADMIN_TOKEN",
   "SHOPIFY_SECRET_ID",
+  "SHOPIFY_STOREFRONT_SECRET_ID",
+  "SHOPIFY_ADMIN_SECRET_ID",
+  "SHOPIFY_ADMIN_OPERATIONS",
   "ZCRM_CLIENT_ID",
   "ZCRM_CLIENT_SECRET",
   "ZCRM_REFRESH_TOKEN",
@@ -230,7 +233,28 @@ function testNonSecretConfigAndNoCredentialLiterals() {
   }
 }
 
+async function testAdminIsolation() {
+  configureSecretPointers();
+  process.env.SHOPIFY_ADMIN_OPERATIONS = "disabled";
+  process.env.SHOPIFY_ADMIN_SECRET_ID = "example/shopify-admin";
+  process.env.SHOPIFY_STOREFRONT_SECRET_ID = "example/shopify-storefront";
+  process.env.SHOPIFY_ADMIN_TOKEN = generatedCredential("unused-inline");
+  const storefront = { SHOPIFY_STOREFRONT_TOKEN: generatedCredential("independent-storefront") };
+  const loader = require("../services/integrationSecrets");
+  const client = createClient({ "shopify-storefront": storefront, "shopify-admin": {} });
+  loader._setSecretsClientForTests(client);
+  const shopify = require("../services/shopify");
+  await assert.rejects(shopify.listPriceRules(), { code: "SHOPIFY_ADMIN_UNAVAILABLE" });
+  assert.deepStrictEqual(client.calls, []);
+  assert.deepStrictEqual(await loader.getIntegrationCredentials("shopify-storefront"), storefront);
+  process.env.SHOPIFY_ADMIN_OPERATIONS = "enabled";
+  await assert.rejects(shopify.listPriceRules(), { code: "SHOPIFY_ADMIN_UNAVAILABLE" });
+  assert.deepStrictEqual(client.calls, ["example/shopify-storefront", "example/shopify-admin"]);
+  restoreEnv();
+}
+
 const tests = [
+  ["shopify_admin_disabled_or_incomplete_leaves_storefront_operational", testAdminIsolation],
   ["secret_bundles_resolve_and_cache", testBundleResolutionAndWarmCache],
   ["concurrent_fetches_are_single_flight", testConcurrentSingleFlight],
   ["ttl_expiry_refreshes_secret", testTtlRefresh],

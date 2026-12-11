@@ -63,7 +63,7 @@ const SHOPIFY_HANDLES_BATCH_SIZE = Math.max(
 // Runtime-required config (validated on use)
 // ──────────────────────────────
 async function requireShopifyConfig() {
-  const credentials = await getIntegrationCredentials("shopify");
+  const credentials = await getIntegrationCredentials("shopify-storefront");
   const storefrontToken = String(credentials?.SHOPIFY_STOREFRONT_TOKEN || "").trim();
   const missing = [];
   if (!SHOPIFY_DOMAIN) missing.push("SHOPIFY_DOMAIN");
@@ -105,8 +105,13 @@ async function getStorefrontClient() {
   return storefront;
 }
 
+function isAdminAvailable() {
+  return process.env.SHOPIFY_ADMIN_OPERATIONS === "enabled" && Boolean(process.env.SHOPIFY_ADMIN_SECRET_ID?.trim());
+}
+
 async function getAdminClientOptional() {
-  const credentials = await getIntegrationCredentials("shopify");
+  if (!isAdminAvailable()) return null;
+  const credentials = await getIntegrationCredentials("shopify-admin");
   const adminToken = String(credentials?.SHOPIFY_ADMIN_TOKEN || "").trim();
   if (!SHOPIFY_DOMAIN || !adminToken) return null;
 
@@ -1359,8 +1364,8 @@ async function requireAdmin() {
   const admin = await getAdminClientOptional();
   if (!admin) {
     throw buildShopifyError(
-      "Shopify Admin client not configured (SHOPIFY_ADMIN_TOKEN or SHOPIFY_DOMAIN missing).",
-      "ADMIN_NOT_CONFIGURED"
+      "Shopify Admin operations are unavailable.",
+      "SHOPIFY_ADMIN_UNAVAILABLE"
     );
   }
   return admin;
@@ -1442,5 +1447,6 @@ module.exports = {
 
   // admin
   listPriceRules,
+  isAdminAvailable,
   createDiscountCode,
 };

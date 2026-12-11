@@ -8,22 +8,23 @@ import { join, resolve } from "node:path";
 
 const require = createRequire(new URL("../omnia-journey/package.json", import.meta.url));
 const { chromium, expect } = require("@playwright/test");
-const storefront = "https://ascension-rehearsal.d1yszajjlde5t5.amplifyapp.com";
-const gateway = "https://kk5q02okq4.execute-api.us-east-1.amazonaws.com/isolated";
+const development = process.env.ASCENSION_BROWSER_ENV === "development";
+const storefront = "https://" + (development ? "staging" : "ascension-rehearsal") + ".d1yszajjlde5t5.amplifyapp.com";
+const gateway = "https://kk5q02okq4.execute-api.us-east-1.amazonaws.com/isolated" + (development ? "/dev" : "");
 const expected = process.argv[2];
 const expectedBackend = process.argv[4] || expected;
 assert.match(expected || "", /^[a-f0-9]{40}$/);
 assert(process.argv[3], "Supply an output directory for redacted timing evidence");
 const output = resolve(process.argv[3]);
 const trial = mkdtempSync(join(tmpdir(), "ascension-hosted-browser-"));
-const role = { function: "snoozer-staging-rehearsal", alias: "ascension-candidate" };
+const role = { function: "snoozer-staging-rehearsal", alias: development ? "ascension-development" : "ascension-candidate" };
 const hops = [
   ["welcome-01", "/welcome", "Welcome"],
   ["pod-6-ipad-01", "/pod/pod-6", "Pod"],
   ["ask-snoozer-01", "/ask-snoozer", "Ask Snoozer"],
   ["checkout-01", "/cart", "Checkout"],
 ];
-const report = { expected, revisions: {}, browser: [], voice: [], scope: "Hosted isolated rehearsal with synthetic visit" };
+const report = { expected, revisions: {}, browser: [], voice: [], scope: "Hosted " + (development ? "showroom development" : "isolated rehearsal") + " with synthetic visit" };
 const enrollment = new Map();
 let arrivalToken;
 let ephemeralBrowser;
@@ -119,9 +120,7 @@ try {
   assert.equal((await backend.json()).data.commit, expectedBackend);
   report.revisions = { frontend: manifest.commit, cache: manifest.cacheRevision, backend: expectedBackend };
   const visit = randomUUID();
-  const issued = invoke({ rawPath: "/identity/snooze-code", requestContext: { http: { method: "POST" } },
-    body: JSON.stringify({ sessionId: visit, reason: "manual_create", sourceSurface: "ascension_hosted_rehearsal" }) }, "6");
-  const profileId = JSON.parse(issued.body).data?.profileId;
+  const { profileId } = invoke({ showroomFixture: "synthetic-arrival" });
   assert.match(profileId || "", /^shopper#[0-9]{6}$/);
   for (const [stationId] of hops) {
     const result = invoke({ showroomStation: { action: "provision", stationId } });

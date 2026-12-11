@@ -975,8 +975,10 @@ try {
 function normalizePath(event) {
   const raw = event.rawPath || event.path || "/";
   const stage = event.requestContext?.stage;
-  if (!stage) return raw;
-  return raw.replace(new RegExp(`^/${stage}(?=/|$)`, "i"), "") || "/";
+  const path = stage ? raw.replace(new RegExp(`^/${stage}(?=/|$)`, "i"), "") || "/" : raw;
+  const devRoute = credentialEnvironment === "ascension-rehearsal" && credentialsEnabled &&
+    stage === "isolated" && /^[A-Z]+ \/dev\//.test(event.routeKey || "");
+  return devRoute && path.startsWith("/dev/") ? path.slice(4) : path;
 }
 
 function safeJsonBody(event) {
@@ -3115,6 +3117,10 @@ async function handle(event = {}) {
       ok: true,
       service: "omnia-api",
       ...(releaseCommit ? { commit: releaseCommit } : {}),
+      ...(credentialEnvironment === "ascension-rehearsal" ? {
+        academyVersion: require("./data/academy/manifest.v1.json").version,
+        shopifyAdmin: process.env.SHOPIFY_ADMIN_OPERATIONS === "enabled" ? "enabled" : "disabled",
+      } : {}),
       ts: new Date().toISOString(),
     });
   }
@@ -3531,6 +3537,7 @@ async function handle(event = {}) {
     routePath === "/webhooks/shopify/rewards"
   ) {
     const rewardsResponse = await handleRewardsRoutes(event, {
+      routePath,
       getAssessmentResult,
     });
     if (rewardsResponse) {
@@ -3624,6 +3631,21 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
         enumerable: false,
         configurable: true,
       });
+    }
+    if (event?.showroomFixture === "synthetic-arrival" && hasDirectInvocation(event) &&
+        credentialsEnabled && credentialEnvironment === "ascension-rehearsal") {
+      const sessionId = crypto.randomUUID();
+      const identity = await snoozeIdentityService.issueSnoozeCode({ sessionId, reason: "manual_create" }, {
+        getProfileById: getProfileByIdForIdentity,
+      });
+      if (!isCanonicalSnoozeIdentity(identity)) throw new Error("Synthetic identity unavailable");
+      const patch = customerProfileService.buildCustomerProfilePatch({
+        ...buildIdentityProfilePatch(identity, { sessionId, threadId: sessionId }),
+        sourceSurface: "ascension_synthetic_fixture",
+      });
+      const result = await safeUpsertCustomerProfile(patch, { route: "ascension_synthetic_fixture" });
+      if (!result.ok) throw new Error("Synthetic profile unavailable");
+      return { ok: true, profileId: identity.profileId };
     }
     if (event?.showroomStation && hasDirectInvocation(event)) {
       return await showroomCredentials.administerStation(event.showroomStation);

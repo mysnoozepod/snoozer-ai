@@ -18,6 +18,14 @@ const INTEGRATIONS = Object.freeze({
       "SHOPIFY_ADMIN_TOKEN",
     ]),
   }),
+  "shopify-storefront": Object.freeze({
+    pointerEnv: "SHOPIFY_STOREFRONT_SECRET_ID",
+    credentialKeys: Object.freeze(["SHOPIFY_STOREFRONT_TOKEN"]),
+  }),
+  "shopify-admin": Object.freeze({
+    pointerEnv: "SHOPIFY_ADMIN_SECRET_ID",
+    credentialKeys: Object.freeze(["SHOPIFY_ADMIN_TOKEN"]),
+  }),
   zoho: Object.freeze({
     pointerEnv: "ZOHO_SECRET_ID",
     credentialKeys: Object.freeze([
@@ -56,7 +64,7 @@ function getDefinition(integration) {
 
 function getSecretId(integration) {
   const { definition } = getDefinition(integration);
-  return clean(process.env[definition.pointerEnv]);
+  return clean(process.env[definition.pointerEnv] || (integration === "shopify-storefront" ? process.env.SHOPIFY_SECRET_ID : ""));
 }
 
 function decodeSecretPayload(response = {}) {
@@ -140,6 +148,7 @@ async function getSecretBundle(integration, { forceRefresh = false } = {}) {
 async function getIntegrationCredentials(integration) {
   const { key, definition } = getDefinition(integration);
   const secretId = getSecretId(key);
+  if (key === "shopify-admin" && (process.env.SHOPIFY_ADMIN_OPERATIONS !== "enabled" || !secretId)) return {};
   if (secretId) return getSecretBundle(key);
   return selectCredentialKeys(process.env, definition.credentialKeys);
 }

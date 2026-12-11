@@ -25,7 +25,7 @@ function aws(...args) {
 }
 function configuration(version = "$LATEST") {
   return aws("lambda", "get-function-configuration", "--function-name", target, "--qualifier", version,
-    "--query", "{revision:RevisionId,archivedHash:CodeSha256,runtime:Runtime,isolation:Environment.Variables.SHOWROOM_CREDENTIAL_ENV,visit:Environment.Variables.SHOWROOM_VISIT_CREDENTIALS,device:Environment.Variables.SHOWROOM_DEVICE_CREDENTIALS}");
+    "--query", "{revision:RevisionId,archivedHash:CodeSha256,runtime:Runtime,isolation:Environment.Variables.SHOWROOM_CREDENTIAL_ENV,visit:Environment.Variables.SHOWROOM_VISIT_CREDENTIALS,device:Environment.Variables.SHOWROOM_DEVICE_CREDENTIALS,adminMode:Environment.Variables.SHOPIFY_ADMIN_OPERATIONS,inlineAdmin:Environment.Variables.SHOPIFY_ADMIN_TOKEN != `null`,adminSecret:Environment.Variables.SHOPIFY_ADMIN_SECRET_ID != `null`}");
 }
 function verifyHealth(version) {
   const input = join(scratch, "health.json");
@@ -44,6 +44,9 @@ function assertIsolated(config) {
   assert.equal(config.isolation, "ascension-rehearsal");
   assert.equal(config.visit, "required");
   assert.equal(config.device, "required");
+  assert.equal(config.adminMode, "disabled");
+  assert.equal(config.inlineAdmin, false);
+  assert.equal(config.adminSecret, false);
 }
 
 try {

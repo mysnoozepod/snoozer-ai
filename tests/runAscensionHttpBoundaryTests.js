@@ -33,6 +33,8 @@ async function main() {
     const response = await request("OPTIONS", "/health", { origin });
     assert.equal(response.statusCode, 204);
     assert.equal(response.headers["Access-Control-Allow-Origin"], origin);
+    const allowed = response.headers["Access-Control-Allow-Headers"].split(",");
+    for (const header of ["x-snooze-code", "x-access-code", "idempotency-key"]) assert(allowed.includes(header));
   }
   for (const origin of ["https://unapproved.example", "https://unapproved.amplifyapp.com", "null", "http://localhost:5173"]) {
     const response = await request("OPTIONS", "/health", { origin });

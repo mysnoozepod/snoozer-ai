@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const [endpoint, expectedCommit] = process.argv.slice(2);
-assert.match(endpoint || "", /^https:\/\/[a-z0-9]+\.execute-api\.us-east-1\.amazonaws\.com\/isolated$/);
+assert.match(endpoint || "", /^https:\/\/kk5q02okq4\.execute-api\.us-east-1\.amazonaws\.com\/isolated(?:\/dev)?$/);
 assert.match(expectedCommit || "", /^[a-f0-9]{40}$/);
 const name = "snoozer-staging-rehearsal";
-const alias = "ascension-candidate";
+const alias = endpoint.endsWith("/dev") ? "ascension-development" : "ascension-candidate";
 const scratch = mkdtempSync(join(tmpdir(), "ascension-visit-proof-"));
 const receipts = [];
 const stations = [
@@ -53,10 +53,7 @@ try {
   assert.equal((await invokeHttp("/identity/check-in", { body: {} })).status, 404);
   receipts.push("deployed release, explicit routes, origin restriction, protected journey");
 
-  // Use the prior private version only to issue a new identity with no contact information.
-  const issued = invoke({ rawPath: "/identity/snooze-code", requestContext: { http: { method: "POST" } },
-    body: JSON.stringify({ sessionId: uuid, reason: "manual_create", sourceSurface: "ascension_rehearsal" }) }, "6");
-  const profileId = JSON.parse(issued.body).data?.profileId;
+  const { profileId } = invoke({ showroomFixture: "synthetic-arrival" });
   assert(profileId && /^shopper#[0-9]{6}$/.test(profileId), "Synthetic profile issuance failed");
   for (const [stationId] of stations) {
     const provision = invoke({ showroomStation: { action: "provision", stationId } });

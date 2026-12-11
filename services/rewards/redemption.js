@@ -205,7 +205,8 @@ function verifiedApplication(offerId, options = {}) {
 }
 
 function redemptionEnabled(options) {
-  return String(process.env.REWARDS_REDEMPTION_ENABLED).toLowerCase() === "true" || options.redemptionEnabled === true;
+  const enabled = String(process.env.REWARDS_REDEMPTION_ENABLED).toLowerCase() === "true" || options.redemptionEnabled === true;
+  return enabled && (options.shopify ? typeof options.shopify.createDiscountCode === "function" : shopify.isAdminAvailable());
 }
 
 function canRedeemOfferInCart(offerId, options = {}) {
