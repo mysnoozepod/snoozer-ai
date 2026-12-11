@@ -783,7 +783,7 @@ export const useStore = create((set, get) => ({
   addLinesToAuthoritativeCart: async ({
     lines = [],
     sourcePage = "unknown",
-    idempotencyKey = globalThis.crypto?.randomUUID?.(),
+    idempotencyKey,
   } = {}) => serializeCartMutation(set, "cart_line_add", async () => {
     if (!shouldAutoSyncShopifyCart()) {
       throw new Error("Shopify cart sync is disabled.");
@@ -810,8 +810,9 @@ export const useStore = create((set, get) => ({
       }
 
       const shopperId = currentShopperId();
+      const mutationKey = idempotencyKey === undefined ? globalThis.crypto?.randomUUID?.() : idempotencyKey;
       const response = shopperId
-        ? await api.addLinesToShopperCart({ lines: finalLines, idempotencyKey })
+        ? await api.addLinesToShopperCart({ lines: finalLines, idempotencyKey: mutationKey })
         : existingCartId
           ? await api.addLinesToCart({ cartId: existingCartId, lines: finalLines })
           : await api.createCart({ lines: finalLines });

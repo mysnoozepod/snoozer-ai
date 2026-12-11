@@ -188,6 +188,7 @@ test("Shop renders only the approved catalog and supports search, sort, Quick Vi
   await quick.getByRole("button", { name: "Add to Cart" }).click();
   await expect(page.getByText(/added to your Shopify cart/)).toBeVisible();
   expect(mocks.calls.adds).toHaveLength(1);
+  expect(mocks.calls.adds[0].idempotencyKey).toMatch(/^[\da-f-]{36}$/i);
   expect(mocks.calls.adds[0].lines[0].merchandiseId).toBe("gid://shopify/ProductVariant/1002");
   expect(mocks.calls.adds[0].lines[0].attributes).toEqual(expect.arrayContaining([{ key: "_Source", value: "Shop" }]));
   await expect(page.getByRole("button", { name: /Cart 1 item/ })).toBeVisible();
@@ -278,6 +279,7 @@ test("Sleep Essentials shows the selected pillow size in Cart and preserves its 
   await pillow.getByLabel(/Pillow Size/i).selectOption(kingVariant);
   await pillow.getByRole("button", { name: "Add to Cart" }).click();
   await expect(pillow.getByText("In Cart", { exact: true }).first()).toBeVisible();
+  expect(mocks.calls.adds[0].idempotencyKey).toMatch(/^[\da-f-]{36}$/i);
   expect(mocks.calls.adds[0].lines[0].merchandiseId).toBe(kingVariant);
   await page.getByRole("button", { name: /Cart 1 item/ }).click();
   await expect(page.getByRole("heading", { name: "CarbonCool Omniphase Pillow - King", exact: true })).toBeVisible();
