@@ -39,6 +39,7 @@ async function invokeHttp(path, { body, headers, method } = {}) {
 const provisioned = new Map();
 let arrivalToken;
 let current;
+let cartTouched = false;
 const visitHeaders = ({ station, credential }) => ({ "x-showroom-station": station, "x-showroom-visit": credential });
 try {
   const health = await invokeHttp("/health");
@@ -97,17 +98,21 @@ try {
   if (process.env.ASCENSION_STOREFRONT_SMOKE === "1") {
     const product = await invokeHttp("/shopify/getProduct", { body: { idOrHandle: "gel-convolution-pillow" } });
     assert.equal(product.status, 200);
-    assert.equal(product.data.handle, "gel-convolution-pillow");
-    const variant = product.data.variants.find(({ available, price, currencyCode }) => available && price > 0 && currencyCode === "USD");
+    const detail = product.data.product || product.data;
+    assert.equal(detail.handle, "gel-convolution-pillow");
+    const variant = detail.variants.find(({ available, price, currencyCode }) => available && price > 0 && currencyCode === "USD");
     assert(variant?.id?.startsWith("gid://shopify/ProductVariant/"), "Expected a verified, available Storefront variant");
     const headers = visitHeaders(current);
     const add = () => invokeHttp("/shopify/cart/owned/addLines", { headers,
       body: { lines: [{ merchandiseId: variant.id, quantity: 1 }], idempotencyKey: uuid } });
     const added = await add();
     assert.equal(added.status, 200, "Storefront add failed: " + added.status + " " + String(typeof added.data === "string" ? added.data : added.data?.code || "unavailable"));
+    cartTouched = true;
     const retried = await add();
     assert.equal(retried.status, 200);
-    assert.equal(retried.data.cart.totalQuantity, 1);
+    const lines = retried.data.cart.lines;
+    const entries = Array.isArray(lines) ? lines : (lines?.nodes || lines?.edges?.map(({ node }) => node) || []);
+    assert.equal(entries.reduce((total, line) => total + line.quantity, 0), 1);
     const checkout = await invokeHttp("/shopify/cart/owned/prepareCheckout", { headers, body: {} });
     assert.equal(checkout.status, 200);
     assert(new URL(checkout.data.checkoutUrl).protocol === "https:");
@@ -115,6 +120,7 @@ try {
     assert.equal(offers.status, 200);
     assert((offers.data.offers || []).every(({ cartRedemptionAvailable }) => cartRedemptionAvailable === false));
     assert.equal((await invokeHttp("/shopify/cart/owned/clear", { headers, body: {} })).status, 200);
+    cartTouched = false;
     receipts.push("live Storefront product, exact variant price, idempotent cart add, owned checkout preparation, cart clearing and disabled reward offers");
   }
   const ended = await invokeHttp("/visit/end", { headers: visitHeaders(current), body: {} });
@@ -123,6 +129,11 @@ try {
   receipts.push("visit termination acknowledged");
   console.log(JSON.stringify({ commit: expectedCommit, receipts }));
 } finally {
+  if (current) {
+    const headers = visitHeaders(current);
+    if (cartTouched) await invokeHttp("/shopify/cart/owned/clear", { headers, body: {} }).catch(() => {});
+    await invokeHttp("/visit/end", { headers, body: {} }).catch(() => {});
+  }
   if (arrivalToken) invoke({ showroomArrival: { stationId: "welcome-01", action: "revoke" } });
   for (const [stationId] of provisioned) invoke({ showroomStation: { action: "revoke", stationId } });
   rmSync(scratch, { recursive: true, force: true });

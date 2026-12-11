@@ -6,6 +6,8 @@ import { join } from "node:path";
 const region = "us-east-1";
 const apiId = "kk5q02okq4";
 const lambda = "snoozer-staging-rehearsal";
+const wsLambda = "snoozer-ascension-rehearsal-ws";
+const wsLogGroup = "/aws/lambda/" + wsLambda;
 const logGroup = "/aws/lambda/" + lambda;
 const dashboard = "snoozer-ascension-rehearsal";
 const scratch = mkdtempSync(join(tmpdir(), "snoozer-metrics-"));
@@ -39,6 +41,8 @@ try {
 
   const widget = (y, title, stat, metrics) => ({ type: "metric", x: 0, y, width: 12, height: 6,
     properties: { region, title, stat, period: 300, view: "timeSeries", metrics } });
+  const insights = (y, title, groups, query) => ({ type: "log", x: 0, y, width: 24, height: 6,
+    properties: { region, title, view: "table", query: groups.map((name) => "SOURCE '" + name + "'").join(" | ") + "\n| " + query } });
   const definition = { widgets: [
     widget(0, "Gateway latency", "p95", [["AWS/ApiGateway", "Latency", "ApiId", apiId, "Stage", "isolated"],
       ["AWS/ApiGateway", "IntegrationLatency", "ApiId", apiId, "Stage", "isolated"]]),
@@ -46,6 +50,12 @@ try {
       ["AWS/ApiGateway", "5xx", "ApiId", apiId, "Stage", "isolated"]]),
     widget(12, "Backend errors and invocation throttles", "Sum", [["AWS/Lambda", "Errors", "FunctionName", lambda],
       ["AWS/Lambda", "Throttles", "FunctionName", lambda]]),
+    widget(18, "Device invocation and errors", "Sum", [["AWS/Lambda", "Invocations", "FunctionName", wsLambda],
+      ["AWS/Lambda", "Errors", "FunctionName", wsLambda]]),
+    insights(24, "Model and Academy activity", [logGroup],
+      "filter src = \"ask-snoozer.conversation-core\" or src = \"ask-snoozer.quality-trace\" | stats count(*) as events by src, msg, bin(5m)"),
+    insights(30, "Authorization, commerce, and voice events", [logGroup, wsLogGroup],
+      "filter src like /visit|shopify|rewards|hud|device|websocket/ | stats count(*) as events by src, msg, bin(5m)"),
   ] };
   const file = join(scratch, "dashboard.json");
   writeFileSync(file, JSON.stringify(definition));
@@ -61,6 +71,14 @@ try {
       "--dimensions", "Name=FunctionName,Value=" + lambda, "--period", "300", "--evaluation-periods", "2",
       "--datapoints-to-alarm", "2", "--threshold", threshold, "--treat-missing-data", "notBreaching", ...stat);
   }
+  aws("cloudwatch", "put-metric-alarm", "--alarm-name", dashboard + "-gateway-5xx", "--namespace", "AWS/ApiGateway",
+    "--metric-name", "5xx", "--comparison-operator", "GreaterThanOrEqualToThreshold",
+    "--dimensions", "Name=ApiId,Value=" + apiId, "Name=Stage,Value=isolated", "--period", "300", "--evaluation-periods", "2",
+    "--datapoints-to-alarm", "2", "--threshold", "3", "--treat-missing-data", "notBreaching", "--statistic", "Sum");
+  aws("cloudwatch", "put-metric-alarm", "--alarm-name", dashboard + "-device-errors", "--namespace", "AWS/Lambda",
+    "--metric-name", "Errors", "--comparison-operator", "GreaterThanOrEqualToThreshold",
+    "--dimensions", "Name=FunctionName,Value=" + wsLambda, "--period", "300", "--evaluation-periods", "2",
+    "--datapoints-to-alarm", "2", "--threshold", "3", "--treat-missing-data", "notBreaching", "--statistic", "Sum");
   const alarms = aws("cloudwatch", "describe-alarms", "--alarm-name-prefix", dashboard);
   console.log(JSON.stringify({ dashboard, logRetentionDays: 14, alarms: alarms.MetricAlarms.map(({ AlarmName, StateValue }) => [AlarmName, StateValue]) }));
 } catch (error) {

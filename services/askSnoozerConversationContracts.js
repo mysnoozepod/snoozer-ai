@@ -253,11 +253,35 @@ const CLAIM_SOURCE_TOOLS = Object.freeze({
   cart: new Set(["get_cart"]),
 });
 
+function commerceFieldsMatch(claim, cards) {
+  const statement = clean(claim.value);
+  const variantIds = [...statement.matchAll(/gid:\/\/shopify\/ProductVariant\/(\d+)/g)].map(([gid]) => gid);
+  const citesAvailability = /\b(?:in stock|available for sale|out of stock|not available for sale|sold out)\b/i.test(statement);
+  const unavailable = /\b(?:out of stock|not available for sale|sold out)\b/i.test(statement);
+  if (!variantIds.length && !citesAvailability) return true;
+  const variants = cards.flatMap((card) => Array.isArray(card?.variants) ? card.variants : []);
+  if (variantIds.length && !variantIds.every((id) => variants.some((variant) => variant.id === id))) return false;
+  if (!citesAvailability) return true;
+  const candidates = variantIds.length ? variants.filter(({ id }) => variantIds.includes(id)) : cards;
+  if (!variantIds.length && cards.length !== 1) return false;
+  return candidates.length > 0 && candidates.every((item) => {
+    if (!variantIds.length && item.availabilityResolved !== true) return false;
+    const available = item.availableForSale ?? item.available;
+    return typeof available === "boolean" && available === !unavailable;
+  });
+}
+
 function claimSourceMatchesResult(claim = {}, result = {}) {
   const kind = clean(claim.kind);
   const sourceKey = clean(claim.sourceKey).toLowerCase();
   const data = result?.data || {};
   if (!sourceKey || !result?.ok || result.name !== clean(claim.sourceTool)) return false;
+  if (kind === "policy") return data.known === true && [data.sourceKey, data.topic].some((key) => clean(key).toLowerCase() === sourceKey);
+  if (kind === "rewards") {
+    const points = /\b(?:have|earned|balance is)\s+(\d+(?:,\d{3})*)\s+(?:sleep\s+)?points\b/i.exec(clean(claim.value))?.[1];
+    return sourceKey === clean(data.source).toLowerCase() && Boolean(data.summary) &&
+      (!points || Number(points.replace(/,/g, "")) === data.summary.lifetimeSleepPoints);
+  }
   if (!["product", "commerce", "compatibility"].includes(kind)) return true;
 
   const handles = unique([
@@ -279,9 +303,11 @@ function claimSourceMatchesResult(claim = {}, result = {}) {
   if (result.name === "quote_configuration" && kind === "commerce" && exactConfiguration) return data.ok === true;
   if (kind !== "compatibility") {
     const sourceIdentifiers = [clean(data.source).toLowerCase()].filter(Boolean);
-    if (kind === "commerce" && sourceIdentifiers.includes(sourceKey)) return true;
+    const sourceCards = (data.products || []).map((item) => item?.commerce || item).filter(Boolean);
+    if (kind === "commerce" && sourceIdentifiers.includes(sourceKey)) return commerceFieldsMatch(claim, sourceCards);
     const sourceParts = unique(sourceKey.split(",").map((part) => part.trim()));
     if (!sourceParts.length || !sourceParts.every((part) => [...handles, ...documentKeys].includes(part))) return false;
+    if (kind === "commerce") return commerceFieldsMatch(claim, sourceCards.filter((item) => sourceParts.includes(clean(item.handle).toLowerCase())));
     if (kind !== "product") return true;
     const dimensions = dimensionsIn(claim.value);
     if (!dimensions.length) return true;

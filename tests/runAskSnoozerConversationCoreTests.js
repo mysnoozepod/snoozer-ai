@@ -452,6 +452,29 @@ function testClaimSourceAndJourneyProjectionIntegrity() {
   });
   assert.equal(commerceSource.valid, true, JSON.stringify(commerceSource.errors));
 
+  const validateCommerceClaim = (value, product) => validateConversationResponse(JSON.parse(finalResponse({
+    reply: value, productHandles: [handle], preferences: [], decisions: [],
+    claims: [{ kind: "commerce", value, sourceTool: "get_live_commerce", sourceKey: handle }],
+    references: { presentedProductHandles: [handle], comparisonProductHandles: [],
+      lastDiscussedProductHandle: handle, lastDiscussedBaseHandle: null },
+  })), { groundedProductHandles: [handle], successfulTools: ["get_live_commerce"],
+    successfulToolResults: [{ ok: true, name: "get_live_commerce", data: { products: [{ handle, ...product }] } }], manifest });
+  const variant = { id: "gid://shopify/ProductVariant/123", availableForSale: true };
+  assert(validateCommerceClaim("This is in stock.", { availabilityResolved: true, available: true }).valid);
+  assert(!validateCommerceClaim("This is in stock.", { availabilityResolved: false, available: true }).valid);
+  assert(!validateCommerceClaim("This is sold out.", { availabilityResolved: true, available: true }).valid);
+  assert(validateCommerceClaim(variant.id + " is in stock.", { variants: [variant] }).valid);
+  assert(!validateCommerceClaim("gid://shopify/ProductVariant/456 is in stock.", { variants: [variant] }).valid);
+
+  const verifyPolicyClaim = (sourceKey, known) => validateConversationResponse(JSON.parse(finalResponse({
+    reply: "Verified delivery terms are available.", productHandles: [], preferences: [], decisions: [],
+    claims: [{ kind: "policy", value: "Verified delivery terms are available.", sourceTool: "get_policy", sourceKey }],
+    references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
+  })), { successfulTools: ["get_policy"], successfulToolResults: [{ ok: true, name: "get_policy", data: { known, sourceKey: "canonical-delivery" } }], manifest });
+  assert(verifyPolicyClaim("canonical-delivery", true).valid);
+  assert(!verifyPolicyClaim("invented-warranty", true).valid);
+  assert(!verifyPolicyClaim("canonical-delivery", false).valid);
+
   const displayClaim = {
     kind: "showroom_display", value: "Pod 2 displays a King mattress.",
     sourceTool: "showroom_manifest", sourceKey: "pod-2",
