@@ -81,3 +81,35 @@ jobs:
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.30.0
           "$(go env GOPATH)/bin/gitleaks" dir . --redact --no-banner
+
+  browser:
+    name: Production-bundle browser regressions
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_DEPLOYMENT_ROLE: review
+      VITE_DEVICE_ID: admin-dev
+      VITE_BUILD_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            omnia-journey/package-lock.json
+      - run: |
+          npm ci --no-audit --no-fund
+          npm --prefix omnia-journey ci --no-audit --no-fund
+      - working-directory: omnia-journey
+        run: |
+          npx playwright install --with-deps chrome
+          npm run build
+          npx playwright test -c playwright.welcome-device.config.cjs --reporter=line
+          npx playwright test -c playwright.rest-test.config.cjs --reporter=line
+          npx playwright test -c playwright.ask-snoozer.config.cjs --reporter=line
+          npx playwright test -c playwright.commerce.config.cjs --reporter=line

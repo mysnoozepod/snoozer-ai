@@ -28,3 +28,11 @@ The owner-led sequence is Greet → Connect → Discover → Test → Choose →
 ## Evaluation and certification
 
 Run `node tests/runAscensionAcademyTests.js` for schema, provenance, reference, 20 selection and three model-input tests. The selection fixture is independent from runtime data. It is a regression suite, and certification requires held-out semantic evaluations with weighted scores and mandatory truth, privacy and consent gates. The original Academy sales-floor runner remains available. Use fresh synthetic sessions for live comparisons and report provider or infrastructure failures separately.
+
+## Closeout edition
+
+Version 1.1.0 expands the operational catalog to 20 departments, 50 courses, 80 lessons, 80 playbooks and 50 cases. The [curriculum](../data/academy/curriculum.v1.json) and [case library](../data/academy/cases.v1.json) retain provenance and review status. General methodology guides communication and decision support. Store policies and product facts require their respective authoritative source.
+
+Run `node tests/runAscensionAcademyTests.js` after editing curriculum records. Run `node tests/benchmarkAscensionAcademyRetrieval.js <report-path>` for frozen paraphrase retrieval. The two-entry and 1,000-byte prompt budgets still apply. Tests can expose selected department, named cues, exclusions, ranking score and retrieval latency without including the shopper's text in the diagnostic fields.
+
+The [semantic evaluation scenarios](../tests/fixtures/academy-semantic-certification.v1.json) are separate from runtime data. A reviewer masks build identities and grades captured transcripts against the competency and mandatory gates. Run `node tests/runAscensionAcademyCertification.js <review-results.json>` with the corpus version, external evaluator reference, and a result array. Each result identifies its case, evidence reference, seven numeric competency scores, and true or false for each mandatory gate. A case with a failed mandatory gate fails regardless of its weighted score. The current corpus is unscored.

@@ -54,7 +54,9 @@ async function setup(page, { holdSave = false, restTest = true, stationFlow = fa
     deriveEffectiveThreadId: (_event, body) => body.sessionId,
     safeResolveSnoozeIdentity: async ({ shopperId, sessionId, snoozeCode }) =>
       stationFlow && snoozeCode === visitIdentity.snoozeCode ? { ...visitIdentity, sessionId } : { shopperId, sessionId },
-    safeGetCustomerProfile: async () => null,
+    safeGetCustomerProfile: async ({ profileId }) => stationFlow && profileId === visitIdentity.profileId
+      ? { profile: { profileId, shopperId: visitIdentity.shopperId } }
+      : null,
     activeJourneyService,
     loadShowroomManifest: () => manifest,
     log: () => {},

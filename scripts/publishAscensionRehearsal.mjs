@@ -58,12 +58,17 @@ try {
   } else {
     const previous = configuration();
     assertIsolated(previous);
-    const upload = aws("lambda", "update-function-code", "--function-name", target, "--revision-id", previous.revision,
-      "--zip-file", "fileb://" + archive, "--query", "{archivedHash:CodeSha256,revision:RevisionId}");
-    assert.equal(upload.archivedHash, hash);
+    if (previous.archivedHash !== hash) {
+      const upload = aws("lambda", "update-function-code", "--function-name", target, "--revision-id", previous.revision,
+        "--zip-file", "fileb://" + archive, "--query", "{archivedHash:CodeSha256,revision:RevisionId}");
+      assert.equal(upload.archivedHash, hash);
+    }
     aws("lambda", "wait", "function-updated", "--function-name", target);
+    const staged = configuration();
+    assertIsolated(staged);
+    assert.equal(staged.archivedHash, hash);
     const version = aws("lambda", "publish-version", "--function-name", target, "--code-sha256", hash,
-      "--revision-id", upload.revision, "--description", "Ascension isolated " + commit, "--query", "Version");
+      "--revision-id", staged.revision, "--description", "Ascension isolated " + commit, "--query", "Version");
     verifyHealth(version);
     const rollback = aws("lambda", "get-alias", "--function-name", target, "--name", "ascension-rollback");
     aws("lambda", "update-alias", "--function-name", target, "--name", "ascension-rollback", "--revision-id",

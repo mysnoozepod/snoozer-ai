@@ -35,3 +35,11 @@ Candidate backend built at `1b1691cb4b650ba5a857bcc4580a3efcfc4030ef` is deploye
 2. Implement scoped, short-lived visit credentials issued by verified check-in. Validate initial issuance, expiry, revocation, cross-station resume and write isolation without requiring an account signup.
 3. Wire the trusted device authorizer and test enrollment, reconnect, revocation and zone separation on installed devices before giving the device network production data.
 4. Complete independent certification, the browser and cloud review for both surfaces, and live performance gates before promoting the candidate. Treat the initial curriculum as the foundation for additional lessons and cases.
+
+## December 11 closeout execution
+
+- Verified the original shared showroom baseline and preserved the separate storefront history. Built and published independently scoped HTTP and WebSocket rehearsals. Verified immutable HTTP release hashes, alias rollback and restoration, and the Amplify-hosted PWA revision.
+- Validated one synthetic visit through all four showroom station types in hosted Chrome. The flow used a verified arrival, single-use station-bound handoffs, and an acknowledged End Visit. Verified a real WebSocket admission and a missing-ticket denial. Physical installations, real sensor events, and the managed-device handoff experience remain outside this evidence.
+- Expanded the Academy to 20 departments, 50 courses, 80 lessons, 80 playbooks, and 50 cases. Freeze and score the independent semantic corpus before certification. The 105-case deterministic retrieval corpus measured 95/100 primary-department selections, 97/100 expected-department coverage, and 5/5 no-match cases. The separate multi-turn semantic corpus has 24 unscored scenarios.
+- Fixed two frontend artifact issues, checked build markers served by Amplify, and repaired a stale browser profile fixture. Verified 55 Rest Test cases, 27 Welcome and assessment cases, 11 Ask Snoozer cases, and 12 commerce cases, including the retry-key and exact-variant regressions. Hosted audio is tracked separately from fixture timing.
+- Remaining shared release prerequisites are recorded in the owner's closeout handoff. Shared staging still uses Lambda 38 and Amplify job 528.
