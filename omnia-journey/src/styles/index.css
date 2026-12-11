@@ -922,9 +922,11 @@
 }
 
 @media (741px <= height <= 790px) and (min-width: 1280px) {
-  [data-ask-snoozer-workspace="true"] [data-ask-section="advisor"] { padding-block: 14px; }
-  [data-ask-advisor-avatar="true"] { height: 150px; }
-  [data-ask-advisor-avatar="true"] > img { width: 142px; height: 142px; }
+  [data-ask-snoozer-workspace="true"] [data-ask-section="advisor"] { padding-block: 12px; }
+  [data-ask-snoozer-workspace="true"] [data-ask-advisor-avatar="true"] { height: 150px; }
+  [data-ask-snoozer-workspace="true"] [data-ask-advisor-avatar="true"] > img { width: 142px; height: 142px; }
+  [data-ask-snoozer-workspace="true"] [data-ask-quick-starters="true"] { margin-top: 6px; }
+  [data-ask-snoozer-workspace="true"] [data-ask-quick-starters-grid="true"] { gap: 6px; }
 }
 
 /* Keep the dedicated Ask Snoozer advisor fully usable when 100% browser zoom
