@@ -919,8 +919,11 @@ function rawJsonResponse(event, statusCode, body = {}, extraHeaders = {}) {
   };
 }
 
+const PRIVATE_LOG_FIELDS = /^(?:snoozeCode|accessCode|profileId|(?:incoming|source|canonical|previous|resolved)?shopperIds?|authorization|apiKey|credential|token)$/i;
+
 function log(src, msg, extra = {}) {
-  console.log(JSON.stringify({ src, msg, time: new Date().toISOString(), ...extra }));
+  console.log(JSON.stringify({ src, msg, time: new Date().toISOString(), ...extra },
+    (key, value) => PRIVATE_LOG_FIELDS.test(key) ? undefined : value));
 }
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -1274,6 +1277,16 @@ function isObject(x) {
   return x && typeof x === "object" && !Array.isArray(x);
 }
 
+function deepMerge(target, patch) {
+  if (!isObject(patch)) return isObject(target) ? target : patch;
+  const merged = { ...(isObject(target) ? target : {}) };
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    merged[key] = isObject(value) ? deepMerge(merged[key], value) : value;
+  }
+  return merged;
+}
+
 // Normalize legacy patch shapes into SCO schema
 function normalizeContextPatch(patch, aiResult = null) {
   const p = isObject(patch) ? { ...patch } : {};
@@ -1369,6 +1382,21 @@ async function putSessionItemIfMissing({ sessionId, context, iso, ttl }) {
       ConditionExpression: "attribute_not_exists(sessionId)",
     })
   );
+}
+
+async function saveSessionContext(sessionId, context) {
+  if (String(sessionId).startsWith(WELCOME_ARRIVAL_PREFIX)) throw new Error("Invalid browser session ID");
+  const iso = nowIso();
+  const ttl = ttlEpochSeconds(30);
+  await ddbDoc.send(new UpdateCommand({
+    TableName: SESSIONS_TABLE,
+    Key: { sessionId },
+    UpdateExpression: "SET #context = :c, updatedAt = :u, lastActiveAt = :u, #ttl = :t",
+    ExpressionAttributeNames: { "#context": "context", "#ttl": "ttl" },
+    ExpressionAttributeValues: { ":c": context, ":u": iso, ":t": ttl },
+    ReturnValues: "NONE",
+  }));
+  return { iso, ttl };
 }
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬

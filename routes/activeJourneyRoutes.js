@@ -41,7 +41,7 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
   const manifest = loadShowroomManifest();
   const allowedProductHandles = new Set((manifest?.products || []).map((product) => String(product?.handle || "").trim().toLowerCase()).filter(Boolean));
   try {
-    const resolved = await activeJourneyService.resolve({ identity: { ...identity, sessionId }, canonicalRecommendation, surface: body?.surface, forceNew: body?.forceNew === true });
+    const resolved = await activeJourneyService.resolve({ identity: { ...identity, sessionId }, canonicalRecommendation, surface: body?.surface });
     if (routePath === "/journey/resolve") {
       log("active-journey.resolve", "ok", { traceId, journeyId: resolved.journey.journeyId, revision: resolved.journey.revision, surface: resolved.journey.currentSurface, created: resolved.created, resumed: resolved.resumed, rotated: resolved.rotated, readMs: resolved.readMs, totalMs: Date.now() - startedAt });
       return response(event, 200, {

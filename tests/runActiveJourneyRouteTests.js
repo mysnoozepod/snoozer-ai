@@ -38,6 +38,8 @@ async function invoke(path, body) {
   assert.equal(resolved.statusCode, 200);
   assert.equal(resolved.body.activeJourney.currentSurface, "welcome");
   assert.equal(resolved.body.qualitySignals.journeyHydrated, true);
+  const resumed = await invoke("/journey/resolve", { snoozeCode: "1234", sessionId: "browser-b", surface: "pod", forceNew: true });
+  assert.equal(resumed.body.activeJourney.journeyId, resolved.body.activeJourney.journeyId);
 
   const first = await invoke("/journey/event", { snoozeCode: "1234", sessionId: "browser-a", expectedRevision: 0, surface: "pod", event: { type: "configuration_changed", payload: { productHandle: "12-dual-comfort-hybrid", size: "Queen", acceptanceStatus: "accepted" } } });
   assert.equal(first.statusCode, 200);

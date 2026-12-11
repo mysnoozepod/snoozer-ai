@@ -117,8 +117,8 @@ function activeJourneyIdentityBody(extra = {}) {
   };
 }
 
-export async function resolveActiveJourney({ surface, forceNew = false } = {}) {
-  const requestedIdentity = activeJourneyIdentityBody({ surface, forceNew });
+export async function resolveActiveJourney({ surface } = {}) {
+  const requestedIdentity = activeJourneyIdentityBody({ surface });
   const raw = await retryableRequest("/journey/resolve", {
     method: "POST",
     body: requestedIdentity,

@@ -13,7 +13,9 @@
 
 The source and gateway configuration confirmed an unauthenticated legacy session-context route. No application callers were found on the showroom branch or main, and the available 14-day CloudWatch search returned zero matching events. The candidate retires the raw read and patch routes with a uniform response, removes the unrestricted merge, and keeps Active Journey as the visit handoff.
 
-The candidate denies reindexing when administrative credentials are absent or invalid. The Lambda accepts only exact approved origins and stops logging malformed request bodies. Local route boundary tests pass. API Gateway still has localhost in its CORS policy and owns the external preflight behavior. Authorization of Active Journey, device provisioning and WebSockets, data retention, and cloud enforcement remain release gates.
+The candidate denies reindexing when administrative credentials are absent or invalid. The Lambda accepts only exact approved origins and stops logging malformed request bodies and known identity/credential fields through its common logger. Local route boundary tests pass. API Gateway still has localhost in its CORS policy and owns the external preflight behavior. Current clients cannot request unconditional visit rotation. Conversation Core regression testing caught an internal dependency on the legacy merge and persistence helpers. They remain available inside the backend, and the merge excludes reserved object keys.
+
+Active Journey and Ask still need a uniform verified visit capability across stations. The current named dev WebSocket API uses an unauthenticated connect route, and the handler's registry check alone is insufficient for a production device trust boundary. Production promotion remains gated on staged authorization, a credential distribution path, and validation of cloud controls. No endpoint abuse or physical device action was attempted.
 
 ## Phases C–H — Academy, validation, and release
 
