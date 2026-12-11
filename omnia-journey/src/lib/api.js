@@ -442,7 +442,12 @@ export async function createShowroomHandoff(stationId) {
 }
 
 export async function endVerifiedShowroomVisit() {
-  if (readShowroomVisit()) await request("/visit/end");
+  if (!readShowroomVisit()) return;
+  try {
+    await request("/visit/end", { body: {} });
+  } catch (error) {
+    if (error.status !== 401) throw error;
+  }
 }
 
 let showroomRenewal;

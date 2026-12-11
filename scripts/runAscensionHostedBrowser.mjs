@@ -48,12 +48,17 @@ async function newStation(id, path) {
   await context.addInitScript(({ id, token, arrivalToken }) => {
     localStorage.setItem("snooze.showroom-enrollment.v1", JSON.stringify({ stationId: id, token }));
     if (arrivalToken) localStorage.setItem("snooze.welcome-station-credential.v1", JSON.stringify({ stationId: id, token: arrivalToken }));
-    window.snoozerTrial = { started: null, playing: null };
+    window.snoozerTrial = { activeVoiceRequest: null, playing: {}, terminal: {} };
+    window.addEventListener("mysnoozepod:ask-snoozer-voice-timing", ({ detail }) => {
+      if (detail.phase === "tts_start" && detail.requestId) window.snoozerTrial.activeVoiceRequest = detail.requestId;
+      if (detail.phase === "tts_complete" && detail.requestId) window.snoozerTrial.terminal[detail.requestId] = true;
+    });
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      if (window.snoozerTrial.started !== null && this.src.startsWith("blob:") && !this.muted && this.volume > 0.25) {
+      if (this.src.startsWith("blob:") && !this.muted && this.volume > 0.25) {
         this.addEventListener("playing", () => {
-          window.snoozerTrial.playing ??= performance.now();
+          const requestId = window.snoozerTrial.activeVoiceRequest;
+          if (requestId) window.snoozerTrial.playing[requestId] ??= performance.now();
         }, { once: true });
       }
       return play.call(this);
@@ -83,22 +88,25 @@ async function oneVoiceTurn(page, message) {
   const composer = page.getByRole("textbox", { name: "Ask Snoozer" });
   await composer.fill(message);
   const start = Date.now();
-  await page.evaluate(() => { window.snoozerTrial.started = performance.now(); window.snoozerTrial.playing = null; });
+  const browserStarted = await page.evaluate(() => performance.now());
   const match = page.waitForResponse((response) => response.url() === gateway + "/ask-snoozer" && response.request().method() === "POST");
   await composer.press("Enter");
   const response = await match;
+  const responseMs = Date.now() - start;
   const body = await response.json();
   const meta = body.meta || body.data?.meta || body.metadata || {};
   const core = meta.conversationCore || {};
   const error = core.transportFailure?.kind || core.fallbackReason || meta.metrics?.fallbackKind || body.error?.code || null;
   const fallback = body.ok === false || body.status === "fallback" || !!meta.metrics?.fallbackUsed || !!core.fallbackReason;
   let firstSpeechMs = null;
-  if (!fallback) {
-    await page.waitForFunction(() => window.snoozerTrial.playing !== null, undefined, { timeout: 12000 }).catch(() => {});
-    firstSpeechMs = await page.evaluate(() => window.snoozerTrial.playing == null ? null :
-      Math.round(window.snoozerTrial.playing - window.snoozerTrial.started));
+  const requestId = meta.requestId || body.traceId || response.headers()["x-trace-id"];
+  if (!fallback && requestId) {
+    await page.waitForFunction((id) => Object.hasOwn(window.snoozerTrial.playing, id), requestId, { timeout: 12000 }).catch(() => {});
+    firstSpeechMs = await page.evaluate(({ id, started }) => Object.hasOwn(window.snoozerTrial.playing, id) ?
+      Math.round(window.snoozerTrial.playing[id] - started) : null, { id: requestId, started: browserStarted });
+    if (firstSpeechMs !== null) await page.waitForFunction((id) => window.snoozerTrial.terminal[id], requestId, { timeout: 8000 }).catch(() => {});
   }
-  return { status: response.status(), fallback, error, responseMs: Date.now() - start, firstSpeechMs,
+  return { status: response.status(), fallback, error, responseMs, firstSpeechMs,
     modelMs: core.modelMs ?? null, academyVersion: core.academy?.version ?? null, lessonIds: core.academy?.lessonIds || [] };
 }
 
@@ -148,6 +156,7 @@ try {
     assert.equal(resumed.profileId, profileId);
     assert.equal(resumed.journeyId, first.activeJourney.journeyId);
     await expect(page.getByRole("button", { name: "Move to another station" })).toBeVisible();
+    assert(await page.evaluate(() => Boolean(sessionStorage.getItem("snooze.showroom-visit.v1"))), label + " did not retain the verified station grant");
     report.browser.push(label + " resumed the same visit");
     if (id === "ask-snoozer-01" && process.env.ASCENSION_HOSTED_VOICE === "1") {
       const messages = ["What should I notice when I try the bed flat?", "What is the difference between a mattress and a motion base?"];

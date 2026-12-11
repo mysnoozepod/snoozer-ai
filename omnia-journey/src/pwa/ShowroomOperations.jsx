@@ -157,7 +157,11 @@ export default function ShowroomOperations() {
   }
 
   async function endSession() {
-    if (reset?.activeReasons?.length || working) return;
+    if (working) return;
+    if (reset?.activeReasons?.length) {
+      setNotice("Finish the action in progress before ending your visit.");
+      return;
+    }
     if (SECURE_SHOWROOM_VISITS) {
       setWorking(true);
       try {
@@ -234,7 +238,7 @@ export default function ShowroomOperations() {
           <p>{SECURE_SHOWROOM_VISITS ? "End your visit on all stations?" : "End this visit on this station? You can resume later with your Snooze Code."}</p>
           {notice && <p role="alert">{notice}</p>}
           {pendingFeedback && <p>Resume this visit on this station to sync your pending feedback.</p>}
-          <button type="button" className="showroom-operation-button" onClick={endSession}>End this visit</button>
+          <button type="button" className="showroom-operation-button" disabled={working} onClick={endSession}>End this visit</button>
         </div>}
         {open === "station" && <form className="grid gap-3" onSubmit={enroll}>
           <label htmlFor="showroom-station" className="font-bold">Assign this installed app to a station</label>

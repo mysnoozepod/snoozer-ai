@@ -2,7 +2,7 @@ const VERIFIED_VISIT = Symbol("verified_showroom_visit");
 
 const LEGACY_IDENTITY_ROUTES = new Set(["/identity/snooze-code", "/identity/check-in"]);
 const ASK_ROUTES = new Set(["/ask", "/ask-snoozer", "/hud/ask"]);
-const PUBLIC_REWARDS = new Set(["/rewards/offers", "/rewards/earn", "/rewards/redeem"]);
+const RETIRED_REWARDS = new Set(["/rewards/earn", "/rewards/redeem"]);
 const PUBLIC_CART_ROUTES = /^\/shopify\/(?:createCart|cart(?:\/(?:get|addLines|updateLines|removeLines|clear))?)$/;
 const CHECKOUT_MODES = new Set(["checkout-kiosk", "sleep-essentials-kiosk"]);
 
@@ -13,7 +13,7 @@ function classifyVisitRoute(method, path, { websiteAsk = false } = {}) {
   if (path === "/assessment" && method === "POST") return "assessment_write";
   if (path.startsWith("/assessment/") || (method === "GET" && path.startsWith("/recommendations/"))) return "shopper_read";
   if (path.startsWith("/shopify/cart/owned/")) return "cart";
-  if (path.startsWith("/rewards") && !path.startsWith("/rewards/internal/") && !PUBLIC_REWARDS.has(path)) return "rewards";
+  if (path.startsWith("/rewards") && !path.startsWith("/rewards/internal/") && !RETIRED_REWARDS.has(path)) return "rewards";
   return null;
 }
 

@@ -13,7 +13,7 @@ const headers = ["content-type", "x-request-id", "x-session-id", "x-snooze-code"
 const routes = [
   "GET /health", "POST /welcome/arrival/start", "POST /journey/resolve", "POST /journey/event",
   "POST /visit/handoff", "POST /visit/redeem", "POST /visit/renew", "POST /visit/end",
-  "POST /devices/showroom/connection-ticket", "POST /ask-snoozer", "POST /hud/ask",
+  "POST /devices/showroom/connection-ticket", "POST /ask-snoozer", "POST /ask-snoozer/quality-event", "POST /hud/ask",
   "POST /hud/script", "POST /hud/tts", "POST /assessment", "GET /assessment/{shopper}",
   "GET /assessment-questions", "GET /content/assessment", "GET /content/assessment/meta",
   "GET /recommendations/{shopper}", "POST /recommendations/resolve",
@@ -70,7 +70,8 @@ try {
     "--principal", "apigateway.amazonaws.com", "--source-arn", "arn:aws:execute-api:" + region + ":" + account + ":" + id + "/isolated/*/*");
   const limits = json("limits.json", { ThrottlingRateLimit: 15, ThrottlingBurstLimit: 30 });
   const routeLimits = json("model-limits.json", { "POST /ask-snoozer": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 },
-    "POST /hud/ask": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 } });
+    "POST /hud/ask": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 },
+    "POST /ask-snoozer/quality-event": { ThrottlingRateLimit: 4, ThrottlingBurstLimit: 12 } });
   const stages = aws("apigatewayv2", "get-stages", "--api-id", id).Items;
   assert(stages.every((stage) => stage.StageName === "isolated"));
   aws("apigatewayv2", stages.length ? "update-stage" : "create-stage", "--api-id", id, "--stage-name", "isolated",
