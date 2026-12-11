@@ -48,14 +48,14 @@ function buildAcademyIndex(manifest, curriculum) {
     requireField(lesson?.intents.includes(playbook.intent) && playbook.stoppingCondition === lesson.stoppingCondition,
       playbook.id + " lesson association");
   }
+  const playbookByLesson = new Map([...playbooks.values()].map((item) => [item.lessonId, item]));
   return {
     version: manifest.version,
-    entries: [...playbooks.values()]
-      .filter(({ lessonId }) => {
-        const lesson = lessons.get(lessonId);
-        return lesson.reviewStatus === "engineering_reviewed" && lesson.approvalStatus === "behavioral_guidance";
-      })
-      .map((playbook) => ({ playbook, lesson: lessons.get(playbook.lessonId), signals: lessons.get(playbook.lessonId).signals.map(normalize) })),
+    entries: [...lessons.values()]
+      .filter((lesson) => lesson.reviewStatus === "engineering_reviewed" && lesson.approvalStatus === "behavioral_guidance")
+      .map((lesson) => ({ lesson, playbook: playbookByLesson.get(lesson.id),
+        intent: playbookByLesson.get(lesson.id)?.intent || lesson.intents[0],
+        signals: lesson.signals.map((signal) => { const text = normalize(signal); return { text, words: text.split(" ").length }; }) })),
   };
 }
 
@@ -67,24 +67,24 @@ function selectAcademyGuidance({ message, journey = {} }) {
   const surfaces = new Set([journey.currentSurface, journey.previousSurface]);
   const ranked = runtimeIndex.entries.flatMap((entry) => {
     const department = entry.lesson.departmentId;
-    if (suppressPurchase && entry.playbook.intent === "facilitate" ||
+    if (suppressPurchase && entry.intent === "facilitate" ||
         suppressComplements && department === "complements" || hardStop && department !== "ethics") return [];
-    const matches = entry.signals.filter((signal) => text.includes(" " + signal + " "));
+    const matches = entry.signals.filter((signal) => text.includes(" " + signal.text + " "));
     const contextual = topical.get(department) || 0;
     const foundational = entry.lesson.id.endsWith("-01");
     if (!matches.length && !(contextual && foundational)) return [];
     const stageBonus = entry.lesson.journeyStages.some((stage) => surfaces.has(stage)) ? 1 : 0;
-    const phraseScore = matches.length ? Math.min(14, Math.max(...matches.map((signal) => signal.split(" ").length)) * 3 + matches.length) : 0;
+    const phraseScore = matches.length ? Math.min(14, Math.max(...matches.map((signal) => signal.words)) * 3 + matches.length) : 0;
     const score = contextual + phraseScore + stageBonus;
     return [{ ...entry, score }];
   }).sort((a, b) => b.score - a.score || a.lesson.id.localeCompare(b.lesson.id));
   const entries = [];
   const usedDepartments = new Set();
-  for (const { lesson, playbook, score } of ranked) {
+  for (const { lesson, playbook, intent, score } of ranked) {
     if (entries.length === ACADEMY_ENTRY_LIMIT) break;
     if (score < 7 || usedDepartments.has(lesson.departmentId)) continue;
-    const candidate = [...entries, { id: lesson.id, playbook: playbook.id, objective: playbook.intent,
-      principle: lesson.principle, apply: lesson.decisionStrategy, stop: playbook.stoppingCondition }];
+    const candidate = [...entries, { id: lesson.id, ...(playbook ? { playbook: playbook.id } : {}), objective: intent,
+      principle: lesson.principle, apply: lesson.decisionStrategy, stop: lesson.stoppingCondition }];
     if (Buffer.byteLength(JSON.stringify({ version: runtimeIndex.version, entries: candidate })) <= ACADEMY_GUIDANCE_BYTES) {
       entries.push(candidate.at(-1));
       usedDepartments.add(lesson.departmentId);

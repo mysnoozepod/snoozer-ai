@@ -45,7 +45,11 @@ async function main() {
   const index = buildAcademyIndex(manifest, curriculum);
   assert.equal(index.version, version);
   assert.equal(manifest.departments.length, 20);
-  assert.equal(index.entries.length, curriculum.playbooks.length);
+  assert.equal(index.entries.length, 200);
+  assert.equal(curriculum.playbooks.length, 100);
+  for (const department of manifest.departments) {
+    assert.equal(curriculum.lessons.filter(({ departmentId }) => departmentId === department.id).length, 10);
+  }
   const lessonIds = new Set(curriculum.lessons.map(({ id }) => id));
   assert.equal(new Set(cases.map(({ id }) => id)).size, cases.length);
   assert(cases.every((item) => item.lessonIds.every((id) => lessonIds.has(id))));

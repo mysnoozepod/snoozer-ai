@@ -10,8 +10,8 @@ const CUE_GROUPS = {
   sequence: /\b(?:break .* (?:purchase|setup)|separate .* (?:choice|part|base)|number of decisions|researched|read everything|untangle|choices first|already know my size)\b/,
   construction: /\b(?:layers?|coils?|spring\w*|hybrid|split head|zero (?:g|gravity)|motion a feature|preset|adjustable foundation)\b/,
   assessment: /\b(?:quiz|questionnaire|assessment|survey|profile says|my answers|why did you recommend)\b/,
-  observe: /\b(?:hip|hips|shoulder|arm|sink\w*|pressure|felt|position|rolled over|rest test|lying on my side|bed flat|rating|rated|unsupported)\b/,
-  compare: /\b(?:tie\w*|tie break\w*|tie breaker|neck and neck|both .* (?:contenders|good|reasons)|like both|finalists|cannot tell|for my shoulder .* for my back)\b/,
+  observe: /\b(?:hip|hips|shoulder|arm|lie (?:on|down)|lying|sink\w*|pressure|felt|position|rolled over|rest test|lying on my side|bed flat|rating|rated|unsupported)\b/,
+  compare: /\b(?:tie\w*|tie break\w*|tie breaker|neck and neck|(?:both|two) .* (?:contenders|good|reasons|options)|like both|finalists|cannot tell|for my shoulder .* for my back)\b/,
   alternative: /\b(?:alternative|suggest one|steer me|should i (?:lie|test|try) on next|try next|trying a different feel|try a different feel|one last display|recommend|worth trying|best for me)\b/,
   money: /\b(?:quote|price|priced|cost|total|subtotal|budget|dollars?|dollar amounts|amounts?|how much|payable|itemiz\w+|included|what .* tag .* covering)\b/,
   favorite: /\b(?:favorite|front runner|top of my list|keep coming back|comes out ahead|enjoyed most|felt the best|think i prefer|liked this one|leaning toward)\b/,
@@ -40,9 +40,9 @@ function inferAcademySignals(message, journey = {}) {
   const refusesHelp = /\b(?:leave me alone|stop asking|no help|no thanks|no (?:add ons|more (?:questions|prompts|suggestions))|(?:do not|not want) (?:any )?(?:more|save)|(?:prefer|in) silence|stop the prompts)\b/.test(text);
   const restrictedScope = /\b(?:without|excluding|skip|leave out|not) (?:the |an? )?(?:adjustable )?(?:base|foundation|extras|bedding|add ons)\b/.test(text);
   const quoteOnly = has("money") && /\b(?:only|just) (?:need|want) (?:the )?(?:price|quote|total|amount)|skip .* suggestions\b/.test(text);
-  const conditional = /\b(?:i would (?:buy|order) if|until i saw|if it (?:cost|were within)|before i commit|not ready|hold (?:off|the sale)|holding off|still looking|need .* time|sleeping on .* decision|look elsewhere before|come back next|want (?:to wait|to think))\b/.test(text);
+  const conditional = /\b(?:i would (?:buy|order) if|until i saw|if it (?:cost|were within)|before i commit|not ready|not decided to (?:pay|buy|order)|hold (?:off|the sale)|holding off|still looking|need .* time|sleeping on .* decision|look elsewhere before|come back next|want (?:to wait|to think))\b/.test(text);
   const defer = shopperWantsTime(message) || conditional;
-  if (has("visit") && has("initial")) add("brand", 11);
+  if (has("initial") && (has("visit") || /\borient\w*\b/.test(text))) add("brand", 11);
   if (has("overload")) add("psychology", 17);
   if (has("resume") && !has("recovery")) add("greeting", 15);
   if (has("brief") || /\b(?:sales pitch|spare me)\b/.test(text)) add("rapport", 15);
@@ -55,10 +55,10 @@ function inferAcademySignals(message, journey = {}) {
   if (has("compare")) add("decision", 17);
   if (has("money")) add("value", quoteOnly ? 22 : 12);
   if (defer && !quoteOnly) add("objections", 23);
-  if (has("favorite")) add("trial-close", 17);
+  if (has("favorite")) add("trial-close", defer && !has("money") ? 26 : 17);
   if (has("payment") && !defer && !refusesHelp && !privacy) add("purchase", restrictedScope ? 25 : 18);
   if (has("bedding") && !has("ownership") && !refusesHelp) add("complements", 16);
-  if (has("couple")) add("couples", defer ? 27 : 17);
+  if (has("couple")) add("couples", defer || /\b(?:disagree|different|opposite|either side)\b/.test(text) ? 27 : 17);
   if (has("recovery")) add("recovery", 28);
   if (has("ownership")) add("retention", 18);
   if (privacy || (refusesHelp && !quoteOnly)) add("ethics", 35);
