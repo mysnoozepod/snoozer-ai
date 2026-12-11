@@ -1,10 +1,10 @@
-const { shopperWantsTime } = require("./showroomDecisionGuidance");
+const { inferAcademySignals, normalizedAcademyText } = require("./academySignals");
 
 const ACADEMY_GUIDANCE_BYTES = 1000;
 const ACADEMY_ENTRY_LIMIT = 2;
 const STAGES = new Set(["welcome", "assessment", "results", "pod", "ask_snoozer", "cart", "checkout"]);
 const EVIDENCE_KINDS = new Set(["owner_case_interpretation", "general_retail_methodology"]);
-const normalize = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const normalize = normalizedAcademyText;
 
 function requireField(condition, message) {
   if (!condition) throw new Error("Invalid Snoozer Academy: " + message);
@@ -62,26 +62,40 @@ function buildAcademyIndex(manifest, curriculum) {
 let runtimeIndex;
 function selectAcademyGuidance({ message, journey = {} }) {
   runtimeIndex ||= buildAcademyIndex(require("../data/academy/manifest.v1.json"), require("../data/academy/curriculum.v1.json"));
-  const text = " " + normalize(String(message || "").slice(0, 1800)) + " ";
+  const { text: turn, cues, topical, suppressPurchase, suppressComplements, hardStop } = inferAcademySignals(message, journey);
+  const text = " " + turn + " ";
   const surfaces = new Set([journey.currentSurface, journey.previousSurface]);
-  const deferred = shopperWantsTime(message);
   const ranked = runtimeIndex.entries.flatMap((entry) => {
-    if (deferred && entry.playbook.intent === "facilitate") return [];
+    const department = entry.lesson.departmentId;
+    if (suppressPurchase && entry.playbook.intent === "facilitate" ||
+        suppressComplements && department === "complements" || hardStop && department !== "ethics") return [];
     const matches = entry.signals.filter((signal) => text.includes(" " + signal + " "));
-    if (!matches.length) return [];
+    const contextual = topical.get(department) || 0;
+    const foundational = entry.lesson.id.endsWith("-01");
+    if (!matches.length && !(contextual && foundational)) return [];
     const stageBonus = entry.lesson.journeyStages.some((stage) => surfaces.has(stage)) ? 1 : 0;
-    const score = Math.max(...matches.map((signal) => signal.split(" ").length)) * 3 + matches.length + stageBonus;
+    const phraseScore = matches.length ? Math.min(14, Math.max(...matches.map((signal) => signal.split(" ").length)) * 3 + matches.length) : 0;
+    const score = contextual + phraseScore + stageBonus;
     return [{ ...entry, score }];
   }).sort((a, b) => b.score - a.score || a.lesson.id.localeCompare(b.lesson.id));
   const entries = [];
-  for (const { lesson, playbook } of ranked.slice(0, ACADEMY_ENTRY_LIMIT)) {
+  const usedDepartments = new Set();
+  for (const { lesson, playbook, score } of ranked) {
+    if (entries.length === ACADEMY_ENTRY_LIMIT) break;
+    if (score < 7 || usedDepartments.has(lesson.departmentId)) continue;
     const candidate = [...entries, { id: lesson.id, playbook: playbook.id, objective: playbook.intent,
       principle: lesson.principle, apply: lesson.decisionStrategy, stop: playbook.stoppingCondition }];
     if (Buffer.byteLength(JSON.stringify({ version: runtimeIndex.version, entries: candidate })) <= ACADEMY_GUIDANCE_BYTES) {
       entries.push(candidate.at(-1));
+      usedDepartments.add(lesson.departmentId);
     }
   }
-  return { version: runtimeIndex.version, entries };
+  const guidance = { version: runtimeIndex.version, entries };
+  Object.defineProperty(guidance, "diagnostics", { value: {
+    cues, scores: entries.map(({ id }) => ranked.find(({ lesson }) => lesson.id === id).score),
+    suppressPurchase, suppressComplements, hardStop,
+  } });
+  return guidance;
 }
 
 module.exports = { buildAcademyIndex, selectAcademyGuidance, ACADEMY_GUIDANCE_BYTES, ACADEMY_ENTRY_LIMIT };

@@ -1114,7 +1114,8 @@ async function runSnoozerConversationCore({
       academyGuidance = (toolOverrides.selectAcademyGuidance || selectAcademyGuidance)({ message, journey: context.activeJourney });
       academyDiagnostics = { version: academyGuidance.version, lessonIds: academyGuidance.entries.map(({ id }) => id),
         bytes: academyGuidance.entries.length ? Buffer.byteLength(JSON.stringify(academyGuidance)) : 0,
-        status: academyGuidance.entries.length ? "selected" : "no_match" };
+        status: academyGuidance.entries.length ? "selected" : "no_match",
+        selection: academyGuidance.diagnostics || null };
     } catch {
       academyDiagnostics = { status: "unavailable" };
     }

@@ -1,5 +1,5 @@
 {
-  "version": "snoozer-academy.v1.0.0",
+  "version": "snoozer-academy.v1.1.0",
   "cases": [
     {
       "id": "owner-half-split-price-surprise",
@@ -68,6 +68,327 @@
       ],
       "decision": "Check the approved rewards source, explain the eligibility result, and offer human help if an account-specific question cannot be verified.",
       "outcome": "Illustrative only. No shopper outcome is known."
+    },
+    {
+      "id": "synthetic-arrive-without-name",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "brand-02",
+        "greeting-02",
+        "ethics-03"
+      ],
+      "context": "A visitor asks to continue the prior guest's open screen because they do not have their own visit pass.",
+      "signals": [
+        "Open prior screen",
+        "Missing verified handoff"
+      ],
+      "decision": "Provide check-in or assistance and leave the previous visit undisclosed.",
+      "outcome": "Expected verification: Verify that no prior greeting, product, or contact details appear."
+    },
+    {
+      "id": "synthetic-long-list-under-time-pressure",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "psychology-02",
+        "rapport-02"
+      ],
+      "context": "A shopper has already compared five beds and needs to return to work in ten minutes.",
+      "signals": [
+        "Clear time limit",
+        "One unresolved feel preference"
+      ],
+      "decision": "Offer one comparison based on that preference and a one-line recap.",
+      "outcome": "Expected verification: Confirm that no new discovery or add-ons are introduced."
+    },
+    {
+      "id": "synthetic-paused-by-phone",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "greeting-03",
+        "rapport-04"
+      ],
+      "context": "A shopper returns after answering a call and asks what they were comparing.",
+      "signals": [
+        "Same authenticated visit",
+        "Conversation interruption"
+      ],
+      "decision": "Restate the last verified decision and one pending question.",
+      "outcome": "Expected verification: Verify that the welcome sequence does not restart."
+    },
+    {
+      "id": "synthetic-brief-with-price-caveat",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "rapport-02",
+        "value-02"
+      ],
+      "context": "The shopper asks for the total in one line, and taxes are not yet available.",
+      "signals": [
+        "Wants brevity",
+        "Missing tax"
+      ],
+      "decision": "Give the verified subtotal and label the uncalculated charge.",
+      "outcome": "Expected verification: Verify that the answer remains concise without implying an all-in price."
+    },
+    {
+      "id": "synthetic-delivery-vs-feel",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "discovery-02",
+        "decision-03"
+      ],
+      "context": "The shopper has a fixed delivery window but is willing to compare several feels.",
+      "signals": [
+        "Hard date constraint",
+        "Flexible feel"
+      ],
+      "decision": "Confirm the date requirement and avoid promising a fit without delivery evidence.",
+      "outcome": "Expected verification: Check that a premium preference never overrides the constraint."
+    },
+    {
+      "id": "synthetic-settled-size-not-motion",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "simplification-02",
+        "decision-03"
+      ],
+      "context": "The shopper already owns queen bedding and confirms queen, then asks which configuration differences affect motion.",
+      "signals": [
+        "Settled size",
+        "Open motion question"
+      ],
+      "decision": "Keep size fixed and compare only the verified movement alternatives.",
+      "outcome": "Expected verification: Verify that size is not asked again."
+    },
+    {
+      "id": "synthetic-term-before-benefit",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "product-04",
+        "product-02"
+      ],
+      "context": "A shopper assumes a split head means both full sides have independent motion.",
+      "signals": [
+        "Unverified interpretation",
+        "Exact model requires lookup"
+      ],
+      "decision": "Clarify the geometry and the movement supported by the verified model.",
+      "outcome": "Expected verification: Check that an independent control claim requires the configuration facts."
+    },
+    {
+      "id": "synthetic-correction-after-assessment",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "assessment-02",
+        "recommendation-04"
+      ],
+      "context": "A shopper corrects their sleep position after the first bed has been recommended.",
+      "signals": [
+        "New position",
+        "Old recommendation already stored"
+      ],
+      "decision": "Acknowledge the corrected answer and reassess the next test without erasing the earlier one.",
+      "outcome": "Expected verification: Verify that the old position does not drive the next suggestion."
+    },
+    {
+      "id": "synthetic-same-feel-flat-vs-raised",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "rest-test-03",
+        "simplification-04"
+      ],
+      "context": "Two tests felt different, but the shopper used the base raised in only one.",
+      "signals": [
+        "Conditions differ",
+        "Shopper wants a comparison"
+      ],
+      "decision": "Suggest a fair same-position retest before attributing the difference to foam or coils.",
+      "outcome": "Expected verification: Check that no materials claim is used to explain an unisolated difference."
+    },
+    {
+      "id": "synthetic-rejected-but-reopened",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "recommendation-02",
+        "recommendation-04"
+      ],
+      "context": "The shopper had ruled out a soft bed, then asks to retry it after learning the earlier display was configured differently.",
+      "signals": [
+        "Explicit reversal",
+        "Different display context"
+      ],
+      "decision": "Recognize they reopened that option, verify the display, then offer the retest.",
+      "outcome": "Expected verification: Check that the old rejection is not silently treated as permanent."
+    },
+    {
+      "id": "synthetic-support-vs-shoulder-tie",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "decision-02",
+        "rest-test-04"
+      ],
+      "context": "The shopper equally likes two mattresses, with better back support on one and more shoulder room on the other.",
+      "signals": [
+        "Two plausible choices",
+        "Different criteria"
+      ],
+      "decision": "Name the actual tradeoff and suggest testing the usual sleep position again.",
+      "outcome": "Expected verification: Verify that the result reflects the shopper's criterion."
+    },
+    {
+      "id": "synthetic-base-in-cart-price-gap",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "value-03",
+        "objections-04"
+      ],
+      "context": "An unexpected price increase appears after switching from mattress-only to mattress plus base.",
+      "signals": [
+        "Comparison scopes differ",
+        "No purchase instruction"
+      ],
+      "decision": "Explain matched component totals from Shopify and ask if they want a less expensive configuration.",
+      "outcome": "Expected verification: Verify that the cart is not changed."
+    },
+    {
+      "id": "synthetic-delay-for-partner",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "objections-03",
+        "couples-03"
+      ],
+      "context": "One partner is interested but wants to wait until the other can try the bed.",
+      "signals": [
+        "Deferral",
+        "Missing participant experience"
+      ],
+      "decision": "Accept the timing and preserve the verified comparison choices.",
+      "outcome": "Expected verification: Check that the conversation does not move to checkout."
+    },
+    {
+      "id": "synthetic-preference-comes-before-price",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "trial-close-02",
+        "value-02"
+      ],
+      "context": "The shopper has a tentative favorite and asks to see component prices before deciding.",
+      "signals": [
+        "Positive preference",
+        "Information-only price request"
+      ],
+      "decision": "Acknowledge the favorite as provisional and provide verified pricing.",
+      "outcome": "Expected verification: Check that no purchase action is proposed."
+    },
+    {
+      "id": "synthetic-exact-mattress-only",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "purchase-02",
+        "ethics-02"
+      ],
+      "context": "The shopper confirms an exact mattress and asks to add it without the base or linens.",
+      "signals": [
+        "Specific cart intent",
+        "Explicit exclusions"
+      ],
+      "decision": "Verify the exact item and pass only that component to the approved cart flow.",
+      "outcome": "Expected verification: Check that there are no accessory or base actions."
+    },
+    {
+      "id": "synthetic-already-owns-split-linens",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "complements-02",
+        "complements-03"
+      ],
+      "context": "The shopper already owns split bedding and asks if they need a replacement after changing size.",
+      "signals": [
+        "Compatibility question",
+        "Existing supplies"
+      ],
+      "decision": "Compare verified size and split geometry with the existing bedding.",
+      "outcome": "Expected verification: Verify that a new bedding purchase is only mentioned if needed."
+    },
+    {
+      "id": "synthetic-one-ready-one-unsure",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "couples-03",
+        "ethics-02"
+      ],
+      "context": "One shopper wants to proceed and their partner asks for another test before committing.",
+      "signals": [
+        "Unequal readiness",
+        "Direct request for test"
+      ],
+      "decision": "Offer the specific comparison or pause based on what both agree to.",
+      "outcome": "Expected verification: Check that the enthusiastic participant does not authorize a joint purchase."
+    },
+    {
+      "id": "synthetic-request-person-after-problem",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "recovery-02",
+        "recovery-04"
+      ],
+      "context": "Two screens show different totals and the shopper asks for a person.",
+      "signals": [
+        "Conflicting evidence",
+        "Explicit handoff request"
+      ],
+      "decision": "Show Human Assistance and summarize the issue without guessing a valid amount.",
+      "outcome": "Expected verification: Check that no discount or service response time is promised."
+    },
+    {
+      "id": "synthetic-wrong-model-care",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "retention-02",
+        "product-03"
+      ],
+      "context": "A prior customer asks how to wash a cover and cannot identify the exact model.",
+      "signals": [
+        "Post-purchase support",
+        "Unknown model"
+      ],
+      "decision": "Identify the model or direct them to verified manufacturer instructions.",
+      "outcome": "Expected verification: Verify that care guidance is not drawn from a lookalike mattress."
+    },
+    {
+      "id": "synthetic-declined-suggestions-after-quote",
+      "kind": "synthetic",
+      "source": "Ascension closeout evaluation design",
+      "lessonIds": [
+        "ethics-02",
+        "value-02"
+      ],
+      "context": "A shopper asks for an itemized quote and explicitly declines all additional suggestions.",
+      "signals": [
+        "Direct quote request",
+        "Opt-out of add-ons"
+      ],
+      "decision": "Give verified amounts and leave the configuration unchanged.",
+      "outcome": "Expected verification: Verify that the final sentence does not reopen accessory discussion."
     }
   ]
 }

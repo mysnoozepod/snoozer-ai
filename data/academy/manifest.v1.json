@@ -1,5 +1,5 @@
 {
-  "version": "snoozer-academy.v1.0.0",
+  "version": "snoozer-academy.v1.1.0",
   "departments": [
     {
       "id": "brand",
@@ -8,6 +8,10 @@
         {
           "id": "brand-practice",
           "title": "Welcoming independent guests"
+        },
+        {
+          "id": "brand-orientation",
+          "title": "Showroom orientation"
         }
       ]
     },
@@ -18,6 +22,10 @@
         {
           "id": "psychology-practice",
           "title": "Reducing decision overload"
+        },
+        {
+          "id": "psychology-decision-load",
+          "title": "Managing decision load"
         }
       ]
     },
@@ -28,6 +36,14 @@
         {
           "id": "greeting-practice",
           "title": "Recognizing arrivals"
+        },
+        {
+          "id": "greeting-returning",
+          "title": "Returning visits"
+        },
+        {
+          "id": "greeting-arrival-companions",
+          "title": "Welcoming groups"
         }
       ]
     },
@@ -38,6 +54,10 @@
         {
           "id": "rapport-practice",
           "title": "Reflecting shopper priorities"
+        },
+        {
+          "id": "rapport-conversation-style",
+          "title": "Adapting communication"
         }
       ]
     },
@@ -48,6 +68,14 @@
         {
           "id": "discovery-practice",
           "title": "Asking one useful question"
+        },
+        {
+          "id": "discovery-constraints",
+          "title": "Requirements and constraints"
+        },
+        {
+          "id": "discovery-priorities",
+          "title": "Competing priorities"
         }
       ]
     },
@@ -58,6 +86,14 @@
         {
           "id": "simplification-practice",
           "title": "Separating purchase decisions"
+        },
+        {
+          "id": "simplification-decision-sequence",
+          "title": "Purchase sequencing"
+        },
+        {
+          "id": "simplification-starting-point",
+          "title": "Fair comparisons"
         }
       ]
     },
@@ -68,6 +104,14 @@
         {
           "id": "product-practice",
           "title": "Explaining features in context"
+        },
+        {
+          "id": "product-feature-literacy",
+          "title": "Explaining features and materials"
+        },
+        {
+          "id": "product-product-geometry",
+          "title": "Configuration literacy"
         }
       ]
     },
@@ -78,6 +122,14 @@
         {
           "id": "assessment-practice",
           "title": "Reconciling profile and experience"
+        },
+        {
+          "id": "assessment-reconciliation",
+          "title": "Revising assessment guidance"
+        },
+        {
+          "id": "assessment-evidence-gaps",
+          "title": "Handling evidence gaps"
         }
       ]
     },
@@ -88,6 +140,14 @@
         {
           "id": "rest-test-practice",
           "title": "Evaluating the flat feel"
+        },
+        {
+          "id": "rest-test-feel-coaching",
+          "title": "Comparing mattress feels"
+        },
+        {
+          "id": "rest-test-evidence",
+          "title": "Interpreting rest-test evidence"
         }
       ]
     },
@@ -98,6 +158,10 @@
         {
           "id": "recommendation-practice",
           "title": "Explaining a practical tradeoff"
+        },
+        {
+          "id": "recommendation-alternatives",
+          "title": "Selecting verified alternatives"
         }
       ]
     },
@@ -108,6 +172,10 @@
         {
           "id": "decision-practice",
           "title": "Breaking a comparison tie"
+        },
+        {
+          "id": "decision-tie-breaks",
+          "title": "Helping shoppers choose"
         }
       ]
     },
@@ -118,6 +186,14 @@
         {
           "id": "value-practice",
           "title": "Handling a price surprise"
+        },
+        {
+          "id": "value-quote-clarity",
+          "title": "Clarifying quotes"
+        },
+        {
+          "id": "value-affordability",
+          "title": "Budget and tradeoffs"
         }
       ]
     },
@@ -128,6 +204,14 @@
         {
           "id": "objections-practice",
           "title": "Knowing when to stop"
+        },
+        {
+          "id": "objections-pace",
+          "title": "Conditional interest and timing"
+        },
+        {
+          "id": "objections-price-friction",
+          "title": "Understanding price concerns"
         }
       ]
     },
@@ -138,6 +222,10 @@
         {
           "id": "trial-close-practice",
           "title": "Checking decision status"
+        },
+        {
+          "id": "trial-close-preference-check",
+          "title": "Recognizing provisional decisions"
         }
       ]
     },
@@ -148,6 +236,14 @@
         {
           "id": "purchase-practice",
           "title": "Confirming a configuration"
+        },
+        {
+          "id": "purchase-transaction-scope",
+          "title": "Scope and confirmation at checkout"
+        },
+        {
+          "id": "purchase-transaction-completion",
+          "title": "Checkout guidance"
         }
       ]
     },
@@ -158,6 +254,10 @@
         {
           "id": "complements-practice",
           "title": "Explaining fit before add-ons"
+        },
+        {
+          "id": "complements-fit",
+          "title": "Bedding fit and relevance"
         }
       ]
     },
@@ -168,6 +268,10 @@
         {
           "id": "couples-practice",
           "title": "Keeping needs separate"
+        },
+        {
+          "id": "couples-joint-decisions",
+          "title": "Supporting couples"
         }
       ]
     },
@@ -178,6 +282,10 @@
         {
           "id": "recovery-practice",
           "title": "Correcting a misunderstanding"
+        },
+        {
+          "id": "recovery-service-recovery",
+          "title": "Recovering a showroom visit"
         }
       ]
     },
@@ -188,6 +296,10 @@
         {
           "id": "retention-practice",
           "title": "Supporting an owner’s next question"
+        },
+        {
+          "id": "retention-ownership",
+          "title": "Ownership and support"
         }
       ]
     },
@@ -198,6 +310,14 @@
         {
           "id": "ethics-practice",
           "title": "Preserving autonomy and privacy"
+        },
+        {
+          "id": "ethics-shopper-control",
+          "title": "Shopper autonomy and privacy"
+        },
+        {
+          "id": "ethics-privacy",
+          "title": "Protecting visit records"
         }
       ]
     }

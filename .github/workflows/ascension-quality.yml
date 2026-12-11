@@ -32,6 +32,7 @@ jobs:
         run: |
           node tests/runAscensionHttpBoundaryTests.js
           node tests/runAscensionAcademyTests.js
+          ACADEMY_ENFORCE_RETRIEVAL=1 node tests/benchmarkAscensionAcademyRetrieval.js
           npm run test:integration-secrets
           npm run test:shopper-session-continuity
           npm run test:active-journey
