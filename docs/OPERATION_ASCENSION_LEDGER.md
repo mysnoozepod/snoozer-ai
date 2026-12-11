@@ -17,15 +17,21 @@ The candidate denies reindexing when administrative credentials are absent or in
 
 Active Journey and Ask still need a uniform verified visit capability across stations. The current named dev WebSocket API uses an unauthenticated connect route, and the handler's registry check alone is insufficient for a production device trust boundary. Production promotion remains gated on staged authorization, a credential distribution path, and validation of cloud controls. No endpoint abuse or physical device action was attempted.
 
-## Phases C–H — Academy, validation, and release
+## Phases C and D — Academy and runtime
 
-Pending. Existing sales-floor evaluations pass. Analyze what guidance from the existing advisor knowledge package is actually delivered to the model before adding runtime curriculum. Keep approval and source provenance separate from independent evaluations. The established backend is shared and unqualified, so production changes require a validated isolated candidate and documented compatibility for both surfaces.
+Twenty departments have one course, lesson and playbook each. There are four illustrative cases. The existing Conversation Core selects up to two bounded guidance entries from the shipped Academy. The website retains its own behavior and provider tier. Price-only and deferral turns exclude purchase coaching. Refer to [Academy architecture](SNOOZER_ACADEMY_ARCHITECTURE.md) for source, approval and contribution decisions.
+
+## Phases E and F — Regression and measured behavior
+
+The matched isolated rehearsal passed 5 of 5 candidate turns and 4 of 5 baseline turns. Twenty selection and three model-input checks passed. Fifteen selected backend suites passed, with eight additional device WebSocket checks and two browser suites covering 11 Ask Snoozer and 12 commerce cases. The cart’s retry-key generation bug was repaired after confirming it also existed on the earlier baseline. Later model checks reported provider quota exhaustion. Hosted first-speech verification and independent certification remain open. The [checkpoint report](OPERATION_ASCENSION_CHECKPOINT_REPORT.md) records timings, costs, sample size and limitations.
+
+## Phases G and H — Release
+
+Candidate backend built at `1b1691cb4b650ba5a857bcc4580a3efcfc4030ef` is deployed on the existing private rehearsal Lambda version 6. Its dependency and source scans passed, as did GitHub’s deterministic workflow run `48695695957`. Shared staging and rollback reference are Lambda 38 and Amplify job 528. No shared promotion was attempted. The [security and release guide](ASCENSION_SECURITY_AND_RELEASE.md) records the remaining security and hardware requirements.
 
 ## Resume checkpoint
 
-1. Confirm legacy route ownership and traffic, then implement fail-closed administrative and session protections.
-2. Build a validated Academy manifest and compact runtime selection upstream of the existing Conversation Core.
-3. Run deterministic gates, a bounded live-model evaluation, and before/after performance measurement. Record what requires production or physical verification.
-4. Commit and push incremental work to the dedicated branch. Release components only after their mandatory gates pass.
-
-Rollback reference at checkpoint is Lambda 38 and Amplify job 528. No Ascension artifacts are deployed at this checkpoint.
+1. Restore OpenAI quota and rerun `scripts/runAscensionRehearsal.mjs` using the published version and commit in the checkpoint report.
+2. Implement scoped, short-lived visit credentials issued by verified check-in. Validate initial issuance, expiry, revocation, cross-station resume and write isolation without requiring an account signup.
+3. Wire the trusted device authorizer and test enrollment, reconnect, revocation and zone separation on installed devices before giving the device network production data.
+4. Complete independent certification, the browser and cloud review for both surfaces, and live performance gates before promoting the candidate. Treat the initial curriculum as the foundation for additional lessons and cases.
