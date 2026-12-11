@@ -60,19 +60,24 @@ function buildAcademyIndex(manifest, curriculum) {
 }
 
 let runtimeIndex;
-function selectAcademyGuidance({ message, journey = {} }) {
+function selectAcademyGuidance({ message, journey = {}, priorMessage }) {
   runtimeIndex ||= buildAcademyIndex(require("../data/academy/manifest.v1.json"), require("../data/academy/curriculum.v1.json"));
   const { text: turn, cues, topical, suppressPurchase, suppressComplements, hardStop } = inferAcademySignals(message, journey);
   const text = " " + turn + " ";
+  const followsPreviousTurn = /\b(?:it|that|those|then|same|this one|instead)\b/.test(turn);
+  const prior = followsPreviousTurn && priorMessage ? inferAcademySignals(priorMessage, journey) : null;
   const surfaces = new Set([journey.currentSurface, journey.previousSurface]);
   const ranked = runtimeIndex.entries.flatMap((entry) => {
     const department = entry.lesson.departmentId;
     if (suppressPurchase && entry.intent === "facilitate" ||
         suppressComplements && department === "complements" || hardStop && department !== "ethics") return [];
     const matches = entry.signals.filter((signal) => text.includes(" " + signal.text + " "));
-    const contextual = topical.get(department) || 0;
+    const currentScore = topical.get(department) || 0;
+    const priorScore = entry.intent !== "facilitate" && (prior?.topical.get(department) || 0);
+    const contextual = currentScore || (priorScore ? Math.min(8, Math.ceil(priorScore * 0.75)) : 0);
     const foundational = entry.lesson.id.endsWith("-01");
     if (!matches.length && !(contextual && foundational)) return [];
+    if (priorScore && !currentScore && !matches.length && department === "purchase") return [];
     const stageBonus = entry.lesson.journeyStages.some((stage) => surfaces.has(stage)) ? 1 : 0;
     const phraseScore = matches.length ? Math.min(14, Math.max(...matches.map((signal) => signal.words)) * 3 + matches.length) : 0;
     const score = contextual + phraseScore + stageBonus;

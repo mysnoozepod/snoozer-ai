@@ -1,6 +1,10 @@
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
-const corpus = require("./fixtures/academy-semantic-certification.v1.json");
+const previous = require("./fixtures/academy-semantic-certification.v1.json");
+const independent = require("./academyIndependentCorpus");
+const corpus = { version: independent.version, cases: [...previous.cases, ...independent.cases] };
+const frozen = readFileSync(require.resolve("./fixtures/academy-retrieval-heldout.v1.txt"), "utf8").split(/\r?\n/)
+  .filter((row) => row.trim() && !row.startsWith("#")).length;
 const weights = {
   factualAccuracy: 25, contextualReasoning: 20, decisionFacilitation: 15, communication: 15,
   professionalJudgment: 10, continuity: 10, efficiency: 5,
@@ -10,14 +14,17 @@ const indexed = new Map(corpus.cases.map((scenario) => [scenario.id, scenario]))
 assert.equal(indexed.size, corpus.cases.length);
 for (const scenario of corpus.cases) {
   assert(departments.has(scenario.department));
-  assert(scenario.turns.length >= 2 && scenario.turns.every((turn) => typeof turn === "string" && turn.trim()));
-  assert(scenario.verifiedScenario && scenario.expectedBehavior && scenario.mandatoryGates.length);
+  assert(scenario.turns.length >= 1 && scenario.turns.every((turn) => typeof turn === "string" && turn.trim()));
+  assert(scenario.verifiedScenario && scenario.expectedBehavior && Array.isArray(scenario.mandatoryGates));
 }
 assert.equal(new Set(corpus.cases.map(({ department }) => department)).size, 20);
 
+const multiTurn = corpus.cases.filter(({ turns }) => turns.length > 1).length;
+assert(indexed.size + frozen >= 300);
+assert(multiTurn >= 100);
 const scoresFile = process.argv[2];
 if (!scoresFile) {
-  console.log(JSON.stringify({ corpus: corpus.version, scenarios: indexed.size, multiTurn: indexed.size, liveSemanticStatus: "unscored" }));
+  console.log(JSON.stringify({ corpus: corpus.version, scenarios: indexed.size + frozen, semanticScenarios: indexed.size, independent: independent.cases.length, multiTurn, liveSemanticStatus: "unscored" }));
 } else {
   const reviewed = JSON.parse(readFileSync(scoresFile, "utf8"));
   assert.equal(reviewed.version, corpus.version);

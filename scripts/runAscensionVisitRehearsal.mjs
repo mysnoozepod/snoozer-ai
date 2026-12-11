@@ -94,6 +94,29 @@ try {
     assert.equal(resumed.data.activeJourney.journeyId, journey);
     receipts.push(destination + " resumed the same verified visit");
   }
+  if (process.env.ASCENSION_STOREFRONT_SMOKE === "1") {
+    const product = await invokeHttp("/shopify/getProduct", { body: { idOrHandle: "gel-convolution-pillow" } });
+    assert.equal(product.status, 200);
+    assert.equal(product.data.handle, "gel-convolution-pillow");
+    const variant = product.data.variants.find(({ available, price, currencyCode }) => available && price > 0 && currencyCode === "USD");
+    assert(variant?.id?.startsWith("gid://shopify/ProductVariant/"), "Expected a verified, available Storefront variant");
+    const headers = visitHeaders(current);
+    const add = () => invokeHttp("/shopify/cart/owned/addLines", { headers,
+      body: { lines: [{ merchandiseId: variant.id, quantity: 1 }], idempotencyKey: uuid } });
+    const added = await add();
+    assert.equal(added.status, 200, "Storefront add failed: " + added.status + " " + String(typeof added.data === "string" ? added.data : added.data?.code || "unavailable"));
+    const retried = await add();
+    assert.equal(retried.status, 200);
+    assert.equal(retried.data.cart.totalQuantity, 1);
+    const checkout = await invokeHttp("/shopify/cart/owned/prepareCheckout", { headers, body: {} });
+    assert.equal(checkout.status, 200);
+    assert(new URL(checkout.data.checkoutUrl).protocol === "https:");
+    const offers = await invokeHttp("/rewards/offers", { headers });
+    assert.equal(offers.status, 200);
+    assert((offers.data.offers || []).every(({ cartRedemptionAvailable }) => cartRedemptionAvailable === false));
+    assert.equal((await invokeHttp("/shopify/cart/owned/clear", { headers, body: {} })).status, 200);
+    receipts.push("live Storefront product, exact variant price, idempotent cart add, owned checkout preparation, cart clearing and disabled reward offers");
+  }
   const ended = await invokeHttp("/visit/end", { headers: visitHeaders(current), body: {} });
   assert.equal(ended.status, 200);
   current = null;

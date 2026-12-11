@@ -76,6 +76,11 @@ async function main() {
   const flat = selectAcademyGuidance({ message: "What should I notice when I try the bed flat?" });
   assert.equal(flat.entries[0]?.id, "rest-test-01");
 
+  const continued = selectAcademyGuidance({ message: "How do I check that?", priorMessage: "The support felt uneven lying flat." });
+  assert(continued.entries.some(({ id }) => id.startsWith("rest-test-")));
+  const stopped = selectAcademyGuidance({ message: "Stop asking about buying it.", priorMessage: "I am ready to buy." });
+  assert(!stopped.entries.some(({ objective }) => objective === "facilitate"));
+
   const ordinary = await inspectModelInput({ verify(input, instructions) {
     assert(input.academyGuidance.entries.some((entry) => entry.id === "value-01"));
     assert(!input.academyGuidance.entries.some((entry) => entry.id === "greeting-01"));

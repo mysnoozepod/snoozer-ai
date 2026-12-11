@@ -1111,7 +1111,9 @@ async function runSnoozerConversationCore({
   if (!websiteAssessment) {
     const academyStarted = performance.now();
     try {
-      academyGuidance = (toolOverrides.selectAcademyGuidance || selectAcademyGuidance)({ message, journey: context.activeJourney });
+      const priorMessage = normalizedConversationHistory(history, context.recentConversation, message)
+        .findLast(({ role }) => role === "user")?.content;
+      academyGuidance = (toolOverrides.selectAcademyGuidance || selectAcademyGuidance)({ message, journey: context.activeJourney, priorMessage });
       academyDiagnostics = { version: academyGuidance.version, lessonIds: academyGuidance.entries.map(({ id }) => id),
         bytes: academyGuidance.entries.length ? Buffer.byteLength(JSON.stringify(academyGuidance)) : 0,
         status: academyGuidance.entries.length ? "selected" : "no_match",

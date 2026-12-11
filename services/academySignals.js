@@ -11,7 +11,7 @@ const CUE_GROUPS = {
   construction: /\b(?:layers?|coils?|spring\w*|hybrid|split head|zero (?:g|gravity)|motion a feature|preset|adjustable foundation)\b/,
   assessment: /\b(?:quiz|questionnaire|assessment|survey|profile says|my answers|why did you recommend)\b/,
   observe: /\b(?:hip|hips|shoulder|arm|lie (?:on|down)|lying|sink\w*|pressure|felt|position|rolled over|rest test|lying on my side|bed flat|rating|rated|unsupported)\b/,
-  compare: /\b(?:tie\w*|tie break\w*|tie breaker|neck and neck|(?:both|two) .* (?:contenders|good|reasons|options)|like both|finalists|cannot tell|for my shoulder .* for my back)\b/,
+  compare: /\b(?:tie\w*|tie break\w*|tie breaker|neck and neck|(?:both|two) (?:[a-z0-9]+ ){0,5}(?:contenders|good|reasons|options)|like both|finalists|cannot tell|for my shoulder .* for my back)\b/,
   alternative: /\b(?:alternative|suggest one|steer me|should i (?:lie|test|try) on next|try next|trying a different feel|try a different feel|one last display|recommend|worth trying|best for me)\b/,
   money: /\b(?:quote|price|priced|cost|total|subtotal|budget|dollars?|dollar amounts|amounts?|how much|payable|itemiz\w+|included|what .* tag .* covering)\b/,
   favorite: /\b(?:favorite|front runner|top of my list|keep coming back|comes out ahead|enjoyed most|felt the best|think i prefer|liked this one|leaning toward)\b/,

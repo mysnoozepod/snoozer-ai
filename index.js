@@ -3632,6 +3632,24 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
         configurable: true,
       });
     }
+    if (event?.ascensionCertification && hasDirectInvocation(event) &&
+        credentialsEnabled && credentialEnvironment === "ascension-rehearsal") {
+      const { message, history = [], academyEnabled } = event.ascensionCertification;
+      if (typeof message !== "string" || !message.trim() || message.length > 1200 ||
+          typeof academyEnabled !== "boolean" || !Array.isArray(history) || history.length > 4 ||
+          !history.every(({ role, content }) => ["user", "assistant"].includes(role) &&
+            typeof content === "string" && content.length <= 1800)) throw new Error("Invalid certification turn");
+      const run = getAskSnoozerModelCoreSvc().runSnoozerConversationCore;
+      const result = await run({ requestId: crypto.randomUUID(), message, history, shopify: shopifySvc,
+        source: "ask_snoozer_page", context: { activeJourney: { currentSurface: "ask_snoozer" } },
+        toolOverrides: { resolveShopperCart: async () => ({ cart: null, reason: "SYNTHETIC_VISIT" }),
+          ...(academyEnabled ? {} : { selectAcademyGuidance: () => ({ version: "certification-disabled", entries: [] }) }) },
+        remainingTimeMs: lambdaContext?.getRemainingTimeInMillis?.(),
+      });
+      // The direct fixture returns validated proposals as evidence and never executes them.
+      const { status, reply, actions, telemetry, fallback } = result;
+      return { status, reply, actions, telemetry, fallback };
+    }
     if (event?.showroomFixture === "synthetic-arrival" && hasDirectInvocation(event) &&
         credentialsEnabled && credentialEnvironment === "ascension-rehearsal") {
       const sessionId = crypto.randomUUID();
