@@ -11,7 +11,7 @@ function normalizeStageBase(value) {
     base = base.replace(/\/ask-snoozer$/i, "");
   }
 
-  if (!/\/(prod|staging|dev)$/i.test(base)) {
+  if (!/\/(prod|staging|dev|isolated)$/i.test(base)) {
     base += "/prod";
   }
 

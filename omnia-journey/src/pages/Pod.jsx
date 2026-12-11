@@ -3033,7 +3033,9 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
           </footer>
           <dialog ref={stationHandoff} className="showroom-operation-dialog results-handoff" aria-labelledby="pod-ask-station-heading">
             <h2 id="pod-ask-station-heading">Continue at Ask Snoozer</h2>
-            {handoffCode ? (
+            {SECURE_SHOWROOM_VISITS ? (
+              <p>Choose <strong>Move to another station</strong> to create a visit pass for Ask Snoozer. Your saved Rest Tests will follow you.</p>
+            ) : handoffCode ? (
               <>
                 <p>At the Ask Snoozer tablet, choose <strong>Continue with Snooze Code</strong>.</p>
                 <p className="results-code"><span>Snooze Code</span><strong>{handoffCode}</strong></p>
@@ -3047,7 +3049,9 @@ function PodExperience({ routePodId, labMode = false, labPodId = "", labState = 
           <dialog ref={compareDialog} className="showroom-operation-dialog" aria-labelledby="pod-comparison-heading">
             <h2 id="pod-comparison-heading" className="text-xl font-bold">{nextPod ? "Try SnoozePod " + nextPod : "Compare another mattress"}</h2>
             <p className="my-3">
-              {nextPod
+              {SECURE_SHOWROOM_VISITS
+                ? "Choose Move to another station to carry your visit to the next pod."
+                : nextPod
                 ? "On the next pod’s tablet, choose Continue with Snooze Code to pick up your session."
                 : "Ask the showroom team which pod to try next and use your Snooze Code to continue there."}
             </p>

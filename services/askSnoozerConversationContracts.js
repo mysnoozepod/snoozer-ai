@@ -1,4 +1,4 @@
-const { loadShowroomManifest } = require("./showroomManifest");
+const { loadShowroomManifest, resolveShowroomPodContext } = require("./showroomManifest");
 const { MOTION_PREFERENCES, WEBSITE_ASSESSMENT_KEYS } = require("./askSnoozerWebsiteAssessment");
 
 const CONVERSATION_CONTRACT_VERSION = "conversation-core.v1.1";
@@ -268,11 +268,6 @@ function claimSourceMatchesResult(claim = {}, result = {}) {
     data.baseHandle,
   ]);
   const documentKeys = (data.productFacts || []).map((item) => clean(item?.sourceKey).toLowerCase()).filter(Boolean);
-  if (kind !== "compatibility") {
-    const sourceIdentifiers = [clean(data.source).toLowerCase()].filter(Boolean);
-    return sourceIdentifiers.includes(sourceKey) || [...handles, ...documentKeys].some((key) => sourceKey.includes(key));
-  }
-  if (result.name !== "quote_configuration") return false;
   const requiredConfigurationKeys = [
     clean(data.productHandle).toLowerCase(),
     clean(data.baseHandle).toLowerCase(),
@@ -280,7 +275,48 @@ function claimSourceMatchesResult(claim = {}, result = {}) {
     clean(data.motionKey).toLowerCase(),
   ].filter(Boolean);
   const normalizedSourceKey = sourceKey.replace(/\s+/g, "_");
-  return requiredConfigurationKeys.length >= 3 && requiredConfigurationKeys.every((key) => normalizedSourceKey.includes(key));
+  const exactConfiguration = requiredConfigurationKeys.length >= 3 && normalizedSourceKey === requiredConfigurationKeys.join(":");
+  if (result.name === "quote_configuration" && kind === "commerce" && exactConfiguration) return data.ok === true;
+  if (kind !== "compatibility") {
+    const sourceIdentifiers = [clean(data.source).toLowerCase()].filter(Boolean);
+    if (kind === "commerce" && sourceIdentifiers.includes(sourceKey)) return true;
+    const sourceParts = unique(sourceKey.split(",").map((part) => part.trim()));
+    if (!sourceParts.length || !sourceParts.every((part) => [...handles, ...documentKeys].includes(part))) return false;
+    if (kind !== "product") return true;
+    const dimensions = dimensionsIn(claim.value);
+    if (!dimensions.length) return true;
+    const factEvidence = (data.productFacts || []).filter((item) =>
+      [clean(item.handle).toLowerCase(), clean(item.sourceKey).toLowerCase()].some((key) => sourceParts.includes(key)))
+      .flatMap((item) => Array.isArray(item.facts) ? item.facts : []);
+    const catalogEvidence = (data.products || []).filter((item) => sourceParts.includes(clean(item.handle).toLowerCase()))
+      .flatMap((item) => [item.title, ...(Array.isArray(item.verifiedFacts) ? item.verifiedFacts : [])]);
+    const verifiedDimensions = [...factEvidence, ...catalogEvidence].flatMap(dimensionsIn);
+    return dimensions.every((dimension) => verifiedDimensions.includes(dimension));
+  }
+  if (result.name !== "quote_configuration") return false;
+  if (!exactConfiguration) return false;
+  const statement = clean(claim.value).toLowerCase();
+  const statesIncompatibility = /\b(?:incompatible|not compatible|cannot be paired|does not work with)\b/.test(statement);
+  if (data.status === "incompatible") return statesIncompatibility;
+  if (statesIncompatibility || data.ok === false) return false;
+  const claimsCartReady = /\b(?:is|are) (?:cart[- ]ready|ready (?:to order|for checkout))\b/.test(statement);
+  return !claimsCartReady || data.cartReady === true;
+}
+
+function dimensionsIn(text) {
+  return [...String(text || "").matchAll(/\b(\d+(?:\.\d+)?)\s*(?:-|–)?\s*(?:inches?\b|["″])/gi)]
+    .map(([, inches]) => Number(inches));
+}
+
+function displayClaimMatches(claim, display) {
+  if (!display) return false;
+  const text = clean(claim.value).toLowerCase().replace(/-/g, " ");
+  const statedPod = /\bpod\s+(\d+)\b/.exec(text)?.[1];
+  if (statedPod && display.podId !== "pod-" + statedPod) return false;
+  const size = /\b(?:displays?|has|uses|comes in|configured in|set up as|is)\s+(?:an?\s+|the\s+)?(?:standard\s+)?((?:split head |split )?(?:california king|twin xl|queen|king|full|twin))\b/.exec(text)?.[1];
+  if (size && size !== clean(display.displayedSize).toLowerCase()) return false;
+  if (!display.baseHandle && /\b(?:has|uses|includes)\s+(?:an?\s+|the\s+)?(?:adjustable|motion) base\b/.test(text)) return false;
+  return true;
 }
 
 function validateConversationResponse(raw, {
@@ -332,7 +368,9 @@ function validateConversationResponse(raw, {
     const kind = clean(claim?.kind);
     const sourceTool = clean(claim?.sourceTool);
     if (kind === "showroom_display") {
-      if (sourceTool !== "showroom_manifest" || !showroomDisplayIds.includes(clean(claim?.sourceKey))) {
+      const displayId = clean(claim?.sourceKey);
+      if (sourceTool !== "showroom_manifest" || !showroomDisplayIds.includes(displayId) ||
+          !displayClaimMatches(claim, resolveShowroomPodContext(displayId, manifest))) {
         errors.push("claim_source_invalid:showroom_display");
       }
       continue;

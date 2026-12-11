@@ -459,8 +459,10 @@ function testClaimSourceAndJourneyProjectionIntegrity() {
   const validateDisplay = (claim) => validateConversationResponse(finalResponse({
     reply: claim.value, productHandles: [], preferences: [], decisions: [], claims: [claim],
     references: { presentedProductHandles: [], comparisonProductHandles: [], lastDiscussedProductHandle: null, lastDiscussedBaseHandle: null },
-  }), { manifest, showroomDisplayIds: ["pod-2"] });
+  }), { manifest: require("../services/showroomManifest").loadShowroomManifest(), showroomDisplayIds: ["pod-2"] });
   assert.equal(validateDisplay(displayClaim).valid, true);
+  assert(validateDisplay({ ...displayClaim, value: "Pod 2 displays a Queen mattress." }).errors.includes("claim_source_invalid:showroom_display"));
+  assert(validateDisplay({ ...displayClaim, value: "Pod 3 displays a King mattress." }).errors.includes("claim_source_invalid:showroom_display"));
   assert(validateDisplay({ ...displayClaim, sourceKey: "pod-9" }).errors.includes("claim_source_invalid:showroom_display"));
   assert(validateDisplay({ ...displayClaim, kind: "commerce" }).errors.includes("claim_source_missing:commerce"));
 

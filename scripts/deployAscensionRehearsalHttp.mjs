@@ -36,13 +36,14 @@ function json(name, payload) {
 try {
   const { AliasArn, FunctionVersion } = aws("lambda", "get-alias", "--function-name", functionName, "--name", alias);
   assert(Number(FunctionVersion) >= 7);
-  const cors = json("cors.json", { AllowOrigins: ["https://staging.d1yszajjlde5t5.amplifyapp.com"],
+  const cors = json("cors.json", { AllowOrigins: ["https://staging.d1yszajjlde5t5.amplifyapp.com", "https://ascension-rehearsal.d1yszajjlde5t5.amplifyapp.com"],
     AllowHeaders: headers, AllowMethods: ["GET", "POST", "OPTIONS"], MaxAge: 600 });
   const previous = aws("apigatewayv2", "get-apis").Items.filter((api) => api.Name === name);
   assert(previous.length <= 1);
   const api = previous[0] || aws("apigatewayv2", "create-api", "--name", name, "--protocol-type", "HTTP",
     "--cors-configuration", cors);
   assert.equal(api.ProtocolType, "HTTP");
+  if (previous.length) aws("apigatewayv2", "update-api", "--api-id", api.ApiId, "--cors-configuration", cors);
   const id = api.ApiId;
   const integrations = aws("apigatewayv2", "get-integrations", "--api-id", id).Items;
   assert(integrations.every((item) => item.IntegrationUri === AliasArn), "The isolated gateway has an unexpected integration");

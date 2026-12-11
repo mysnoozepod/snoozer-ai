@@ -3643,6 +3643,7 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
       headers: {
         ...baseHeaders(event),
         ...(out.headers || {}),
+        ...(event[VERIFIED_VISIT] ? { "Cache-Control": "no-store" } : {}),
       },
     };
   } catch (err) {

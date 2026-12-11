@@ -640,6 +640,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
           identity: { ...askIdentity, shopperId, sessionId: effectiveSessionId },
           canonicalRecommendation: context?.canonicalRecommendation || null,
           surface: "ask_snoozer",
+          expectedVisitId: authorizedVisit?.journeyId,
         });
         if (storedJourneyId !== activeJourneyResolution.journey.journeyId || visitMetadata?.rotated) {
           delete context.askSnoozerWorkingMemory;
@@ -662,6 +663,10 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         });
       } catch (error) {
         log("active-journey.ask.error", error.code || error.message, { traceId, phase: "hydrate" });
+        if (authorizedVisit) return flatResponse(event, 409, buildErrorResponse({
+          requestId: traceId, latencyMs: Date.now() - startedAt,
+          code: "SHOWROOM_VISIT_REQUIRED", message: "Please reconnect to your Snooze Session before continuing.",
+        }));
       }
     }
 
@@ -1331,7 +1336,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
       },
     };
     const asyncWriteResult =
-      typeof enqueueAskSnoozerAsyncWrites === "function"
+      !authorizedVisit && typeof enqueueAskSnoozerAsyncWrites === "function"
         ? await enqueueAskSnoozerAsyncWrites(asyncWritePayload)
         : {
             ok: false,

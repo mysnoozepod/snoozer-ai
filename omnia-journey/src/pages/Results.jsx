@@ -1,3 +1,4 @@
+import { SECURE_SHOWROOM_VISITS } from "@/device/showroomVisitCredentials";
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { generateShowroomRecommendations } from "@/lib/utils/recommendations";
@@ -760,7 +761,9 @@ export default function Results() {
           {podRoute && !canOpenRestTest && (
             <dialog ref={handoff} className="showroom-operation-dialog results-handoff" aria-labelledby="results-handoff-title">
               <h2 id="results-handoff-title">Go to SnoozePod {leadPodId}</h2>
-              {handoffCode ? (
+              {SECURE_SHOWROOM_VISITS ? (
+                <p>Choose <strong>Move to another station</strong> to create a visit pass for this pod. On its tablet, tap <strong>Continue your visit</strong>.</p>
+              ) : handoffCode ? (
                 <>
                   <p>On the pod’s tablet, tap <strong>Continue with Snooze Code</strong> and enter this code.</p>
                   <p className="results-code"><span>Snooze Code</span><strong>{handoffCode}</strong></p>
