@@ -97,7 +97,9 @@ async function handleConnect(event, options = {}) {
   const verifiedDevice = cleanString(authority?.deviceId) === device.deviceId &&
     cleanString(authority?.deviceEnvironment) === env && Number.isSafeInteger(expiresAt) &&
     expiresAt > now && expiresAt <= now + 7200;
-  if ((authority || requiresDeviceAuthorizer(env)) && !verifiedDevice) {
+  const generation = cleanString(authority?.deviceGeneration);
+  if (((authority || options.requireEnrollment || requiresDeviceAuthorizer(env)) && !verifiedDevice) ||
+      ((generation || options.requireEnrollment) && !await options.isStationCurrent?.(deviceId, generation))) {
     return jsonResponse(403, { ok: false, reason: "DEVICE_AUTHORIZATION_REQUIRED" });
   }
   const storeId = cleanString(options.storeId || process.env.IOT_STORE_ID || device.storeId || deviceRegistry.storeId);
@@ -112,7 +114,7 @@ async function handleConnect(event, options = {}) {
       storeId,
       deviceId: device.deviceId,
       deviceVerified: verifiedDevice,
-      ...(verifiedDevice ? { expiresAt } : {}),
+      ...(verifiedDevice ? { expiresAt, deviceGeneration: generation || null } : {}),
       deviceMode: device.deviceMode,
       podId: device.podId || null,
       sourceIp,
@@ -148,7 +150,10 @@ async function handleSubscribe(event, options = {}) {
   const { iotRegistry, deviceRegistry } = loadRegistries(options);
   const env = cleanString(options.env || process.env.IOT_ENV || deviceRegistry.env);
   const expiresAt = Number(connection.expiresAt);
-  if (connection.env !== env || ((requiresDeviceAuthorizer(env) || connection.deviceVerified) &&
+  if (connection.env !== env ||
+      ((connection.deviceGeneration || options.requireEnrollment) &&
+        !await options.isStationCurrent?.(connection.deviceId, connection.deviceGeneration)) ||
+      ((requiresDeviceAuthorizer(env) || connection.deviceVerified) &&
       (!connection.deviceVerified || !Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000)))) {
     return jsonResponse(403, { ok: false, reason: "DEVICE_AUTHORIZATION_REQUIRED" });
   }

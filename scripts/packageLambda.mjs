@@ -50,6 +50,13 @@ if (process.argv[2] === "--stage-to") {
   try {
     const stage = join(scratch, "runtime");
     await stageLambdaRuntime(stage);
+    const releaseCommit = process.env.SNOOZER_RELEASE_COMMIT;
+    const paths = [...runtimePaths];
+    if (releaseCommit) {
+      if (!/^[a-f0-9]{40}$/.test(releaseCommit)) throw new Error("Release commit must be a full Git SHA.");
+      await writeFile(join(stage, "build-release.json"), JSON.stringify({ commit: releaseCommit }));
+      paths.push("build-release.json");
+    }
     const smoke = spawnSync(process.execPath, [
       "--no-experimental-require-module", "--no-experimental-detect-module",
       "-e", [
@@ -64,13 +71,13 @@ if (process.argv[2] === "--stage-to") {
     const archive = join(scratch, "snoozer-backend.zip");
     if (process.platform !== "win32") await symlink(join(root, "node_modules"), join(stage, "node_modules"), "dir");
     const result = process.platform === "win32"
-      ? spawnSync("tar", ["-a", "--dereference", "-cf", archive, "-C", stage, ...runtimePaths, "-C", root, "node_modules"], { stdio: "inherit" })
-      : spawnSync("zip", ["-qr", archive, ...runtimePaths, "node_modules"], { cwd: stage, stdio: "inherit" });
+      ? spawnSync("tar", ["-a", "--dereference", "-cf", archive, "-C", stage, ...paths, "-C", root, "node_modules"], { stdio: "inherit" })
+      : spawnSync("zip", ["-qr", archive, ...paths, "node_modules"], { cwd: stage, stdio: "inherit" });
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error("Lambda packaging failed.");
     const zip = await readFile(archive);
     if (zip.subarray(0, 4).toString("hex") !== "504b0304") throw new Error("Lambda artifact must be a ZIP archive.");
-    await cp(archive, join(root, "snoozer-backend.zip"));
+    await cp(archive, process.env.SNOOZER_RELEASE_ARCHIVE ? resolve(process.env.SNOOZER_RELEASE_ARCHIVE) : join(root, "snoozer-backend.zip"));
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

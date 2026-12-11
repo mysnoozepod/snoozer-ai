@@ -1,5 +1,6 @@
 const { askSnoozerRestTestStarter } = require("../shared/sessionGuidance.mjs");
 const { buildShowroomEngagement } = require("../services/showroomEngagement");
+const { stationAllowsJourney } = require("./showroomCredentialRoutes");
 
 function publicJourney(journey, surface) {
   return { ...journey, engagement: buildShowroomEngagement(journey, surface) };
@@ -15,13 +16,19 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
   const {
     response, safeJsonBody, cleanIdentityValue, deriveEffectiveThreadId,
     safeResolveSnoozeIdentity, safeGetCustomerProfile, resolveCanonicalRecommendationContext,
-    activeJourneyService, loadShowroomManifest, log,
+    activeJourneyService, authorizeVisit, loadShowroomManifest, log,
   } = deps;
   if (method !== "POST" || !["/journey/resolve", "/journey/event"].includes(routePath)) return null;
   const startedAt = Date.now();
   const body = safeJsonBody(event);
-  const sessionId = deriveEffectiveThreadId(event, { sessionId: body?.sessionId, thread_id: body?.threadId });
-  const identity = await safeResolveSnoozeIdentity({
+  const visit = authorizeVisit ? await authorizeVisit(event) : null;
+  if (authorizeVisit && (!visit || !stationAllowsJourney(visit, body))) {
+    return response(event, 401, { ok: false, code: "SHOWROOM_VISIT_REQUIRED", message: "Continue your Snooze Session from this station." },
+      { "Cache-Control": "no-store" });
+  }
+  const sessionId = visit?.sessionId || deriveEffectiveThreadId(event, { sessionId: body?.sessionId, thread_id: body?.threadId });
+  const identity = visit ? { profileId: visit.profileId, sessionId, shopperId: visit.profileId.slice("shopper#".length), isTemporary: false } :
+    await safeResolveSnoozeIdentity({
     shopperId: body?.shopperId, snoozeCode: body?.snoozeCode || body?.code || "",
     accessCode: body?.accessCode || "", sessionId, threadId: sessionId,
     sourceSurface: body?.surface || body?.sourceSurface || "journey", reason: "active_journey",
@@ -44,7 +51,8 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
   const manifest = loadShowroomManifest();
   const allowedProductHandles = new Set((manifest?.products || []).map((product) => String(product?.handle || "").trim().toLowerCase()).filter(Boolean));
   try {
-    const resolved = await activeJourneyService.resolve({ identity: { ...identity, sessionId }, canonicalRecommendation, surface: body?.surface });
+    const resolved = await activeJourneyService.resolve({ identity: { ...identity, sessionId }, canonicalRecommendation, surface: body?.surface,
+      expectedVisitId: visit?.journeyId });
     if (routePath === "/journey/resolve") {
       log("active-journey.resolve", "ok", { traceId, journeyId: resolved.journey.journeyId, revision: resolved.journey.revision, surface: resolved.journey.currentSurface, created: resolved.created, resumed: resolved.resumed, rotated: resolved.rotated, readMs: resolved.readMs, totalMs: Date.now() - startedAt });
       return response(event, 200, {
@@ -62,7 +70,7 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
         metrics: { readMs: resolved.readMs, writeMs: resolved.writeMs, totalMs: Date.now() - startedAt },
       });
     }
-    const expectedJourneyId = cleanIdentityValue(body?.expectedJourneyId);
+    const expectedJourneyId = cleanIdentityValue(body?.expectedJourneyId) || visit?.journeyId;
     if (body?.event?.type === "human_assistance_requested" && (!expectedJourneyId || !identity.profileId || identity.isTemporary)) {
       return response(event, 400, { ok: false, code: "ACTIVE_JOURNEY_IDENTITY_REQUIRED", message: "Check in before sending your visit details." });
     }

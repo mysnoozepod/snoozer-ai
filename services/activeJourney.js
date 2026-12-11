@@ -591,12 +591,15 @@ function createActiveJourneyService({ load, save, clock = () => new Date() } = {
     return Date.now() - started;
   }
 
-  async function resolve({ identity, canonicalRecommendation = null, surface = "unknown", forceNew = false } = {}) {
+  async function resolve({ identity, canonicalRecommendation = null, surface = "unknown", forceNew = false, expectedVisitId } = {}) {
     const recordId = deriveActiveJourneyRecordId(identity);
     const readStarted = Date.now();
     let stored = await load(recordId);
     const readMs = Date.now() - readStarted;
     let journey = stored?.activeJourney || stored?.context?.activeJourney || null;
+    if (expectedVisitId && (journey?.journeyId !== expectedVisitId || journey.visitStatus !== "active" || hasExpired(journey, clock()))) {
+      throw Object.assign(new Error("This update belongs to a previous Snooze Session."), { code: "ACTIVE_JOURNEY_VISIT_CHANGED" });
+    }
     const hadJourney = Boolean(journey);
     let writeMs = 0;
     const mustRotate = Boolean(journey && (forceNew || hasExpired(journey, clock()) || journey.visitStatus === "completed"));

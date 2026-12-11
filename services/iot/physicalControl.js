@@ -633,16 +633,16 @@ async function sweepPhysicalControlTimeouts(event = {}, options = {}) {
   return { ok: true, scanned: (result.Items || []).length, processed };
 }
 
-async function handleIotPhysicalControlAck(event, context) {
-  return processPhysicalControlAck(event, { context });
+async function handleIotPhysicalControlAck(event, context, options = {}) {
+  return processPhysicalControlAck(event, { ...options, context });
 }
 
-async function handleIotPhysicalControlReportedState(event, context) {
-  return processPhysicalReportedState(event, { context });
+async function handleIotPhysicalControlReportedState(event, context, options = {}) {
+  return processPhysicalReportedState(event, { ...options, context });
 }
 
-async function handleIotPhysicalControlTimeout(event, context) {
-  return sweepPhysicalControlTimeouts(event, { context });
+async function handleIotPhysicalControlTimeout(event, context, options = {}) {
+  return sweepPhysicalControlTimeouts(event, { ...options, context });
 }
 
 module.exports = {

@@ -37,6 +37,7 @@ jobs:
           npm run test:active-journey
           npm run test:active-journey-routes
           node tests/runIotWebSocketTests.js
+          node tests/runShowroomCredentialsTests.js
           npm run test:ask-snoozer-conversation-core
           npm run test:ask-snoozer-conversation-core-route
           npm run test:snoozer-academy:sales-floor

@@ -5,12 +5,14 @@ function cleanString(value) {
   return String(value == null ? "" : value).trim();
 }
 
-export function buildWebSocketUrl(endpoint, deviceId) {
+export function buildWebSocketUrl(endpoint, deviceId, ticket) {
   const base = cleanString(endpoint);
   const id = cleanString(deviceId);
   if (!base || !id) return "";
   const separator = base.includes("?") ? "&" : "?";
-  return `${base}${separator}deviceId=${encodeURIComponent(id)}`;
+  const query = new URLSearchParams({ deviceId: id });
+  if (ticket) query.set("ticket", ticket);
+  return base + separator + query;
 }
 
 export function createSubscribeMessage(zoneIds) {
@@ -38,6 +40,7 @@ export class ShowroomIotClient {
   constructor(options = {}) {
     this.endpoint = cleanString(options.endpoint);
     this.deviceId = cleanString(options.deviceId);
+    this.ticket = options.ticket;
     this.zoneIds = Array.isArray(options.zoneIds) ? [...options.zoneIds] : [];
     this.WebSocketImpl = options.WebSocketImpl || (typeof WebSocket !== "undefined" ? WebSocket : null);
     this.onOpen = options.onOpen || (() => {});
@@ -49,7 +52,7 @@ export class ShowroomIotClient {
   }
 
   connect() {
-    const url = buildWebSocketUrl(this.endpoint, this.deviceId);
+    const url = buildWebSocketUrl(this.endpoint, this.deviceId, this.ticket);
     if (!url || !this.WebSocketImpl) {
       throw new Error(!url ? "IOT_WEBSOCKET_URL_OR_DEVICE_ID_MISSING" : "WEBSOCKET_NOT_AVAILABLE");
     }

@@ -1,3 +1,5 @@
+const { VERIFIED_VISIT } = require("../services/showroomVisitPolicy");
+
 async function handleAssessmentRoutes({ event, method, routePath, traceId, deps = {} }) {
   const {
     response,
@@ -154,11 +156,15 @@ async function handleAssessmentRoutes({ event, method, routePath, traceId, deps 
   }
 
   if (method === "POST" && routePath === "/assessment") {
-    const body = safeJsonBody(event);
-    const incomingShopperId = cleanIdentityValue(body?.shopperId);
+    const incoming = safeJsonBody(event);
+    const authorizedIdentity = event[VERIFIED_VISIT]?.identity;
+    const body = authorizedIdentity ? {
+      answers: incoming?.answers, origin: "showroom_welcome", assessmentVersion: incoming?.assessmentVersion,
+    } : incoming;
+    const incomingShopperId = authorizedIdentity?.shopperId || cleanIdentityValue(body?.shopperId);
     const answers = body?.answers || {};
     const origin = body?.origin;
-    const identitySessionId = deriveEffectiveThreadId(event, {
+    const identitySessionId = authorizedIdentity?.sessionId || deriveEffectiveThreadId(event, {
       sessionId: body?.sessionId,
       thread_id: body?.threadId,
     });
@@ -171,7 +177,7 @@ async function handleAssessmentRoutes({ event, method, routePath, traceId, deps 
       return response(event, 400, { message: "shopperId required" });
     }
 
-    const resolvedAssessmentIdentity = await safeResolveSnoozeIdentity(
+    const resolvedAssessmentIdentity = authorizedIdentity || await safeResolveSnoozeIdentity(
       {
         shopperId: incomingShopperId,
         snoozeCode: body?.snoozeCode || body?.code || "",
@@ -186,7 +192,7 @@ async function handleAssessmentRoutes({ event, method, routePath, traceId, deps 
       { traceId, route: "/assessment" }
     );
 
-    const issuedAssessmentIdentity = await safeIssueSnoozeCode(
+    const issuedAssessmentIdentity = authorizedIdentity || await safeIssueSnoozeCode(
       {
         shopperId: incomingShopperId,
         snoozeCode: body?.snoozeCode || body?.code || "",

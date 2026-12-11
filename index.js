@@ -33,6 +33,11 @@ const hudRoutes = require("./routes/hudRoutes");
 const identityRoutes = require("./routes/identityRoutes");
 const assessmentRoutes = require("./routes/assessmentRoutes");
 const activeJourneyRoutes = require("./routes/activeJourneyRoutes");
+const { createShowroomCredentials } = require("./services/showroomCredentials");
+const { loadShowroomDeviceRegistry, getShowroomDevice } = require("./services/iot/showroomDeviceRegistry");
+const { handleShowroomCredentialRoute, createDeviceAuthorizer } = require("./routes/showroomCredentialRoutes");
+const { VERIFIED_VISIT, classifyVisitRoute, permitsVisitOperation, verifiedIdentity } = require("./services/showroomVisitPolicy");
+const { isWebsiteAssessmentSource } = require("./services/askSnoozerWebsiteAssessment");
 const bookingRoutes = require("./routes/bookingRoutes");
 const recommendationRoutes = require("./routes/recommendationRoutes");
 const askSnoozerRoutes = require("./routes/askSnoozerRoutes");
@@ -841,7 +846,7 @@ const BROWSER_ORIGINS = new Set([
 ]);
 
 const ALLOW_HEADERS =
-  "content-type,authorization,x-requested-with,x-request-id,x-api-key,x-session-id,x-snooze-code,x-access-code,idempotency-key,x-debug,x-hud,if-none-match";
+  "content-type,authorization,x-requested-with,x-request-id,x-api-key,x-session-id,x-snooze-code,x-access-code,idempotency-key,x-debug,x-hud,if-none-match,x-showroom-station,x-showroom-visit,x-showroom-enrollment";
 const ALLOW_METHODS = "GET,POST,PATCH,OPTIONS";
 const EXPOSE_HEADERS = "x-request-id,x-trace-id,x-session-id,etag,last-modified";
 const MAX_AGE = "600";
@@ -2048,6 +2053,41 @@ const activeJourneyService = createActiveJourneyService({
   save: saveActiveJourneyRecord,
 });
 
+const credentialsEnabled = process.env.SHOWROOM_VISIT_CREDENTIALS === "required";
+const credentialEnvironment = process.env.SHOWROOM_CREDENTIAL_ENV || process.env.IOT_ENV || "dev";
+const credentialDeviceRegistry = loadShowroomDeviceRegistry({ env: credentialEnvironment });
+const showroomCredentials = createShowroomCredentials({
+  environment: credentialEnvironment,
+  getStation(id) {
+    const device = getShowroomDevice(credentialDeviceRegistry, id);
+    return device?.enabled && device.deviceMode !== "admin-dev" ? device : null;
+  },
+  load: (key) => getSessionItem(key, { consistentRead: true }),
+  async save(sessionId, record, revision) {
+    try {
+      await ddbDoc.send(new PutCommand({
+        TableName: SESSIONS_TABLE,
+        Item: { ...record, sessionId, recordType: "showroom_credential" },
+        ConditionExpression: revision === undefined ? "attribute_not_exists(sessionId)" : "authRevision = :revision",
+        ...(revision === undefined ? {} : { ExpressionAttributeValues: { ":revision": revision } }),
+      }));
+      return true;
+    } catch (error) {
+      if (error.name === "ConditionalCheckFailedException") return false;
+      throw error;
+    }
+  },
+  async currentVisit({ profileId, sessionId, journeyId }) {
+    try {
+      await activeJourneyService.assertCurrentVisit(deriveActiveJourneyRecordId({ profileId, sessionId }), { journeyId });
+      return true;
+    } catch (error) {
+      if (error.code === "ACTIVE_JOURNEY_VISIT_CHANGED") return false;
+      throw error;
+    }
+  },
+});
+
 async function getVerifiedArrivalProfile(profileId) {
   const result = await safeGetCustomerProfile({ profileId }, { route: "/welcome/arrival/start" });
   if (!result.ok) throw new Error("Welcome profile lookup unavailable");
@@ -2064,6 +2104,7 @@ async function getVerifiedArrivalProfile(profileId) {
 }
 
 const welcomeArrivalService = createWelcomeArrivalService({
+  recordPrefix: credentialsEnabled ? WELCOME_ARRIVAL_PREFIX + credentialEnvironment + "#" : WELCOME_ARRIVAL_PREFIX,
   load: async (sessionId) => {
     const result = await ddbDoc.send(new GetCommand({
       TableName: SESSIONS_TABLE, Key: { sessionId }, ConsistentRead: true,
@@ -3079,12 +3120,49 @@ async function handle(event = {}) {
     try {
       const raw = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : event.body;
       const body = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const stationToken = getHeader(event.headers, "x-showroom-enrollment");
+      if (credentialsEnabled && !await showroomCredentials.verifyStation("welcome-01", stationToken)) {
+        return response(event, 401, { code: "SHOWROOM_STATION_REQUIRED" }, { "Cache-Control": "no-store" });
+      }
       data = await welcomeArrivalService.start(body || {});
+      if (credentialsEnabled && data.ok) {
+        const visit = await showroomCredentials.openVisit({ ...data, stationId: "welcome-01", stationToken });
+        if (!visit) return response(event, 401, { code: "SHOWROOM_STATION_REQUIRED" }, { "Cache-Control": "no-store" });
+        data.visit = visit;
+      }
     } catch (error) {
       log("welcome.arrival.error", "activation_failed", { traceId, code: error.name });
       return response(event, 503, { ok: false, code: "WELCOME_ARRIVAL_RETRY" }, { "Cache-Control": "no-store" });
     }
     return response(event, data.ok ? 200 : 409, data, { "Cache-Control": "no-store" });
+  }
+
+  const credentialRoute = await handleShowroomCredentialRoute({
+    event, method, routePath, credentials: showroomCredentials, enabled: credentialsEnabled,
+    response, parseBody: safeJsonBody, getHeader,
+  });
+  if (credentialRoute) return credentialRoute;
+
+  if (credentialsEnabled) {
+    const askRequest = ["/ask", "/ask-snoozer"].includes(routePath);
+    const body = askRequest ? safeJsonBody(event) : null;
+    const websiteAsk = askRequest && isWebsiteAssessmentSource(body?.source || body?.context?.session?.source || body?.context?.source);
+    const operation = classifyVisitRoute(method, routePath, { websiteAsk });
+    if (operation === "retired") return response(event, 410, { code: "SHOWROOM_VISIT_REQUIRED" }, { "Cache-Control": "no-store" });
+    if (operation) {
+      const visit = await showroomCredentials.authorize(
+        getHeader(event.headers, "x-showroom-visit"), getHeader(event.headers, "x-showroom-station"),
+      );
+      const identity = verifiedIdentity(visit);
+      if (!identity || !permitsVisitOperation(visit, operation, routePath)) {
+        return response(event, 401, { code: "SHOWROOM_VISIT_REQUIRED", message: "Continue your Snooze Session from an enrolled station." },
+          { "Cache-Control": "no-store" });
+      }
+      if (operation === "shopper_read" && routePath.split("/").at(-1) !== identity.shopperId) {
+        return response(event, 404, { code: "SHOWROOM_RESOURCE_UNAVAILABLE" }, { "Cache-Control": "no-store" });
+      }
+      event[VERIFIED_VISIT] = { ...visit, identity };
+    }
   }
 
   const hudRouteResponse = await hudRoutes.handleHudRoutes({
@@ -3269,6 +3347,9 @@ async function handle(event = {}) {
       safeGetCustomerProfile,
       resolveCanonicalRecommendationContext,
       activeJourneyService,
+      authorizeVisit: credentialsEnabled ? (request) => showroomCredentials.authorize(
+        getHeader(request.headers, "x-showroom-visit"), getHeader(request.headers, "x-showroom-station"),
+      ) : null,
       loadShowroomManifest,
       log,
     },
@@ -3521,6 +3602,12 @@ async function handle(event = {}) {
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // Export Lambda
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+function hasDirectInvocation(event) {
+  return !event.requestContext && !event.httpMethod && !event.rawPath && !event.Records && !event.version;
+}
+
+exports.showroomDeviceAuthorizer = createDeviceAuthorizer(showroomCredentials);
+
 exports.lambdaHandler = async (event, lambdaContext = null) => {
   try {
     if (event && typeof event === "object" && typeof lambdaContext?.getRemainingTimeInMillis === "function") {
@@ -3530,8 +3617,11 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
         configurable: true,
       });
     }
-    // Only direct IAM-authenticated Lambda invocations carry this top-level command.
-    if (event?.showroomArrival && !event.requestContext && !event.httpMethod && !event.rawPath && !event.Records) {
+    if (event?.showroomStation && hasDirectInvocation(event)) {
+      return await showroomCredentials.administerStation(event.showroomStation);
+    }
+    // API Gateway wraps HTTP input in body. Top-level commands require direct IAM invocation.
+    if (event?.showroomArrival && hasDirectInvocation(event)) {
       return await welcomeArrivalService.admin(event.showroomArrival);
     }
     if (isAskSnoozerAsyncWriteEvent(event)) {
@@ -3568,12 +3658,17 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
   }
 };
 
+const deviceAuthorizationOptions = {
+  requireEnrollment: process.env.SHOWROOM_DEVICE_CREDENTIALS === "required",
+  isStationCurrent: showroomCredentials.isStationCurrent,
+};
+
 exports.iotZoneEventHandler = async (event, context) => {
-  return handleIotZoneEvent(event, context);
+  return handleIotZoneEvent(event, context, deviceAuthorizationOptions);
 };
 
 exports.iotWebSocketHandler = async (event, context) => {
-  return handleIotWebSocket(event, context);
+  return handleIotWebSocket(event, context, deviceAuthorizationOptions);
 };
 
 exports.iotWebSocketCleanupHandler = async (event, context) => {
@@ -3581,17 +3676,17 @@ exports.iotWebSocketCleanupHandler = async (event, context) => {
 };
 
 exports.iotPhysicalControlCommandHandler = async (event) => {
-  return issuePhysicalControlCommand(safeJsonBody(event));
+  return issuePhysicalControlCommand(safeJsonBody(event), deviceAuthorizationOptions);
 };
 
 exports.iotPhysicalControlAckHandler = async (event, context) => {
-  return handleIotPhysicalControlAck(event, context);
+  return handleIotPhysicalControlAck(event, context, deviceAuthorizationOptions);
 };
 
 exports.iotPhysicalControlReportedStateHandler = async (event, context) => {
-  return handleIotPhysicalControlReportedState(event, context);
+  return handleIotPhysicalControlReportedState(event, context, deviceAuthorizationOptions);
 };
 
 exports.iotPhysicalControlTimeoutHandler = async (event, context) => {
-  return handleIotPhysicalControlTimeout(event, context);
+  return handleIotPhysicalControlTimeout(event, context, deviceAuthorizationOptions);
 };

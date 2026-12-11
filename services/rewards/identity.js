@@ -2,6 +2,7 @@
 
 const customerProfileService = require("../customerProfile");
 const snoozeIdentity = require("../snoozeIdentity");
+const { VERIFIED_VISIT } = require("../showroomVisitPolicy");
 
 function clean(value) {
   return String(value == null ? "" : value).trim();
@@ -99,6 +100,12 @@ async function ownsSessionViaAlias(input = {}, identity = {}, profile = {}, opti
 }
 
 async function resolveRewardsIdentity(event, options = {}) {
+  const verified = event[VERIFIED_VISIT]?.identity;
+  if (verified) {
+    const profile = await getProfileById(verified.profileId, options);
+    if (!profile || profile.mergedIntoProfileId) throw identityError("REWARD_PROFILE_NOT_FOUND", "The Snooze Profile could not be verified.", 404);
+    return { ...verified, profile };
+  }
   const input = readIdentityInput(event);
   if (!snoozeIdentity.normalizeSnoozeCode(input.snoozeCode)) {
     throw identityError(

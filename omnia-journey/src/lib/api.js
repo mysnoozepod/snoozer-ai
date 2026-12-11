@@ -2,6 +2,7 @@
 // Frontend API client aligned to RPC-style backend endpoints.
 // Adds: cart helpers (getCart, addLines, updateLines, removeLines) + stronger normalization.
 // Adds: lightweight session bootstrapping + automatic x-session-id header when available.
+import { readShowroomEnrollment, readShowroomVisit, rememberShowroomVisit, showroomVisitHeaders } from "@/device/showroomVisitCredentials";
 //
 // FIXES (2026-03-01):
 // - HUD response compatibility (speech/captions/state/priority/ttlMs/actions)
@@ -416,11 +417,50 @@ function buildProductsResponse(payload) {
   return { items, page_info };
 }
 
+export async function requestShowroomDeviceTicket(stationId) {
+  const { data } = await request("/devices/showroom/connection-ticket", { headers: readShowroomEnrollment(stationId) });
+  return unwrap(data)?.ticket;
+}
+
+export async function redeemShowroomHandoff(stationId, handoff) {
+  const { data } = await request("/visit/redeem", { headers: readShowroomEnrollment(stationId), body: { handoff } });
+  const visit = unwrap(data);
+  const code = visit?.profileId?.match(/^shopper#([0-9]{4}|[0-9]{6})$/)?.[1];
+  if (!code || !visit.sessionId) throw new Error("Visit receipt unavailable");
+  rememberShowroomVisit(stationId, visit);
+  setCanonicalIdentity({ shopperId: code, snoozeCode: code, accessCode: code, profileId: visit.profileId, sessionId: visit.sessionId });
+  persistSessionId(visit.sessionId);
+  const linkKey = code + ":" + visit.sessionId;
+  _rewardIdentityLinkKey = linkKey;
+  storeRewardIdentityLink(linkKey);
+}
+
+export async function createShowroomHandoff(stationId) {
+  const { data } = await request("/visit/handoff", { body: { stationId } });
+  return unwrap(data)?.handoff;
+}
+
+export async function endVerifiedShowroomVisit() {
+  if (readShowroomVisit()) await request("/visit/end");
+}
+
+let showroomRenewal;
+function renewShowroomVisitIfNeeded(path) {
+  const visit = readShowroomVisit();
+  const remaining = visit?.expiresAt * 1000 - Date.now();
+  if (path.startsWith("/visit/") || !(remaining > 0 && remaining < 5 * 60 * 1000)) return null;
+  showroomRenewal ||= request("/visit/renew").then(({ data }) => {
+    if (readShowroomVisit()?.credential === visit.credential) rememberShowroomVisit(visit.stationId, unwrap(data));
+  }).finally(() => { showroomRenewal = null; });
+  return showroomRenewal;
+}
+
 function buildRequestHeaders(method = "POST", headers = {}) {
   return {
     Accept: "application/json",
     ...(method !== "GET" ? { "Content-Type": "application/json" } : {}),
     ...(getSessionId() ? { "x-session-id": getSessionId() } : {}),
+    ...showroomVisitHeaders(),
     ...(globalThis?.crypto?.randomUUID ? { "x-request-id": crypto.randomUUID() } : {}),
     ...(headers || {}),
   };
@@ -428,6 +468,8 @@ function buildRequestHeaders(method = "POST", headers = {}) {
 
 async function request(path, { method = "POST", query, body, headers } = {}) {
   const cleanPath = `/${stripSlashes(path)}`;
+  const renewal = renewShowroomVisitIfNeeded(cleanPath);
+  if (renewal) await renewal;
   let url = buildApiUrl(cleanPath);
 
   if (query && Object.keys(query).length) {
@@ -1091,7 +1133,7 @@ function storeRewardIdentityLink(linkKey) {
 
 export async function startWelcomeArrival(credential) {
   try {
-    const { data: raw } = await request("/welcome/arrival/start", { body: credential });
+    const { data: raw } = await request("/welcome/arrival/start", { body: credential, headers: readShowroomEnrollment(credential.stationId) });
     const data = unwrap(raw) || raw;
     if (!data?.ok || !data.identity?.sessionId || !data.identity?.snoozeCode || !data.activeJourney?.journeyId) {
       throw new Error("The verified session is unavailable.");
@@ -1103,7 +1145,8 @@ export async function startWelcomeArrival(credential) {
   }
 }
 
-export function activateWelcomeArrival({ identity, activeJourney, firstName }) {
+export function activateWelcomeArrival({ identity, activeJourney, firstName, visit }) {
+  rememberShowroomVisit("welcome-01", visit);
   const verified = setCanonicalIdentity(identity);
   persistSessionId(verified.sessionId);
   const linkKey = verified.snoozeCode + ":" + verified.sessionId;

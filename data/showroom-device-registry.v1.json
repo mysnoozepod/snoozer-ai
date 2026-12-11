@@ -59,6 +59,14 @@
       "enabled": true
     },
     {
+      "deviceId": "pod-6-ipad-01",
+      "deviceMode": "pod-ipad",
+      "zoneId": "pod-6",
+      "podId": "pod-6",
+      "allowedZoneIds": [],
+      "enabled": true
+    },
+    {
       "deviceId": "ask-snoozer-01",
       "deviceMode": "ask-snoozer-kiosk",
       "zoneId": "ask-snoozer",

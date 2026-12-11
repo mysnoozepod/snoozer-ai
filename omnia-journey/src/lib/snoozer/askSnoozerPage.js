@@ -1,3 +1,4 @@
+import { showroomVisitHeaders } from "../../device/showroomVisitCredentials.js";
 import { ensureSession, getSessionId } from "@/lib/api";
 import { buildApiUrl as buildSharedApiUrl } from "@/lib/apiBase";
 import { getAccessCode, getSessionState, getShopperId } from "@/state/sessionStore";
@@ -850,6 +851,7 @@ async function postAskSnoozer(payload) {
         ...(payload?.identity?.snoozeCode
           ? { "x-snooze-code": String(payload.identity.snoozeCode) }
           : {}),
+        ...showroomVisitHeaders(),
         "x-request-id": requestId,
       },
       body: JSON.stringify({

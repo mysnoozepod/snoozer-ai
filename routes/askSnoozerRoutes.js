@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { VERIFIED_VISIT } = require("../services/showroomVisitPolicy");
 const { isWebsiteAssessmentSource } = require("../services/askSnoozerWebsiteAssessment");
 const { buildShowroomEngagement } = require("../services/showroomEngagement");
 
@@ -159,9 +160,10 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
     const websiteAssessment = isWebsiteAssessmentSource(askSourceSurface);
     const requestedSessionId = deriveEffectiveThreadId(event, { ...payload, preferSnoozeCodeSession: !websiteAssessment });
     const isWebsiteSessionId = /^website_[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestedSessionId);
-    const effectiveSessionId = websiteAssessment === isWebsiteSessionId
+    const authorizedVisit = websiteAssessment ? null : event[VERIFIED_VISIT];
+    const effectiveSessionId = authorizedVisit?.sessionId || (websiteAssessment === isWebsiteSessionId
       ? requestedSessionId
-      : `${websiteAssessment ? "website" : "sess"}_${randomUUID()}`;
+      : `${websiteAssessment ? "website" : "sess"}_${randomUUID()}`);
     const conversationCoreConfig = typeof getConversationCoreConfig === "function"
       ? getConversationCoreConfig(process.env)
       : { mode: "legacy" };
@@ -178,7 +180,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
       }), { "X-Session-Id": effectiveSessionId });
     }
     const incomingAskShopperId = cleanIdentityValue(payload?.shopperId);
-    const askIdentity = websiteAssessment ? null : await safeResolveSnoozeIdentity(
+    const askIdentity = websiteAssessment ? null : authorizedVisit?.identity || await safeResolveSnoozeIdentity(
       {
         shopperId: incomingAskShopperId,
         snoozeCode:

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { checkInSnoozeCode } from "@/lib/api";
+import { checkInSnoozeCode, createShowroomHandoff, endVerifiedShowroomVisit, redeemShowroomHandoff } from "@/lib/api";
+import { SECURE_SHOWROOM_VISITS } from "@/device/showroomVisitCredentials";
 import { useSessionStore } from "@/state/sessionStore";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { useDeviceReset } from "@/device/useDeviceReset";
@@ -38,6 +39,7 @@ export default function ShowroomOperations() {
   const [notice, setNotice] = useState("");
   const [open, setOpen] = useState("");
   const [working, setWorking] = useState(false);
+  const [handoff, setHandoff] = useState("");
   const dialog = useRef(null);
   const operations = useRef(null);
   const requested = useRef(null);
@@ -128,17 +130,45 @@ export default function ShowroomOperations() {
     setWorking(true);
     setNotice("");
     try {
-      await checkInSnoozeCode({ snoozeCode: code, sourceSurface: device.deviceMode });
+      if (SECURE_SHOWROOM_VISITS) await redeemShowroomHandoff(device.deviceId, String(code).trim());
+      else await checkInSnoozeCode({ snoozeCode: code, sourceSurface: device.deviceMode });
       setOpen("");
     } catch {
-      setNotice("We couldn’t verify this Snooze Code. Check it and try again.");
+      setNotice(SECURE_SHOWROOM_VISITS ? "This pass is unavailable. Ask for a new pass from your current station." : "We couldn’t verify this Snooze Code. Check it and try again.");
     } finally {
       setWorking(false);
     }
   }
 
-  function endSession() {
-    if (reset?.activeReasons?.length) return;
+  async function openHandoff(event) {
+    event.preventDefault();
+    if (working || !online) return;
+    const stationId = new FormData(event.currentTarget).get("station");
+    setWorking(true);
+    setNotice("");
+    setHandoff("");
+    try {
+      setHandoff(await createShowroomHandoff(stationId));
+    } catch {
+      setNotice("We couldn’t create a pass. Try again or tap Human Assistance.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function endSession() {
+    if (reset?.activeReasons?.length || working) return;
+    if (SECURE_SHOWROOM_VISITS) {
+      setWorking(true);
+      try {
+        await endVerifiedShowroomVisit();
+      } catch {
+        setNotice("We couldn’t end your visit. Try again when this station reconnects.");
+        return;
+      } finally {
+        setWorking(false);
+      }
+    }
     resetStationVisit();
     setOpen("");
     navigate(device.defaultRoute, { replace: true, state: { deviceReset: true } });
@@ -170,7 +200,9 @@ export default function ShowroomOperations() {
         {safe ? "Update Snooze Control" : "Update available after this session"}
       </button>}
       {dedicated && location.pathname !== "/welcome" && !identity && online &&
-        <button className="showroom-operation-button" type="button" onClick={() => { setNotice(""); setOpen("code"); }}>Continue with Snooze Code</button>}
+        <button className="showroom-operation-button" type="button" onClick={() => { setNotice(""); setOpen("code"); }}>{SECURE_SHOWROOM_VISITS ? "Continue your visit" : "Continue with Snooze Code"}</button>}
+      {SECURE_SHOWROOM_VISITS && dedicated && identity && online && <button className="showroom-operation-button" type="button"
+        onClick={() => { setNotice(""); setHandoff(""); setOpen("handoff"); }}>Move to another station</button>}
       {dedicated && identity && <button className="showroom-operation-button" type="button" disabled={Boolean(reset?.activeReasons?.length)}
         onClick={() => { setNotice(""); setOpen("end"); }}>End session</button>}
       {installed && !identity && device.deploymentRole === "review" && location.pathname === "/welcome" &&
@@ -179,14 +211,28 @@ export default function ShowroomOperations() {
       <dialog ref={dialog} className="showroom-operation-dialog" onClose={() => setOpen("")} aria-label="Showroom station">
         {open === "coach" && <OfflineCoach />}
         {open === "code" && <form className="grid gap-3" onSubmit={checkIn}>
-          <label className="font-bold" htmlFor="station-code">Snooze Code</label>
-          <input id="station-code" name="code" type="text" inputMode="numeric" autoComplete="off" required
-            pattern="[0-9]{6}" maxLength={6} className="min-h-11 rounded-xl border border-slate-400 px-3 text-base" />
+          <label className="font-bold" htmlFor="station-code">{SECURE_SHOWROOM_VISITS ? "Visit pass" : "Snooze Code"}</label>
+          <input id="station-code" name="code" type="text" inputMode={SECURE_SHOWROOM_VISITS ? "text" : "numeric"} autoComplete="off" required
+            spellCheck={false} pattern={SECURE_SHOWROOM_VISITS ? undefined : "[0-9]{6}"} maxLength={SECURE_SHOWROOM_VISITS ? 66 : 6} className="min-h-11 rounded-xl border border-slate-400 px-3 text-base" />
           {notice && <p role="alert">{notice}</p>}
           <button className="showroom-operation-button" disabled={working || !online}>Continue session</button>
         </form>}
+        {open === "handoff" && <form className="grid gap-3" onSubmit={openHandoff}>
+          <label htmlFor="handoff-station" className="font-bold">Where are you headed?</label>
+          <select id="handoff-station" name="station" required>
+            {SHOWROOM_STATIONS.filter(({ id }) => id !== device.deviceId && id !== "admin-dev")
+              .map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <button className="showroom-operation-button" disabled={working}>Create visit pass</button>
+          {handoff && <div className="grid gap-2">
+            <p>Paste this one-time pass at the next station within two minutes.</p>
+            <input value={handoff} readOnly aria-label="One-time visit pass" onFocus={(event) => event.currentTarget.select()} />
+          </div>}
+          {notice && <p role="alert">{notice}</p>}
+        </form>}
         {open === "end" && <div className="grid gap-3">
-          <p>End this visit on this station? You can resume later with your Snooze Code.</p>
+          <p>{SECURE_SHOWROOM_VISITS ? "End your visit on all stations?" : "End this visit on this station? You can resume later with your Snooze Code."}</p>
+          {notice && <p role="alert">{notice}</p>}
           {pendingFeedback && <p>Resume this visit on this station to sync your pending feedback.</p>}
           <button type="button" className="showroom-operation-button" onClick={endSession}>End this visit</button>
         </div>}

@@ -1,3 +1,5 @@
+import { requestShowroomDeviceTicket } from "@/lib/api";
+import { SECURE_SHOWROOM_SOCKET } from "@/device/showroomVisitCredentials";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -297,7 +299,8 @@ export function ZoneStateProvider({ children }) {
       reconnectTimerRef.current = window.setTimeout(connect, delay);
     }
 
-    function connect() {
+    let leaseTimer;
+    async function connect() {
       if (canceled) return;
       closeClient();
       setState((current) => ({
@@ -310,11 +313,25 @@ export function ZoneStateProvider({ children }) {
         reconnectAttempt,
       }));
 
+      window.clearTimeout(leaseTimer);
+      let ticket;
+      if (SECURE_SHOWROOM_SOCKET) {
+        try {
+          ticket = await requestShowroomDeviceTicket(device.deviceId);
+          if (!ticket) throw new Error("SHOWROOM_STATION_REQUIRED");
+        } catch (error) {
+          if (!canceled) scheduleReconnect(errorMessage(error));
+          return;
+        }
+      }
+      if (canceled) return;
       const client = createShowroomIotClient({
+        ticket,
         endpoint,
         deviceId: device.deviceId,
         zoneIds: subscribedZoneIds,
         onOpen: () => {
+          if (ticket) leaseTimer = window.setTimeout(connect, 14 * 60 * 1000);
           reconnectAttempt = 0;
           setState((current) => ({
             ...current,
@@ -364,6 +381,7 @@ export function ZoneStateProvider({ children }) {
 
     return () => {
       canceled = true;
+      window.clearTimeout(leaseTimer);
       clearReconnectTimer();
       closeClient();
     };

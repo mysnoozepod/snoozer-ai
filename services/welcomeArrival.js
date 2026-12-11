@@ -24,9 +24,9 @@ function hasCredential(record, token) {
     timingSafeEqual(Buffer.from(record.credentialHash, "hex"), Buffer.from(digest(token), "hex"));
 }
 
-function createWelcomeArrivalService({ load, save, lookupProfile, activate, now = Date.now }) {
+function createWelcomeArrivalService({ load, save, lookupProfile, activate, now = Date.now, recordPrefix = RECORD_PREFIX }) {
   async function mutate(stationId, transition) {
-    const key = RECORD_PREFIX + stationId;
+    const key = recordPrefix + stationId;
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const previous = await load(key);
       const { next, result } = await transition(previous, now());

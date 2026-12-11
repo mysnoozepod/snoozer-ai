@@ -71,6 +71,7 @@ function buildConnectionItem(input, options = {}) {
     storeId: input.storeId,
     deviceId: input.deviceId,
     deviceVerified: input.deviceVerified === true,
+    deviceGeneration: input.deviceGeneration || null,
     deviceMode: input.deviceMode,
     podId: input.podId || null,
     sourceIp: input.sourceIp || null,
@@ -95,6 +96,7 @@ function buildSubscriptionItem(connection, zoneId, options = {}) {
     storeId: connection.storeId,
     deviceId: connection.deviceId,
     deviceVerified: connection.deviceVerified === true,
+    deviceGeneration: connection.deviceGeneration || null,
     deviceMode: connection.deviceMode,
     podId: connection.podId || null,
     zoneId,
@@ -244,12 +246,20 @@ async function listConnectionsForZone(storeId, zoneId, options = {}) {
   const env = cleanString(options.env || process.env.IOT_ENV || "dev");
   const development = ["dev", "development", "local", "test"].includes(env.toLowerCase());
   const now = Math.floor(Date.now() / 1000);
-  return (result.Items || []).filter((item) => {
+  const subscriptions = (result.Items || []).filter((item) => {
     if (item.env && item.env !== env) return false;
     const expiresAt = Number(item.expiresAt);
     if (!development) return item.env === env && item.deviceVerified === true && Number.isSafeInteger(expiresAt) && expiresAt > now;
     return !item.deviceVerified || (Number.isSafeInteger(expiresAt) && expiresAt > now);
   });
+  const checked = new Map();
+  const valid = await Promise.all(subscriptions.map(async (item) => {
+    if (!options.requireEnrollment && !item.deviceGeneration) return item;
+    const id = item.deviceId + ":" + item.deviceGeneration;
+    if (!checked.has(id)) checked.set(id, options.isStationCurrent?.(item.deviceId, item.deviceGeneration));
+    return await checked.get(id) ? item : null;
+  }));
+  return valid.filter(Boolean);
 }
 
 async function cleanupExpiredWebSocketConnections(options = {}) {

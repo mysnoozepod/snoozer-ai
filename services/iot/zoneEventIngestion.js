@@ -282,8 +282,8 @@ async function processZoneEvent(event, options = {}) {
   };
 }
 
-async function handleIotZoneEvent(event, context) {
-  return processZoneEvent(event, { context });
+async function handleIotZoneEvent(event, context, options = {}) {
+  return processZoneEvent(event, { ...options, context });
 }
 
 module.exports = {
