@@ -63,6 +63,15 @@ async function main() {
   assert(deferred.entries.some(({ id }) => id === "objections-01"));
   assert(!deferred.entries.some(({ objective }) => objective === "facilitate"));
 
+  const brief = selectAcademyGuidance({ message: "One quick sentence please: why should I test lying on my side?" });
+  assert(brief.entries.some(({ id }) => id === "rapport-01"));
+  assert(brief.entries.some(({ id }) => id === "rest-test-01"));
+  assert(!brief.entries.some(({ id }) => id.startsWith("couples-")));
+  const shared = selectAcademyGuidance({ message: "Our preferences are different. What should we each compare?" });
+  assert.equal(shared.entries[0]?.id, "couples-01");
+  const flat = selectAcademyGuidance({ message: "What should I notice when I try the bed flat?" });
+  assert.equal(flat.entries[0]?.id, "rest-test-01");
+
   const ordinary = await inspectModelInput({ verify(input, instructions) {
     assert(input.academyGuidance.entries.some((entry) => entry.id === "value-01"));
     assert(!input.academyGuidance.entries.some((entry) => entry.id === "greeting-01"));
@@ -85,7 +94,7 @@ async function main() {
   assert.equal(degraded.telemetry.academy.status, "unavailable");
   console.log(JSON.stringify({ departments: manifest.departments.length, courses: manifest.departments.flatMap((d) => d.courses).length,
     lessons: curriculum.lessons.length, playbooks: curriculum.playbooks.length, cases: cases.length,
-    independentSelectionChecks: scenarios.length, modelInputChecks: 3, contextLimitBytes: ACADEMY_GUIDANCE_BYTES }));
+    selectionFixtureChecks: scenarios.length, hostedCaseRegressionChecks: 3, modelInputChecks: 3, contextLimitBytes: ACADEMY_GUIDANCE_BYTES }));
 }
 
 main().catch((error) => {

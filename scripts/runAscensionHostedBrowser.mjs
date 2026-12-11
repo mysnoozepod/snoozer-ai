@@ -159,7 +159,16 @@ try {
     assert(await page.evaluate(() => Boolean(sessionStorage.getItem("snooze.showroom-visit.v1"))), label + " did not retain the verified station grant");
     report.browser.push(label + " resumed the same visit");
     if (id === "ask-snoozer-01" && process.env.ASCENSION_HOSTED_VOICE === "1") {
-      const messages = ["What should I notice when I try the bed flat?", "What is the difference between a mattress and a motion base?"];
+      const messages = [
+        "What should I notice when I try the bed flat?",
+        "What is the difference between a mattress and a motion base?",
+        "How do I go about trying a different feel?",
+        "One quick sentence please: why should I test lying on my side?",
+        "Our preferences are different. What should we each compare?",
+        "Would a split-head setup need different fitted bedding?",
+        "I am not ready to buy. How can I leave without changing my choices?",
+        "What is a useful next question for a sleep specialist?",
+      ].slice(0, process.env.ASCENSION_HOSTED_EXTENDED === "1" ? 8 : 2);
       for (const message of messages) {
         const evidence = await oneVoiceTurn(page, message);
         report.voice.push(evidence);
