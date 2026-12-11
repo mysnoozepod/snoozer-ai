@@ -3100,7 +3100,11 @@ async function handle(event = {}) {
   const traceId = getTraceId(event);
   event._traceId = traceId;
 
-  log("req", "incoming", { method, path, routePath, traceId });
+  const loggedRoute = routePath.replace(/^(\/(?:assessment|recommendations|session\/context))\/[^/]+$/, "$1/:resource");
+  log("req", "incoming", { method, routePath: loggedRoute, traceId });
+  if (credentialsEnabled && typeof event.body === "string" && Buffer.byteLength(event.body) > 96 * 1024) {
+    return response(event, 413, { code: "SHOWROOM_PAYLOAD_TOO_LARGE" }, { "Cache-Control": "no-store" });
+  }
 
   if (method === "OPTIONS") {
     return { statusCode: 204, headers: baseHeaders(event), body: "" };
@@ -3548,8 +3552,7 @@ async function handle(event = {}) {
   if (askSnoozerRouteResponse) return askSnoozerRouteResponse;
 
   if (method === "POST" && routePath === "/crm/track-event") {
-    const body = safeJsonBody(event);
-    log("crm.event", "track", { ...body, traceId });
+    log("crm.event", "track", { traceId });
     return response(event, 200, { ok: true });
   }
 
@@ -3607,6 +3610,11 @@ function hasDirectInvocation(event) {
 }
 
 exports.showroomDeviceAuthorizer = createDeviceAuthorizer(showroomCredentials);
+
+exports.showroomDeviceGateway = async (event, context) => {
+  if (event?.type === "REQUEST" && event.methodArn) return exports.showroomDeviceAuthorizer(event);
+  return handleIotWebSocket(event, context, deviceAuthorizationOptions);
+};
 
 exports.lambdaHandler = async (event, lambdaContext = null) => {
   try {
