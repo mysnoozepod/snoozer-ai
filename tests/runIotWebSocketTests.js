@@ -133,7 +133,18 @@ class OrderedIngestDdb extends MockWsDdb {
             connectionId: "conn-broadcast",
             storeId: "severn-pilot",
             zoneId: "pod-3",
-            endpoint: "https://example/dev",
+            endpoint: "https://example/prod",
+            env: "prod",
+            deviceVerified: true,
+            expiresAt: Math.floor(Date.now() / 1000) + 120,
+          },
+          {
+            connectionId: "conn-unverified",
+            storeId: "severn-pilot",
+            zoneId: "pod-3",
+            endpoint: "https://example/prod",
+            env: "prod",
+            expiresAt: Math.floor(Date.now() / 1000) + 120,
           },
         ],
       };
@@ -163,6 +174,27 @@ async function testConnectUnknownDeviceRejected() {
   );
   assert.equal(response.statusCode, 403);
   assert.equal(parseBody(response).reason, "UNKNOWN_DEVICE");
+}
+
+async function testProductionConnectionUsesAuthorizerAuthority() {
+  const ddbDoc = new MockWsDdb();
+  const options = { env: "prod", ddbDoc, tableName: "websocket_connections_test", iotRegistry, deviceRegistry };
+  const event = wsEvent("$connect", "prod-connection", null, { deviceId: "pod-3-ipad-01" });
+  assert.equal((await handleIotWebSocket(event, {}, options)).statusCode, 403);
+  assert.equal(ddbDoc.items.size, 0);
+
+  const deviceExpiresAt = Math.floor(Date.now() / 1000) + 60;
+  event.requestContext.authorizer = { deviceId: "pod-4-ipad-01", deviceEnvironment: "prod", deviceExpiresAt };
+  assert.equal((await handleIotWebSocket(event, {}, options)).statusCode, 403);
+  event.requestContext.authorizer.deviceId = "pod-3-ipad-01";
+  assert.equal((await handleIotWebSocket(event, {}, options)).statusCode, 200);
+  const record = ddbDoc.items.get("CONNECTION#prod-connection");
+  assert.equal(record.deviceVerified, true);
+  assert.equal(record.expiresAt, deviceExpiresAt);
+  const subscribe = wsEvent("subscribe", "prod-connection", { zoneId: "pod-3" });
+  assert.equal((await handleIotWebSocket(subscribe, {}, options)).statusCode, 200);
+  ddbDoc.items.get("CONNECTION#prod-connection").expiresAt = deviceExpiresAt - 120;
+  assert.equal((await handleIotWebSocket(subscribe, {}, options)).statusCode, 403);
 }
 
 async function testPodCanSubscribeOnlyAssignedPod() {
@@ -343,6 +375,7 @@ async function main() {
   const tests = [
     ["connect_valid_device", testConnectValidDevice],
     ["connect_unknown_device_rejected", testConnectUnknownDeviceRejected],
+    ["production_connection_uses_authorizer_authority", testProductionConnectionUsesAuthorizerAuthority],
     ["pod_can_subscribe_only_assigned_pod", testPodCanSubscribeOnlyAssignedPod],
     ["admin_can_subscribe_all_zones", testAdminCanSubscribeAllZones],
     ["welcome_and_special_kiosk_zones", testWelcomeAndSpecialKioskZones],

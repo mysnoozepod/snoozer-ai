@@ -141,7 +141,7 @@ export async function recordActiveJourneyEvent(event, { surface, expectedRevisio
   const body = activeJourneyIdentityBody({
     surface,
     expectedRevision: expectedRevision ?? current?.revision ?? 0,
-    expectedJourneyId,
+    expectedJourneyId: expectedJourneyId ?? current?.journeyId,
     event: { ...(event || {}), payload: { ...(event?.payload || {}), surface: event?.payload?.surface || surface } },
   });
   const raw = await retryableRequest("/journey/event", {
@@ -149,7 +149,7 @@ export async function recordActiveJourneyEvent(event, { surface, expectedRevisio
     body,
   });
   const data = unwrap(raw) || raw || {};
-  if (event?.type === "rest_test_feedback" || expectedJourneyId) {
+  if (event?.type === "rest_test_feedback" || body.expectedJourneyId) {
     const identity = activeJourneyIdentityBody();
     const latest = getSessionState()?.activeJourney;
     if ((body.shopperId || body.profileId || body.snoozeCode) !== (identity.shopperId || identity.profileId || identity.snoozeCode) ||

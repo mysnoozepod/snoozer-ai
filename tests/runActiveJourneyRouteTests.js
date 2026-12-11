@@ -34,6 +34,13 @@ async function invoke(path, body) {
 }
 
 (async () => {
+  const unavailableProfile = await handleActiveJourneyRoutes({
+    event: { body: JSON.stringify({ snoozeCode: "1234", sessionId: "local-test" }) },
+    method: "POST", routePath: "/journey/resolve", traceId: "route-test",
+    deps: { ...deps, safeGetCustomerProfile: async () => ({ profile: null }) },
+  });
+  assert.equal(unavailableProfile.statusCode, 401);
+  assert.equal(rows.size, 0);
   const resolved = await invoke("/journey/resolve", { snoozeCode: "1234", sessionId: "browser-a", surface: "welcome" });
   assert.equal(resolved.statusCode, 200);
   assert.equal(resolved.body.activeJourney.currentSurface, "welcome");

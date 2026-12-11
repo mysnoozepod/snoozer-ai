@@ -70,6 +70,7 @@ function buildConnectionItem(input, options = {}) {
     env: input.env,
     storeId: input.storeId,
     deviceId: input.deviceId,
+    deviceVerified: input.deviceVerified === true,
     deviceMode: input.deviceMode,
     podId: input.podId || null,
     sourceIp: input.sourceIp || null,
@@ -93,6 +94,7 @@ function buildSubscriptionItem(connection, zoneId, options = {}) {
     env: connection.env,
     storeId: connection.storeId,
     deviceId: connection.deviceId,
+    deviceVerified: connection.deviceVerified === true,
     deviceMode: connection.deviceMode,
     podId: connection.podId || null,
     zoneId,
@@ -239,7 +241,15 @@ async function listConnectionsForZone(storeId, zoneId, options = {}) {
       },
     })
   );
-  return result.Items || [];
+  const env = cleanString(options.env || process.env.IOT_ENV || "dev");
+  const development = ["dev", "development", "local", "test"].includes(env.toLowerCase());
+  const now = Math.floor(Date.now() / 1000);
+  return (result.Items || []).filter((item) => {
+    if (item.env && item.env !== env) return false;
+    const expiresAt = Number(item.expiresAt);
+    if (!development) return item.env === env && item.deviceVerified === true && Number.isSafeInteger(expiresAt) && expiresAt > now;
+    return !item.deviceVerified || (Number.isSafeInteger(expiresAt) && expiresAt > now);
+  });
 }
 
 async function cleanupExpiredWebSocketConnections(options = {}) {

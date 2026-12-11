@@ -61,6 +61,10 @@ function getDeviceIdFromConnect(event = {}) {
   return cleanString(query.deviceId || query.device_id || headers["x-device-id"] || headers["X-Device-Id"]);
 }
 
+function requiresDeviceAuthorizer(env) {
+  return !["dev", "development", "local", "test"].includes(cleanString(env).toLowerCase());
+}
+
 function loadRegistries(options = {}) {
   const env = cleanString(options.env || process.env.IOT_ENV);
   return {
@@ -87,6 +91,15 @@ async function handleConnect(event, options = {}) {
   }
 
   const env = cleanString(options.env || process.env.IOT_ENV || deviceRegistry.env);
+  const authority = event.requestContext?.authorizer?.lambda || event.requestContext?.authorizer;
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = Number(authority?.deviceExpiresAt);
+  const verifiedDevice = cleanString(authority?.deviceId) === device.deviceId &&
+    cleanString(authority?.deviceEnvironment) === env && Number.isSafeInteger(expiresAt) &&
+    expiresAt > now && expiresAt <= now + 7200;
+  if ((authority || requiresDeviceAuthorizer(env)) && !verifiedDevice) {
+    return jsonResponse(403, { ok: false, reason: "DEVICE_AUTHORIZATION_REQUIRED" });
+  }
   const storeId = cleanString(options.storeId || process.env.IOT_STORE_ID || device.storeId || deviceRegistry.storeId);
   const sourceIp = cleanString(event.requestContext?.identity?.sourceIp);
   const headers = event.headers || {};
@@ -98,6 +111,8 @@ async function handleConnect(event, options = {}) {
       env,
       storeId,
       deviceId: device.deviceId,
+      deviceVerified: verifiedDevice,
+      ...(verifiedDevice ? { expiresAt } : {}),
       deviceMode: device.deviceMode,
       podId: device.podId || null,
       sourceIp,
@@ -131,6 +146,12 @@ async function handleSubscribe(event, options = {}) {
   if (!connection) return jsonResponse(404, { ok: false, reason: "CONNECTION_NOT_FOUND" });
 
   const { iotRegistry, deviceRegistry } = loadRegistries(options);
+  const env = cleanString(options.env || process.env.IOT_ENV || deviceRegistry.env);
+  const expiresAt = Number(connection.expiresAt);
+  if (connection.env !== env || ((requiresDeviceAuthorizer(env) || connection.deviceVerified) &&
+      (!connection.deviceVerified || !Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000)))) {
+    return jsonResponse(403, { ok: false, reason: "DEVICE_AUTHORIZATION_REQUIRED" });
+  }
   const device = getShowroomDevice(deviceRegistry, connection.deviceId);
   const auth = authorizeZoneSubscriptions(device, zoneIds, iotRegistry);
   if (!auth.ok) {

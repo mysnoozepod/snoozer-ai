@@ -31,6 +31,9 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
   }
   const profileResult = await safeGetCustomerProfile({ profileId: identity.profileId, shopperId: identity.shopperId }, { traceId, route: routePath });
   const profile = profileResult?.profile || null;
+  if (identity.snoozeCode && !identity.isTemporary && !profile) {
+    return response(event, 401, { ok: false, code: "ACTIVE_JOURNEY_IDENTITY_REQUIRED", message: "Check in before resuming your Snooze Session." });
+  }
   let canonicalRecommendation = profile?.canonicalRecommendation || null;
   if (!canonicalRecommendation && profile?.assessmentAnswers) {
     canonicalRecommendation = await resolveCanonicalRecommendationContext({
