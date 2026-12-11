@@ -23,6 +23,19 @@ try {
     aws("logs", "create-log-group", "--log-group-name", logGroup);
   }
   aws("logs", "put-retention-policy", "--log-group-name", logGroup, "--retention-in-days", "14");
+  const identity = aws("sts", "get-caller-identity");
+  const functionConfig = aws("lambda", "get-function-configuration", "--function-name", lambda, "--qualifier", "ascension-candidate",
+    "--query", "{role:Role,group:LoggingConfig.LogGroup}");
+  if (functionConfig.group !== logGroup) throw new Error("Invalid rehearsal logging destination");
+  const role = functionConfig.role.split("/").at(-1);
+  const roleStatement = { Version: "2012-10-17", Statement: [{ Effect: "Allow",
+    Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+    Resource: "arn:aws:logs:" + region + ":" + identity.Account + ":log-group:" + logGroup + ":log-stream:*",
+  }] };
+  const roleFile = join(scratch, "log-scope.json");
+  writeFileSync(roleFile, JSON.stringify(roleStatement));
+  aws("iam", "put-role-policy", "--role-name", role, "--policy-name", "AscensionRehearsalLogDelivery",
+    "--policy-document", "file://" + roleFile);
 
   const widget = (y, title, stat, metrics) => ({ type: "metric", x: 0, y, width: 12, height: 6,
     properties: { region, title, stat, period: 300, view: "timeSeries", metrics } });

@@ -141,7 +141,8 @@ try {
   await expect(page).toHaveURL(/\/what-to-expect/);
   report.browser.push("Verified Welcome started the synthetic visit and opened orientation");
 
-  for (const [id, path, label] of hops.slice(1)) {
+  const destinations = process.env.ASCENSION_END_ONLY === "1" ? hops.slice(-1) : hops.slice(1);
+  for (const [id, path, label] of destinations) {
     await page.getByRole("button", { name: "Move to another station" }).click();
     await page.getByLabel("Where are you headed?").selectOption(id);
     await gatewayReceipt(page, "/visit/handoff", () => page.getByRole("button", { name: "Create visit pass" }).click());
@@ -177,7 +178,21 @@ try {
     }
   }
   await page.getByRole("button", { name: "End session", exact: true }).click();
-  await gatewayReceipt(page, "/visit/end", () => page.getByRole("button", { name: "End this visit", exact: true }).click());
+  const confirmEnd = page.getByRole("button", { name: "End this visit", exact: true });
+  await expect(confirmEnd).toBeEnabled();
+  const requestSeen = page.waitForRequest((request) => request.url() === gateway + "/visit/end", { timeout: 8000 }).catch(() => null);
+  const done = page.waitForResponse((response) => response.url() === gateway + "/visit/end" && response.request().method() === "POST", { timeout: 10000 }).catch(() => null);
+  const [request, response] = await Promise.all([requestSeen, done, confirmEnd.click()]);
+  if (!response) {
+    const receipt = await page.evaluate(() => ({
+      path: location.pathname,
+      hasVisitReceipt: Boolean(sessionStorage.getItem("snooze.showroom-visit.v1")),
+      hasEndDialog: Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => dialog.textContent.includes("End your visit")),
+      reportedEndError: Array.from(document.querySelectorAll('[role="alert"]')).some((node) => node.textContent.includes("end your visit")),
+    }));
+    report.endDebug = { requestSeen: Boolean(request), ...receipt };
+  }
+  assert.equal(response?.status(), 200, "End Visit did not receive a successful gateway acknowledgement");
   await expect(page.getByRole("button", { name: "Continue your visit" })).toBeVisible();
   report.browser.push("Ending the visit cleared the checkout station");
 } finally {
