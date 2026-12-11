@@ -35,6 +35,7 @@ jobs:
           ACADEMY_ENFORCE_RETRIEVAL=1 node tests/benchmarkAscensionAcademyRetrieval.js
           node tests/runAscensionAcademyCertification.js
           node tests/benchmarkAscensionAcademyIndependent.js
+          node tests/benchmarkAscensionAcademyGeneralization.js
           npm run test:integration-secrets
           npm run test:rewards-production
           npm run test:shopper-session-continuity

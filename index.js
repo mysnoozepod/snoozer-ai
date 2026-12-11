@@ -27,6 +27,7 @@ const { addAbortSignal } = require("node:stream");
 const { synthesizeHudVoice } = require("./services/hudVoiceSynthesis");
 const fs = require("fs");
 const path = require("path");
+const { getAcademyMode, getAcademyVersion } = require("./services/academyMode");
 const releaseFile = path.join(__dirname, "build-release.json");
 const releaseCommit = fs.existsSync(releaseFile) ? JSON.parse(fs.readFileSync(releaseFile, "utf8")).commit : null;
 const hudRoutes = require("./routes/hudRoutes");
@@ -3118,7 +3119,8 @@ async function handle(event = {}) {
       service: "omnia-api",
       ...(releaseCommit ? { commit: releaseCommit } : {}),
       ...(credentialEnvironment === "ascension-rehearsal" ? {
-        academyVersion: require("./data/academy/manifest.v1.json").version,
+        academyVersion: getAcademyVersion(getAcademyMode()),
+        academyMode: getAcademyMode(),
         shopifyAdmin: process.env.SHOPIFY_ADMIN_OPERATIONS === "enabled" ? "enabled" : "disabled",
       } : {}),
       ts: new Date().toISOString(),

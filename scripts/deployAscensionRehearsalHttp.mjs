@@ -63,6 +63,11 @@ try {
     const { data } = await response.json();
     assert.equal(data?.commit, expectedCommit);
     assert.equal(data.shopifyAdmin, "disabled");
+    if (data.academyMode === "hybrid") {
+      execFileSync(process.execPath, ["tests/benchmarkAscensionAcademyGeneralization.js"], {
+        env: { ...process.env, ACADEMY_REQUIRE_HOLDOUT: "1" }, stdio: "inherit",
+      });
+    }
     const current = aws("lambda", "list-aliases", "--function-name", functionName).Aliases.find(({ Name }) => Name === alias);
     if (!current) aws("lambda", "create-alias", "--function-name", functionName, "--name", alias, "--function-version", FunctionVersion);
     else if (current.FunctionVersion !== FunctionVersion) {

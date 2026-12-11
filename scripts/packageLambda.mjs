@@ -54,7 +54,9 @@ if (process.argv[2] === "--stage-to") {
     const paths = [...runtimePaths];
     if (releaseCommit) {
       if (!/^[a-f0-9]{40}$/.test(releaseCommit)) throw new Error("Release commit must be a full Git SHA.");
-      await writeFile(join(stage, "build-release.json"), JSON.stringify({ commit: releaseCommit }));
+      const academyMode = process.env.SNOOZER_RELEASE_ACADEMY_MODE || "legacy";
+      if (!["legacy", "hybrid", "off"].includes(academyMode)) throw new Error("Unsupported Academy release mode.");
+      await writeFile(join(stage, "build-release.json"), JSON.stringify({ commit: releaseCommit, academyMode }));
       paths.push("build-release.json");
     }
     const smoke = spawnSync(process.execPath, [
@@ -64,6 +66,7 @@ if (process.argv[2] === "--stage-to") {
         "assert.equal(typeof require('./index.js').lambdaHandler, 'function');",
         "assert.equal(typeof require('./services/askSnoozerModelCore.js').runSnoozerConversationCore, 'function');",
         "assert.ok(require('./services/snoozerAcademy.js').selectAcademyGuidance({ message: 'What is the price?' }).entries.length);",
+        "if (require('./services/academyMode.js').getAcademyMode({}) === 'hybrid') assert.ok(require('./services/academyCandidate.js').selectAcademyCandidate({message:'What is the price?' }).entries.length);",
       ].join(" "),
     ], { cwd: stage, env: { ...process.env, NODE_PATH: join(root, "node_modules") }, stdio: "inherit" });
     if (smoke.error) throw smoke.error;

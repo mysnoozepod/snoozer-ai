@@ -1,5 +1,6 @@
 const { loadTrustedAdvisorFactPack } = require("./askSnoozerAdvisorFactPack");
 const { selectAcademyGuidance } = require("./snoozerAcademy");
+const { getAcademyMode } = require("./academyMode");
 const { composeTrustedAdvisorResponse, parseTrustedAdvisorComposition } = require("./askSnoozerModelComposer");
 const { planTrustedAdvisorTurnWithModel } = require("./askSnoozerModelPlannerRuntime");
 const { FINAL_MODEL, FINAL_REASONING_EFFORT, callOpenAIResponses } = require("./openaiModelRuntime");
@@ -1108,18 +1109,22 @@ async function runSnoozerConversationCore({
   const websiteAssessment = isWebsiteAssessmentSource(source);
   let academyGuidance;
   let academyDiagnostics = null;
-  if (!websiteAssessment) {
+  const academyMode = getAcademyMode(env);
+  if (!websiteAssessment && academyMode === "off") academyDiagnostics = { mode: "off", status: "disabled", bytes: 0 };
+  if (!websiteAssessment && academyMode !== "off") {
     const academyStarted = performance.now();
     try {
       const priorMessage = normalizedConversationHistory(history, context.recentConversation, message)
         .findLast(({ role }) => role === "user")?.content;
-      academyGuidance = (toolOverrides.selectAcademyGuidance || selectAcademyGuidance)({ message, journey: context.activeJourney, priorMessage });
-      academyDiagnostics = { version: academyGuidance.version, lessonIds: academyGuidance.entries.map(({ id }) => id),
+      const select = toolOverrides.selectAcademyGuidance || (academyMode === "hybrid" ?
+        require("./academyCandidate").selectAcademyCandidate : selectAcademyGuidance);
+      academyGuidance = select({ message, journey: context.activeJourney, priorMessage });
+      academyDiagnostics = { mode: academyMode, version: academyGuidance.version, lessonIds: academyGuidance.entries.map(({ id }) => id),
         bytes: academyGuidance.entries.length ? Buffer.byteLength(JSON.stringify(academyGuidance)) : 0,
         status: academyGuidance.entries.length ? "selected" : "no_match",
         selection: academyGuidance.diagnostics || null };
     } catch {
-      academyDiagnostics = { status: "unavailable" };
+      academyDiagnostics = { mode: academyMode, status: "unavailable" };
     }
     academyDiagnostics.ms = Math.round((performance.now() - academyStarted) * 1000) / 1000;
   }

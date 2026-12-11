@@ -22,12 +22,12 @@ const answer = {
   fallback: { used: false, reason: null },
 };
 
-async function inspectModelInput({ source, toolOverrides, verify }) {
+async function inspectModelInput({ source, toolOverrides, verify, academyMode }) {
   let modelCalls = 0;
   const result = await runSnoozerConversationCore({
     requestId: "ascension-academy-model-input",
     message: "The quoted price was more than I expected. Is the base included?",
-    source, env, toolOverrides,
+    source, env: { ...env, ...(academyMode ? { SNOOZER_ACADEMY_MODE: academyMode } : {}) }, toolOverrides,
     context: { activeJourney: { currentSurface: "ask_snoozer" } },
     runtime: async ({ input, instructions }) => {
       modelCalls++;
@@ -96,6 +96,18 @@ async function main() {
   } });
   assert.equal(website.telemetry.academy, null);
 
+  const disabled = await inspectModelInput({ academyMode: "off",
+    toolOverrides: { selectAcademyGuidance() { assert.fail("Disabled Academy must not invoke retrieval"); } },
+    verify(input) { assert.equal(input.academyGuidance, undefined); },
+  });
+  assert.equal(disabled.telemetry.academy.status, "disabled");
+  const hybrid = await inspectModelInput({ academyMode: "hybrid", verify(input) {
+    assert.match(input.academyGuidance.version, /v1\.3\.0$/);
+    assert(input.academyGuidance.entries[0].id.startsWith("value-"));
+  } });
+  assert.equal(hybrid.telemetry.academy.mode, "hybrid");
+  assert(hybrid.telemetry.academy.bytes <= ACADEMY_GUIDANCE_BYTES);
+
   const degraded = await inspectModelInput({
     toolOverrides: { selectAcademyGuidance() { throw new Error("Fixture read failed"); } },
     verify(input) { assert.equal(input.academyGuidance, undefined); },
@@ -103,7 +115,7 @@ async function main() {
   assert.equal(degraded.telemetry.academy.status, "unavailable");
   console.log(JSON.stringify({ departments: manifest.departments.length, courses: manifest.departments.flatMap((d) => d.courses).length,
     lessons: curriculum.lessons.length, playbooks: curriculum.playbooks.length, cases: cases.length,
-    selectionFixtureChecks: scenarios.length, hostedCaseRegressionChecks: 3, modelInputChecks: 3, contextLimitBytes: ACADEMY_GUIDANCE_BYTES }));
+    selectionFixtureChecks: scenarios.length, hostedCaseRegressionChecks: 3, modelInputChecks: 5, contextLimitBytes: ACADEMY_GUIDANCE_BYTES }));
 }
 
 main().catch((error) => {
