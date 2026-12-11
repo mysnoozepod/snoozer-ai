@@ -11,7 +11,9 @@
 
 ## Phase B — Security
 
-Initial source review confirmed that the legacy raw session-context routes lack a local ownership gate and that reindex authorization can fail open when its key is missing. Verification is by configuration inspection and local defensive tests. Legacy route usage, gateway exposure, station authentication, data retention, and authorization of neighboring routes are reviewed separately.
+The source and gateway configuration confirmed an unauthenticated legacy session-context route. No application callers were found on the showroom branch or main, and the available 14-day CloudWatch search returned zero matching events. The candidate retires the raw read and patch routes with a uniform response, removes the unrestricted merge, and keeps Active Journey as the visit handoff.
+
+The candidate denies reindexing when administrative credentials are absent or invalid. The Lambda accepts only exact approved origins and stops logging malformed request bodies. Local route boundary tests pass. API Gateway still has localhost in its CORS policy and owns the external preflight behavior. Authorization of Active Journey, device provisioning and WebSockets, data retention, and cloud enforcement remain release gates.
 
 ## Phases C–H — Academy, validation, and release
 

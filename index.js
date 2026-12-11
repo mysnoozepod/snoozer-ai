@@ -1,4 +1,4 @@
-﻿// index.js Ã¢â‚¬â€ Omnia / Snoozer Backend Core
+// index.js Ã¢â‚¬â€ Omnia / Snoozer Backend Core
 // Handler: index.lambdaHandler
 //
 // Ask Snoozer authority:
@@ -249,7 +249,6 @@ const QUESTIONS_TTL_MS = Number(process.env.ASSESSMENT_CACHE_TTL_MS || 30_000);
 // Sessions table for Snoozer Context Object (SCO)
 const SESSIONS_TABLE = process.env.SESSIONS_TABLE || "snoozer_sessions";
 
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
 
 // IoT Core (optional)
 const IOT_ENDPOINT = process.env.IOT_ENDPOINT || "";
@@ -827,14 +826,19 @@ function splitCSV(v = "") {
     .filter(Boolean);
 }
 
-const DYNAMIC_ALLOWLIST = [
-  "http://localhost:5173",
-  "https://staging.d1yszajjlde5t5.amplifyapp.com",
+const BROWSER_ORIGINS = new Set([
   "https://mysnoozepod.com",
   "https://www.mysnoozepod.com",
-];
-
-const ALLOWLIST = splitCSV(process.env.CORS_ALLOW_ORIGIN || "").concat(DYNAMIC_ALLOWLIST);
+  ...splitCSV(process.env.CORS_ALLOW_ORIGIN).filter((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.origin === value;
+    } catch {
+      return false;
+    }
+  }),
+  ...(!process.env.AWS_LAMBDA_FUNCTION_NAME ? ["http://localhost:5173"] : []),
+]);
 
 const ALLOW_HEADERS =
   "content-type,authorization,x-requested-with,x-request-id,x-api-key,x-session-id,x-snooze-code,x-access-code,idempotency-key,x-debug,x-hud,if-none-match";
@@ -851,17 +855,14 @@ function getHeader(headers = {}, name = "") {
 
 function pickOrigin(event) {
   const reqOrigin = getHeader(event.headers, "origin");
-  if (!reqOrigin) return "*";
-  if (ALLOWLIST.includes("*")) return "*";
-  if (ALLOWLIST.includes(reqOrigin)) return reqOrigin;
-  if (reqOrigin.endsWith(".amplifyapp.com")) return reqOrigin;
-  return "null";
+  return BROWSER_ORIGINS.has(reqOrigin) ? reqOrigin : null;
 }
 
 function baseHeaders(event, extra = {}) {
+  const origin = pickOrigin(event);
   return {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": pickOrigin(event),
+    ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
     "Access-Control-Allow-Headers": ALLOW_HEADERS,
     "Access-Control-Allow-Methods": ALLOW_METHODS,
     "Access-Control-Expose-Headers": EXPOSE_HEADERS,
@@ -980,10 +981,8 @@ function safeJsonBody(event) {
 
     if (typeof raw === "string") return JSON.parse(raw || "{}");
     if (typeof raw === "object" && raw !== null) return raw;
-  } catch (e) {
-    log("body.parse.error", e.message, {
-      snippet: String(event.body || "").slice(0, 80),
-    });
+  } catch {
+    log("body.parse.error", "invalid_json", { traceId: getTraceId(event) });
   }
   return {};
 }
@@ -1275,18 +1274,6 @@ function isObject(x) {
   return x && typeof x === "object" && !Array.isArray(x);
 }
 
-function deepMerge(target, patch) {
-  if (!isObject(target)) return isObject(patch) ? { ...patch } : patch;
-  if (!isObject(patch)) return target;
-
-  const out = { ...target };
-  for (const [k, v] of Object.entries(patch)) {
-    if (isObject(v) && isObject(out[k])) out[k] = deepMerge(out[k], v);
-    else out[k] = v;
-  }
-  return out;
-}
-
 // Normalize legacy patch shapes into SCO schema
 function normalizeContextPatch(patch, aiResult = null) {
   const p = isObject(patch) ? { ...patch } : {};
@@ -1382,25 +1369,6 @@ async function putSessionItemIfMissing({ sessionId, context, iso, ttl }) {
       ConditionExpression: "attribute_not_exists(sessionId)",
     })
   );
-}
-
-async function saveSessionContext(sessionId, context) {
-  if (String(sessionId).startsWith(WELCOME_ARRIVAL_PREFIX)) throw new Error("Invalid browser session ID");
-  const iso = nowIso();
-  const ttl = ttlEpochSeconds(30);
-
-  await ddbDoc.send(
-    new UpdateCommand({
-      TableName: SESSIONS_TABLE,
-      Key: { sessionId },
-      UpdateExpression: "SET #context = :c, updatedAt = :u, lastActiveAt = :u, #ttl = :t",
-      ExpressionAttributeNames: { "#context": "context", "#ttl": "ttl" },
-      ExpressionAttributeValues: { ":c": context, ":u": iso, ":t": ttl },
-      ReturnValues: "NONE",
-    })
-  );
-
-  return { iso, ttl };
 }
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -3369,78 +3337,22 @@ async function handle(event = {}) {
   }
 
   // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Sessions: GET context
-  if (method === "GET" && routePath.startsWith("/session/context/")) {
-    const sessionId = decodeURIComponent(routePath.split("/").pop() || "");
-    if (!sessionId) return response(event, 400, { message: "sessionId required" });
-
-    try {
-      const item = await getSessionItem(sessionId);
-      if (!item) {
-        return response(event, 404, {
-          code: "E_SESSION_NOT_FOUND",
-          message: "Session not found",
-          sessionId,
-        });
-      }
-      return response(event, 200, { sessionId, context: item.context || null });
-    } catch (e) {
-      log("session.get.error", e.message, { traceId, sessionId });
-      return response(event, 500, {
-        code: "E_SESSION_GET",
-        message: "Failed to load session context",
-        details: e.message,
-      });
-    }
+  if (/^\/session\/context(?:\/|$)/.test(routePath)) {
+    log("session.context.retired", "request_rejected", { traceId, method });
+    return response(event, 410, {
+      code: "E_SESSION_CONTEXT_RETIRED",
+      message: "Resume your visit through the Snooze Session check-in.",
+    });
   }
 
-  // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Sessions: PATCH context
-  if (method === "PATCH" && routePath.startsWith("/session/context/")) {
-    const sessionId = decodeURIComponent(routePath.split("/").pop() || "");
-    if (!sessionId) return response(event, 400, { message: "sessionId required" });
-
-    const body = safeJsonBody(event);
-    const patch =
-      body.contextPatch && typeof body.contextPatch === "object"
-        ? body.contextPatch
-        : typeof body === "object"
-          ? body
-          : {};
-
-    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
-      return response(event, 400, { message: "contextPatch object required" });
-    }
-
-    try {
-      const item = await getSessionItem(sessionId);
-      if (!item || !item.context) {
-        return response(event, 404, {
-          code: "E_SESSION_NOT_FOUND",
-          message: "Session not found",
-          sessionId,
-        });
-      }
-
-      const merged = deepMerge(item.context, patch);
-      await saveSessionContext(sessionId, merged);
-
-      log("session.patch", "ok", { traceId, sessionId });
-
-      return response(event, 200, { sessionId, context: merged });
-    } catch (e) {
-      log("session.patch.error", e.message, { traceId, sessionId });
-      return response(event, 500, {
-        code: "E_SESSION_PATCH",
-        message: "Failed to patch session context",
-        details: e.message,
-      });
-    }
-  }
-
-  // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Admin reindex
   if (method === "POST" && routePath === "/admin/reindex") {
-    const key = getHeader(event.headers, "x-api-key") || "";
-    if (ADMIN_API_KEY && key !== ADMIN_API_KEY) {
-      return response(event, 401, { code: "E_UNAUTHORIZED", message: "Invalid API key" });
+    const key = getHeader(event.headers, "x-api-key");
+    const configured = process.env.ADMIN_API_KEY;
+    const digest = (value) => crypto.createHash("sha256").update(value).digest();
+    if (!configured?.trim() || typeof key !== "string" || !key || key.length > 1024 ||
+        !crypto.timingSafeEqual(digest(key), digest(configured))) {
+      log("admin.authorization", "denied", { traceId, operation: "reindex" });
+      return response(event, 401, { code: "E_UNAUTHORIZED", message: "Administrative authorization required" });
     }
     if (!buildIndexes) {
       return response(event, 501, { code: "E_NOT_AVAILABLE", message: "Indexer not loaded" });
