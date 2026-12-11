@@ -5,6 +5,7 @@ import { SECURE_SHOWROOM_VISITS } from "@/device/showroomVisitCredentials";
 import { useSessionStore } from "@/state/sessionStore";
 import { useDeviceMode } from "@/device/useDeviceMode";
 import { useDeviceReset } from "@/device/useDeviceReset";
+import { hasBlockingResetReason } from "@/device/resetPolicies";
 import { resetStationVisit, STATION_RESET_EVENT } from "@/device/stationVisit";
 import { enrollStation, SHOWROOM_STATIONS } from "@/device/stationBinding";
 import { FEEDBACK_SYNC_EVENT, getPendingRestTestFeedback } from "@/lib/restTestFeedbackSave";
@@ -30,6 +31,7 @@ export default function ShowroomOperations() {
   const dedicated = device.status === "ready" && device.isKnownDevice;
   const installed = navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
   const reset = useDeviceReset();
+  const endBlocked = hasBlockingResetReason(reset?.policy, reset?.activeReasons);
   const location = useLocation();
   const navigate = useNavigate();
   const identity = useSessionStore((state) => state.shopperId || state.profileId || state.snoozeCode);
@@ -158,10 +160,7 @@ export default function ShowroomOperations() {
 
   async function endSession() {
     if (working) return;
-    if (reset?.activeReasons?.length) {
-      setNotice("Finish the action in progress before ending your visit.");
-      return;
-    }
+    if (endBlocked) return;
     if (SECURE_SHOWROOM_VISITS) {
       setWorking(true);
       try {
@@ -207,7 +206,7 @@ export default function ShowroomOperations() {
         <button className="showroom-operation-button" type="button" onClick={() => { setNotice(""); setOpen("code"); }}>{SECURE_SHOWROOM_VISITS ? "Continue your visit" : "Continue with Snooze Code"}</button>}
       {SECURE_SHOWROOM_VISITS && dedicated && identity && online && <button className="showroom-operation-button" type="button"
         onClick={() => { setNotice(""); setHandoff(""); setOpen("handoff"); }}>Move to another station</button>}
-      {dedicated && identity && <button className="showroom-operation-button" type="button" disabled={Boolean(reset?.activeReasons?.length)}
+      {dedicated && identity && <button className="showroom-operation-button" type="button" disabled={endBlocked}
         onClick={() => { setNotice(""); setOpen("end"); }}>End session</button>}
       {installed && !identity && device.deploymentRole === "review" && location.pathname === "/welcome" &&
         <button className="showroom-operation-button" type="button" onClick={() => { setNotice(""); setOpen("station"); }}>Set up this station</button>}
@@ -237,8 +236,9 @@ export default function ShowroomOperations() {
         {open === "end" && <div className="grid gap-3">
           <p>{SECURE_SHOWROOM_VISITS ? "End your visit on all stations?" : "End this visit on this station? You can resume later with your Snooze Code."}</p>
           {notice && <p role="alert">{notice}</p>}
+          {endBlocked && <p role="status">Finish the action in progress before ending your visit.</p>}
           {pendingFeedback && <p>Resume this visit on this station to sync your pending feedback.</p>}
-          <button type="button" className="showroom-operation-button" disabled={working} onClick={endSession}>End this visit</button>
+          <button type="button" className="showroom-operation-button" disabled={working || endBlocked} onClick={endSession}>End this visit</button>
         </div>}
         {open === "station" && <form className="grid gap-3" onSubmit={enroll}>
           <label htmlFor="showroom-station" className="font-bold">Assign this installed app to a station</label>
