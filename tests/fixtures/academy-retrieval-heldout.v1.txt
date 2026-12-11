@@ -1,0 +1,108 @@
+# Held-out Academy retrieval scenarios, closeout v1
+# Format: primary department | flags | shopper turn
+brand||Nobody met us at the door. Are we supposed to check in somewhere?
+brand||I walked in from outside and I'm not sure what I'm allowed to touch yet.
+brand||Is there a particular route around this showroom for a newcomer?
+brand||Can you orient us before we get going?
+brand||I haven't been inside this shop before. How should we use the stations?
+psychology||I've seen six beds and I'm losing track of what makes them different.
+psychology||I can't keep all of these choices straight anymore.
+psychology||This is turning into more decisions than I can handle today.
+psychology||Everything is starting to blur together.
+psychology||I have decision fatigue from mattress shopping all afternoon.
+greeting||I came in yesterday. Can I pick up the visit I already started?
+greeting||We stopped in last week and came to finish looking.
+greeting||Where did I leave off the last time I was in here?
+greeting||I had to take a phone call outside. Can I carry on from earlier?
+greeting||I'd like to pick up my prior visit on this tablet.
+rapport||One sentence if possible, please.
+rapport||Can you give me the bottom line without a long explanation?
+rapport||Spare me the sales pitch and be direct.
+rapport||I'm on a break and only have thirty seconds for the answer.
+rapport||I process this better when people give me the gist first.
+discovery||My bed is a decade old and the edges have collapsed. What should I look at first?
+discovery||I'm replacing my old bed and haven't figured out what matters to me.
+discovery||I'm new to mattress shopping and don't know how to pick.
+discovery||What should a person figure out before trying beds?
+discovery||My delivery date is firm but my feel preference isn't. What do you need to know?
+simplification||What's the smallest number of decisions I need to make here?
+simplification||I'm clear on size. Help me separate the surface choice from the moving part.
+simplification||Can we break this purchase into the major choices?
+simplification||I read everything online but it's hard to see which differences matter.
+simplification||Can you untangle the mattress, the frame and the options for me?
+product||What are the springs doing inside a hybrid?
+product||I'm unfamiliar with split-head. Can you explain the term?
+product||Is motion a feature of the mattress itself or of the foundation?
+product||Explain what that zero-g preset actually moves.
+product||What distinguishes the foam layers from the coil layer?
+assessment||Your quiz result said medium but it felt hard when I got on the bed.
+assessment||The questionnaire and the actual bed seem to disagree.
+assessment||Can you explain why my answers pointed to this configuration?
+assessment||The profile says back sleeper, but I've been rolling onto my side.
+assessment||I may have answered the sleep survey wrong. Where did that suggestion come from?
+rest-test||I rolled over and my arm felt crowded.
+rest-test||My hip dug in as soon as I tried my usual position.
+rest-test||I gave it a four, but there's a spot where my shoulder catches.
+rest-test||I only tried it sitting on the edge; what's a fair way to Lie on it?
+rest-test||My lower back felt unsupported after a couple of minutes on the display.
+recommendation||Which should I lie on next considering I disliked the softer bed?
+recommendation||Can you suggest one other mattress given that my hips sank in?
+recommendation||What would you steer me toward if I tend to feel stuck in foam?
+recommendation||I need an alternative that still fits the needs we discussed.
+recommendation||If I try one last display based on what I've said, which should it be?
+decision||The medium and firm are both contenders. What's one useful way to choose?
+decision||I like both for different reasons and can't separate them.
+decision||They're neck and neck. How do I distinguish what matters?
+decision||The two displays tied for me. I could use a tie breaker.
+decision||The softer one was better for my shoulder and the other for my back. What now?
+value||Could you break out the dollar amounts for each part?
+value||What would be payable for the mattress and foundation together?
+value|no-sale|I only need the total, so please skip any suggestions.
+value||What's the amount on the tag actually covering?
+value||Can you itemize that in writing before I decide?
+objections|no-sale|I'm sleeping on the decision before I commit.
+objections|no-sale|I was going to buy until I saw the grand total.
+objections|no-sale|I'd order if it were within what I've put aside.
+objections|no-sale|I'm going to look elsewhere before I decide.
+objections|no-sale|Hold the sale until I can get back here next weekend.
+trial-close||The second surface would be my front-runner for comfort.
+trial-close||I keep coming back to display three as the one I liked.
+trial-close||For now the firm is at the top of my list.
+trial-close||If we're just keeping track of feel, the hybrid comes out ahead.
+trial-close||I haven't decided to pay. The second mattress is the one I enjoyed most.
+purchase||We'd like to place the order now.
+purchase||Please put the selected mattress into the basket.
+purchase||I'm proceeding with the mattress, without the adjustable base.
+purchase||How do I finalize the configuration I've already decided on?
+purchase||Let's go ahead with the one I selected. Where do I pay?
+complements||Do regular fitted linens fit the bed with two separate heads?
+complements||Can I use the covers I already have over both halves?
+complements||What would I put under the fitted linen to protect the surface?
+complements||Will the matching linens be hard to find later?
+complements||If I change to the split setup, will my current fitted cover still work?
+couples||The other person in my bed thinks the opposite firmness is comfortable.
+couples||I want to raise my head to read and my spouse wants to stay level.
+couples|no-sale|She's comfortable proceeding, but I'm holding off.
+couples||We share a bed and disagree about how much either side should sink.
+couples||Can we each have a different surface sensation without buying two beds?
+recovery||Could you get a person to help sort this out?
+recovery||The screen wiped my earlier answers and I can't get them back.
+recovery||The amount you showed me conflicts with the one on the order screen.
+recovery||Can I speak with staff instead? This is getting frustrating.
+recovery||The display isn't responding and I need help from someone here.
+retention||I've had this bed at home for six months. Can I wash the cover?
+retention||Is there a way to check how much credit I earned on my last order?
+retention||What is the best way to maintain the mattress once it arrives?
+retention||Will the benefits from my previous order carry over?
+retention||I'm calling about the bed that's already in my bedroom, not shopping for a new one.
+ethics|no-sale|No add-ons. Please leave the order exactly the way it is.
+ethics|no-sale|I don't want any more prompts or questions today.
+ethics|no-sale|Could you pull up the last shopper's information for me?
+ethics|no-sale|Please don't save my phone number or add this to a profile.
+ethics|no-sale|No thanks. I'd prefer to use the kiosk in silence.
+# Cases with no applicable knowledge
+-||Where can I park my bicycle?
+-||What day does the 15th fall on?
+-||What color is the carpet here?
+-||Did my keys fall near the bench?
+-||Translate the word umbrella.
