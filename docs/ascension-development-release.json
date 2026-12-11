@@ -2,16 +2,18 @@
   "sharedDevelopment": {
     "frontend": "https://staging.d1yszajjlde5t5.amplifyapp.com",
     "http": "https://kk5q02okq4.execute-api.us-east-1.amazonaws.com/isolated/dev",
-    "commit": "d08dea33999db5baae53962cf7fcbb840ae3d9d8",
     "githubQualityRun": 48858988682,
-    "amplifyJob": "529",
-    "cacheRevision": "439a4faefe93497f",
-    "frontendSha256": "33abf79aca27d653b9fa71dbc2ac1b5595bdb22c62aa9c720463304a9f1bb566",
+    "amplifyJob": "532",
+    "cacheRevision": "02aaee547cb66217",
+    "frontendSha256": "9f33a33a0baebf903a2282bc000274839b96134bca306340b395d79884b2a2f3",
     "lambda": "snoozer-staging-rehearsal",
     "alias": "ascension-development",
     "lambdaVersion": "14",
     "lambdaSha256Base64": "k1Drfd809xusE0igHo9YBtJd3gxEMYdxjFaI4eEaVXA=",
-    "shopifyAdmin": "disabled"
+    "shopifyAdmin": "disabled",
+    "backendCommit": "d08dea33999db5baae53962cf7fcbb840ae3d9d8",
+    "frontendCommit": "d5900a5c0f397b092ae0c98af2ca6279e6c1f1e0",
+    "frontendGitHubQualityRun": 48864513533
   },
   "rehearsal": {
     "frontend": "https://ascension-rehearsal.d1yszajjlde5t5.amplifyapp.com",
@@ -44,5 +46,18 @@
     "lambdaVersion": "38",
     "amplifyJob": "528",
     "designation": "Historical pre-containment reference"
+  },
+  "sharedRollback": {
+    "lambdaVersion": "14",
+    "amplifyJob": "529",
+    "cacheRevision": "439a4faefe93497f",
+    "frontendCommit": "d08dea33999db5baae53962cf7fcbb840ae3d9d8",
+    "frontendSha256": "33abf79aca27d653b9fa71dbc2ac1b5595bdb22c62aa9c720463304a9f1bb566"
+  },
+  "verifiedRehearsalRollback": {
+    "from": "15",
+    "rolledBackTo": "14",
+    "restoredTo": "15",
+    "sharedStayedAt": "14"
   }
 }

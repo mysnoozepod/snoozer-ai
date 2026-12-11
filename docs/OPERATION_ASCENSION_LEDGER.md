@@ -54,7 +54,7 @@ Candidate backend built at `1b1691cb4b650ba5a857bcc4580a3efcfc4030ef` is deploye
 | Application and device authorization | Protected cross-station handoff and End Visit validated. Live tickets deny missing, reused and revoked credentials. Installed hardware acceptance remains separate. Bench fixtures require serialized enrollment. |
 | Shopify Admin boundary | Contained in the qualified development path. Unaffected Storefront browser and API behavior verified. Owner credential remediation is a separate commercial record. |
 | Performance and monitoring | Matched backend and hosted voice evidence captured. Five alarms and two log-query panels deployed. Later sustained voice deadlines and complete dimension-level coverage remain open. |
-| Release | Shared development is qualified Lambda 14 and Amplify 529. Lambda 15 and Amplify 9 remain in rehearsal. Release artifacts and rollback markers are tracked in the manifest. |
+| Release | Shared development is qualified Lambda 14 and Amplify 532. Job 529 is the compatible frontend rollback. Lambda 15 and Amplify 9 remain in rehearsal. Release artifacts and rollback markers are tracked in the manifest. |
 | Tests and physical handoff | 105 production-bundle browser cases, 555 merchandising fixtures and targeted backend regressions passed. Physical acceptance checklist is ready for installed equipment. |
 
 The [closeout record](OPERATION_ASCENSION_CLOSEOUT.md) contains the final classification and evidence. The [commercial launch register](COMMERCIAL_LAUNCH_READINESS.md) is a separate handoff.

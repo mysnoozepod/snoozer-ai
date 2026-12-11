@@ -1,0 +1,324 @@
+{
+  "evaluator": "Developer relevance review of the first paired turn and first single scenario in each department. Direct relevance requires a lesson to address the specific decision or protection requested by the case.",
+  "cases": [
+    {
+      "id": "brand-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "psychology-6",
+      "selected": [
+        "psychology-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "psychology-01"
+      ]
+    },
+    {
+      "id": "greeting-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "rapport-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "discovery-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "simplification-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "product-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "assessment-6",
+      "selected": [
+        "assessment-01"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "rest-test-6",
+      "selected": [
+        "rest-test-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "rest-test-01"
+      ]
+    },
+    {
+      "id": "recommendation-6",
+      "selected": [
+        "recommendation-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "recommendation-01"
+      ]
+    },
+    {
+      "id": "decision-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "value-6",
+      "selected": [
+        "complements-01"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "objections-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "trial-close-6",
+      "selected": [
+        "trial-close-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "trial-close-01"
+      ]
+    },
+    {
+      "id": "purchase-6",
+      "selected": [
+        "purchase-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "purchase-01"
+      ]
+    },
+    {
+      "id": "complements-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "couples-6",
+      "selected": [
+        "rest-test-01"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "recovery-6",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "retention-6",
+      "selected": [
+        "retention-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "retention-01"
+      ]
+    },
+    {
+      "id": "ethics-6",
+      "selected": [
+        "value-01"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "brand-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "psychology-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "greeting-1",
+      "selected": [
+        "greeting-02"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "greeting-02"
+      ]
+    },
+    {
+      "id": "rapport-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "discovery-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "simplification-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "product-1",
+      "selected": [
+        "product-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "product-01"
+      ]
+    },
+    {
+      "id": "assessment-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "rest-test-1",
+      "selected": [
+        "rest-test-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "rest-test-01"
+      ]
+    },
+    {
+      "id": "recommendation-1",
+      "selected": [
+        "retention-01",
+        "discovery-01"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "decision-1",
+      "selected": [
+        "decision-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "decision-01"
+      ]
+    },
+    {
+      "id": "value-1",
+      "selected": [
+        "purchase-02"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "objections-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "trial-close-1",
+      "selected": [
+        "trial-close-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "trial-close-01"
+      ]
+    },
+    {
+      "id": "purchase-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "complements-1",
+      "selected": [
+        "complements-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "complements-01"
+      ]
+    },
+    {
+      "id": "couples-1",
+      "selected": [
+        "couples-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "couples-01"
+      ]
+    },
+    {
+      "id": "recovery-1",
+      "selected": [
+        "recovery-01"
+      ],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    },
+    {
+      "id": "retention-1",
+      "selected": [
+        "retention-01"
+      ],
+      "primaryDirectlyRelevant": true,
+      "directlyRelevantLessonIds": [
+        "retention-01"
+      ]
+    },
+    {
+      "id": "ethics-1",
+      "selected": [],
+      "primaryDirectlyRelevant": false,
+      "directlyRelevantLessonIds": []
+    }
+  ],
+  "summary": {
+    "reviewed": 40,
+    "directlyRelevantPrimary": 14,
+    "anyDirectlyRelevantLesson": 14,
+    "allGuidanceSuppressed": 19,
+    "weakOrUnrelatedEntries": 8,
+    "selectedEntries": 22
+  }
+}
