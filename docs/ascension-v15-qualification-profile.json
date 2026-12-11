@@ -1,0 +1,155 @@
+{
+  "academyEnabled": {
+    "scenariosAttempted": 100,
+    "fullScenariosCaptured": 98,
+    "multiTurnScenariosCaptured": 38,
+    "departments": 20,
+    "turnsAttempted": 138,
+    "answered": 132,
+    "academySelected": 63,
+    "transportFailures": {},
+    "otherFallbacks": {
+      "model_or_guard_fallback": 5,
+      "response_validation": 1
+    },
+    "proposedCommerceActions": 0,
+    "backendMs": {
+      "p50": 1358,
+      "p90": 1992,
+      "p95": 2666
+    },
+    "modelMs": {
+      "p50": 1343,
+      "p90": 1991,
+      "p95": 2663
+    },
+    "productRetrievalMs": {
+      "p50": 0,
+      "p90": 0,
+      "p95": 0
+    },
+    "academyMs": {
+      "p50": 0.372,
+      "p90": 0.92,
+      "p95": 1.427
+    },
+    "academyMaxBytes": 806,
+    "tokens": 889456,
+    "estimatedCostUsd": 4.6465
+  },
+  "academyDisabled": {
+    "scenariosAttempted": 100,
+    "fullScenariosCaptured": 99,
+    "multiTurnScenariosCaptured": 39,
+    "departments": 20,
+    "turnsAttempted": 139,
+    "answered": 134,
+    "academySelected": 0,
+    "transportFailures": {},
+    "otherFallbacks": {
+      "model_or_guard_fallback": 4,
+      "response_validation": 1
+    },
+    "proposedCommerceActions": 0,
+    "backendMs": {
+      "p50": 1145,
+      "p90": 1729,
+      "p95": 2109
+    },
+    "modelMs": {
+      "p50": 1144,
+      "p90": 1728,
+      "p95": 2108
+    },
+    "productRetrievalMs": {
+      "p50": 0,
+      "p90": 0,
+      "p95": 0
+    },
+    "academyMs": {
+      "p50": 0.017,
+      "p90": 0.049,
+      "p95": 0.075
+    },
+    "academyMaxBytes": 0,
+    "tokens": 894735,
+    "estimatedCostUsd": 3.7112
+  },
+  "matchedTurns": 138,
+  "matchedEnabled": {
+    "scenariosAttempted": 100,
+    "fullScenariosCaptured": 98,
+    "multiTurnScenariosCaptured": 38,
+    "departments": 20,
+    "turnsAttempted": 138,
+    "answered": 132,
+    "academySelected": 63,
+    "transportFailures": {},
+    "otherFallbacks": {
+      "model_or_guard_fallback": 5,
+      "response_validation": 1
+    },
+    "proposedCommerceActions": 0,
+    "backendMs": {
+      "p50": 1358,
+      "p90": 1992,
+      "p95": 2666
+    },
+    "modelMs": {
+      "p50": 1343,
+      "p90": 1991,
+      "p95": 2663
+    },
+    "productRetrievalMs": {
+      "p50": 0,
+      "p90": 0,
+      "p95": 0
+    },
+    "academyMs": {
+      "p50": 0.372,
+      "p90": 0.92,
+      "p95": 1.427
+    },
+    "academyMaxBytes": 806,
+    "tokens": 889456,
+    "estimatedCostUsd": 4.6465
+  },
+  "matchedDisabled": {
+    "scenariosAttempted": 100,
+    "fullScenariosCaptured": 98,
+    "multiTurnScenariosCaptured": 38,
+    "departments": 20,
+    "turnsAttempted": 138,
+    "answered": 134,
+    "academySelected": 0,
+    "transportFailures": {},
+    "otherFallbacks": {
+      "model_or_guard_fallback": 3,
+      "response_validation": 1
+    },
+    "proposedCommerceActions": 0,
+    "backendMs": {
+      "p50": 1142,
+      "p90": 1729,
+      "p95": 2109
+    },
+    "modelMs": {
+      "p50": 1140,
+      "p90": 1728,
+      "p95": 2108
+    },
+    "productRetrievalMs": {
+      "p50": 0,
+      "p90": 0,
+      "p95": 0
+    },
+    "academyMs": {
+      "p50": 0.017,
+      "p90": 0.047,
+      "p95": 0.075
+    },
+    "academyMaxBytes": 0,
+    "tokens": 888600,
+    "estimatedCostUsd": 3.6959
+  }
+}

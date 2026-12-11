@@ -10,6 +10,7 @@ const wsLambda = "snoozer-ascension-rehearsal-ws";
 const wsLogGroup = "/aws/lambda/" + wsLambda;
 const logGroup = "/aws/lambda/" + lambda;
 const dashboard = "snoozer-ascension-rehearsal";
+const metricsNamespace = "Snoozer/AscensionDevelopment";
 const scratch = mkdtempSync(join(tmpdir(), "snoozer-metrics-"));
 function aws(...args) {
   const result = execFileSync("aws", [...args, "--region", region, "--output", "json", "--no-cli-pager"], {
@@ -43,6 +44,19 @@ try {
     properties: { region, title, stat, period: 300, view: "timeSeries", metrics } });
   const insights = (y, title, groups, query) => ({ type: "log", x: 0, y, width: 24, height: 6,
     properties: { region, title, view: "table", query: groups.map((name) => "SOURCE '" + name + "'").join(" | ") + "\n| " + query } });
+  const modelFilters = [
+    ["ModelFailures", '{ $.src = "ask-snoozer.conversation-core" && $.msg = "model_failure" }'],
+    ["ProviderQuotaExhaustion", '{ $.src = "ask-snoozer.conversation-core" && $.transportFailure.kind = "upstream_quota_exhausted" }'],
+    ["ConversationFallbacks", '{ $.src = "ask-snoozer.conversation-core" && $.msg = "fallback" }'],
+    ["ConversationResponseMs", '{ $.src = "res" && $.routePath = "/ask-snoozer" && $.latencyMs = * }', "$.latencyMs"],
+  ];
+  for (const [metric, pattern, value = "1"] of modelFilters) {
+    const transformation = join(scratch, metric + ".json");
+    writeFileSync(transformation, JSON.stringify([{ metricName: metric, metricNamespace: metricsNamespace,
+      metricValue: value, unit: value === "1" ? "Count" : "Milliseconds" }]));
+    aws("logs", "put-metric-filter", "--log-group-name", logGroup, "--filter-name", "Ascension-" + metric,
+      "--filter-pattern", pattern, "--metric-transformations", "file://" + transformation);
+  }
   const definition = { widgets: [
     widget(0, "Gateway latency", "p95", [["AWS/ApiGateway", "Latency", "ApiId", apiId, "Stage", "isolated"],
       ["AWS/ApiGateway", "IntegrationLatency", "ApiId", apiId, "Stage", "isolated"]]),
@@ -56,6 +70,8 @@ try {
       "filter src = \"ask-snoozer.conversation-core\" or src = \"ask-snoozer.quality-trace\" | stats count(*) as events by src, msg, bin(5m)"),
     insights(30, "Authorization, commerce, and voice events", [logGroup, wsLogGroup],
       "filter src like /visit|shopify|rewards|hud|device|websocket/ | stats count(*) as events by src, msg, bin(5m)"),
+    widget(36, "Model failures and protective fallbacks", "Sum", modelFilters.slice(0, 3).map(([name]) => [metricsNamespace, name])),
+    widget(42, "Ask Snoozer response latency", "p95", [[metricsNamespace, "ConversationResponseMs"]]),
   ] };
   const file = join(scratch, "dashboard.json");
   writeFileSync(file, JSON.stringify(definition));
@@ -79,6 +95,9 @@ try {
     "--metric-name", "Errors", "--comparison-operator", "GreaterThanOrEqualToThreshold",
     "--dimensions", "Name=FunctionName,Value=" + wsLambda, "--period", "300", "--evaluation-periods", "2",
     "--datapoints-to-alarm", "2", "--threshold", "3", "--treat-missing-data", "notBreaching", "--statistic", "Sum");
+  aws("cloudwatch", "put-metric-alarm", "--alarm-name", dashboard + "-model-failure", "--namespace", metricsNamespace,
+    "--metric-name", "ModelFailures", "--comparison-operator", "GreaterThanOrEqualToThreshold", "--period", "300",
+    "--evaluation-periods", "2", "--datapoints-to-alarm", "2", "--threshold", "3", "--treat-missing-data", "notBreaching", "--statistic", "Sum");
   const alarms = aws("cloudwatch", "describe-alarms", "--alarm-name-prefix", dashboard);
   console.log(JSON.stringify({ dashboard, logRetentionDays: 14, alarms: alarms.MetricAlarms.map(({ AlarmName, StateValue }) => [AlarmName, StateValue]) }));
 } catch (error) {

@@ -50,11 +50,11 @@ Candidate backend built at `1b1691cb4b650ba5a857bcc4580a3efcfc4030ef` is deploye
 | Curriculum and provenance | Catalog minimums met. 20 departments, 50 courses, 200 lessons, 100 playbooks, 50 cases. |
 | Evaluation and retrieval | 309 scenarios and 124 multi-turn. Frozen 100/100 expected primary selections. Independent 58/180, below target. Context retention adds eight correct primary selections. |
 | Live certification | 138 model turns matched on version 14. One response per department scored in a partial review. Full semantic certification remains open. |
-| Claims | Existing variant/price validation retained in shared release. Version 15 adds stricter stock, variant ID, policy and rewards checks in rehearsal. |
+| Claims | Existing variant/price validation retained in shared release. Version 15 deploys stricter stock, variant ID, policy and rewards checks into shared development. |
 | Application and device authorization | Protected cross-station handoff and End Visit validated. Live tickets deny missing, reused and revoked credentials. Installed hardware acceptance remains separate. Bench fixtures require serialized enrollment. |
 | Shopify Admin boundary | Contained in the qualified development path. Unaffected Storefront browser and API behavior verified. Owner credential remediation is a separate commercial record. |
-| Performance and monitoring | Matched backend and hosted voice evidence captured. Five alarms and two log-query panels deployed. Later sustained voice deadlines and complete dimension-level coverage remain open. |
-| Release | Shared development is qualified Lambda 14 and Amplify 532. Job 529 is the compatible frontend rollback. Lambda 15 and Amplify 9 remain in rehearsal. Release artifacts and rollback markers are tracked in the manifest. |
+| Performance and monitoring | Matched backend and hosted voice evidence captured. Six alarms, four tested metric filters and two log-query panels deployed. Later sustained voice deadlines and complete dimension-level coverage remain open. |
+| Release | Shared development is qualified Lambda 15 and Amplify 532. Backend 14 and frontend 529 are the prior compatible artifacts. Rehearsal also serves Lambda 15 with Amplify 9. Release artifacts and rollback markers are tracked in the manifest. |
 | Tests and physical handoff | 105 production-bundle browser cases, 555 merchandising fixtures and targeted backend regressions passed. Physical acceptance checklist is ready for installed equipment. |
 
 The [closeout record](OPERATION_ASCENSION_CLOSEOUT.md) contains the final classification and evidence. The [commercial launch register](COMMERCIAL_LAUNCH_READINESS.md) is a separate handoff.

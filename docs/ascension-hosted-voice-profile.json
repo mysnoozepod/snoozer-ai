@@ -79,5 +79,82 @@
     "fallbackKinds": {
       "application_deadline": 3
     }
+  },
+  {
+    "scope": "Hosted showroom development with synthetic visit",
+    "revisions": {
+      "frontend": "d5900a5c0f397b092ae0c98af2ca6279e6c1f1e0",
+      "cache": "02aaee547cb66217",
+      "backend": "d08dea33999db5baae53962cf7fcbb840ae3d9d8"
+    },
+    "browserSteps": 5,
+    "voiceAttempts": 30,
+    "withSpeech": 30,
+    "underFiveSeconds": 30,
+    "firstSpeechMs": {
+      "p50": 2399,
+      "p90": 3387,
+      "p95": 4595,
+      "max": 4806
+    },
+    "responseMs": {
+      "p50": 1810,
+      "p90": 2671,
+      "p95": 3654,
+      "max": 4385
+    },
+    "fallbackKinds": {}
+  },
+  {
+    "scope": "Hosted isolated rehearsal with synthetic visit",
+    "revisions": {
+      "frontend": "07ae4e6257abccf14172a972a047d5d405b26ab2",
+      "cache": "b89de0fc0ea20f2c",
+      "backend": "07ae4e6257abccf14172a972a047d5d405b26ab2"
+    },
+    "browserSteps": 5,
+    "voiceAttempts": 8,
+    "withSpeech": 8,
+    "underFiveSeconds": 8,
+    "firstSpeechMs": {
+      "p50": 2331,
+      "p90": 3737,
+      "p95": 3737,
+      "max": 3737
+    },
+    "responseMs": {
+      "p50": 1591,
+      "p90": 3225,
+      "p95": 3225,
+      "max": 3225
+    },
+    "fallbackKinds": {}
+  },
+  {
+    "scope": "Hosted showroom development with synthetic visit",
+    "revisions": {
+      "frontend": "d5900a5c0f397b092ae0c98af2ca6279e6c1f1e0",
+      "cache": "02aaee547cb66217",
+      "backend": "07ae4e6257abccf14172a972a047d5d405b26ab2"
+    },
+    "browserSteps": 5,
+    "voiceAttempts": 5,
+    "withSpeech": 1,
+    "underFiveSeconds": 1,
+    "firstSpeechMs": {
+      "p50": 2766,
+      "p90": 2766,
+      "p95": 2766,
+      "max": 2766
+    },
+    "responseMs": {
+      "p50": 512,
+      "p90": 1975,
+      "p95": 1975,
+      "max": 1975
+    },
+    "fallbackKinds": {
+      "upstream_quota_exhausted": 4
+    }
   }
 ]
