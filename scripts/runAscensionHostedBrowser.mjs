@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const require = createRequire(new URL("../omnia-journey/package.json", import.meta.url));
+const { chromium, expect } = require("@playwright/test");
+const storefront = "https://ascension-rehearsal.d1yszajjlde5t5.amplifyapp.com";
+const gateway = "https://kk5q02okq4.execute-api.us-east-1.amazonaws.com/isolated";
+const expected = process.argv[2];
+const expectedBackend = process.argv[4] || expected;
+assert.match(expected || "", /^[a-f0-9]{40}$/);
+assert(process.argv[3], "Supply an output directory for redacted timing evidence");
+const output = resolve(process.argv[3]);
+const trial = mkdtempSync(join(tmpdir(), "ascension-hosted-browser-"));
+const role = { function: "snoozer-staging-rehearsal", alias: "ascension-candidate" };
+const hops = [
+  ["welcome-01", "/welcome", "Welcome"],
+  ["pod-6-ipad-01", "/pod/pod-6", "Pod"],
+  ["ask-snoozer-01", "/ask-snoozer", "Ask Snoozer"],
+  ["checkout-01", "/cart", "Checkout"],
+];
+const report = { expected, revisions: {}, browser: [], voice: [], scope: "Hosted isolated rehearsal with synthetic visit" };
+const enrollment = new Map();
+let arrivalToken;
+let ephemeralBrowser;
+mkdirSync(output, { recursive: true });
+
+function invoke(event, qualifier = role.alias) {
+  const input = join(trial, "input.json");
+  const result = join(trial, "result.json");
+  writeFileSync(input, JSON.stringify(event));
+  const meta = JSON.parse(execFileSync("aws", ["lambda", "invoke", "--function-name", role.function,
+    "--qualifier", qualifier, "--region", "us-east-1", "--payload", "fileb://" + input, "--output", "json", result],
+  { encoding: "utf8" }));
+  assert.equal(meta.FunctionError, undefined);
+  return JSON.parse(readFileSync(result, "utf8"));
+}
+
+async function newStation(id, path) {
+  const context = await ephemeralBrowser.newContext({
+    viewport: { width: 1180, height: 820 }, reducedMotion: "reduce", serviceWorkers: "block",
+  });
+  const token = enrollment.get(id);
+  await context.addInitScript(({ id, token, arrivalToken }) => {
+    localStorage.setItem("snooze.showroom-enrollment.v1", JSON.stringify({ stationId: id, token }));
+    if (arrivalToken) localStorage.setItem("snooze.welcome-station-credential.v1", JSON.stringify({ stationId: id, token: arrivalToken }));
+    window.snoozerTrial = { started: null, playing: null };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (window.snoozerTrial.started !== null && this.src.startsWith("blob:") && !this.muted && this.volume > 0.25) {
+        this.addEventListener("playing", () => {
+          window.snoozerTrial.playing ??= performance.now();
+        }, { once: true });
+      }
+      return play.call(this);
+    };
+  }, { id, token, arrivalToken: id === "welcome-01" ? arrivalToken : undefined });
+  const page = await context.newPage();
+  page.on("requestfailed", (request) => {
+    if (request.url().startsWith(gateway)) console.log("Browser request failed", id, request.method(), new URL(request.url()).pathname, request.failure()?.errorText);
+  });
+  page.on("response", (response) => {
+    if (response.url().startsWith(gateway) && /\/visit\//.test(new URL(response.url()).pathname)) console.log("Hosted visit response", id, response.request().method(), new URL(response.url()).pathname, response.status());
+  });
+  await page.goto(storefront + path + "?station=" + id, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("[data-pwa-commit]")).toHaveAttribute("data-pwa-commit", expected);
+  return page;
+}
+
+async function gatewayReceipt(page, path, click) {
+  const response = page.waitForResponse((candidate) => candidate.url() === gateway + path &&
+    candidate.request().method() === "POST");
+  const [result] = await Promise.all([response, click()]);
+  assert.equal(result.status(), 200, path + " returned " + result.status());
+  return (await result.json()).data;
+}
+
+async function oneVoiceTurn(page, message) {
+  const composer = page.getByRole("textbox", { name: "Ask Snoozer" });
+  await composer.fill(message);
+  const start = Date.now();
+  await page.evaluate(() => { window.snoozerTrial.started = performance.now(); window.snoozerTrial.playing = null; });
+  const match = page.waitForResponse((response) => response.url() === gateway + "/ask-snoozer" && response.request().method() === "POST");
+  await composer.press("Enter");
+  const response = await match;
+  const body = await response.json();
+  const meta = body.meta || body.data?.meta || body.metadata || {};
+  const core = meta.conversationCore || {};
+  const error = core.transportFailure?.kind || core.fallbackReason || meta.metrics?.fallbackKind || body.error?.code || null;
+  const fallback = body.ok === false || body.status === "fallback" || !!meta.metrics?.fallbackUsed || !!core.fallbackReason;
+  let firstSpeechMs = null;
+  if (!fallback) {
+    await page.waitForFunction(() => window.snoozerTrial.playing !== null, undefined, { timeout: 12000 }).catch(() => {});
+    firstSpeechMs = await page.evaluate(() => window.snoozerTrial.playing == null ? null :
+      Math.round(window.snoozerTrial.playing - window.snoozerTrial.started));
+  }
+  return { status: response.status(), fallback, error, responseMs: Date.now() - start, firstSpeechMs,
+    modelMs: core.modelMs ?? null, academyVersion: core.academy?.version ?? null, lessonIds: core.academy?.lessonIds || [] };
+}
+
+try {
+  const [frontend, backend] = await Promise.all([fetch(storefront + "/pwa-release.json"), fetch(gateway + "/health")]);
+  assert.equal(frontend.status, 200);
+  assert.equal(backend.status, 200);
+  const manifest = await frontend.json();
+  assert.equal(manifest.commit, expected);
+  assert.equal((await backend.json()).data.commit, expectedBackend);
+  report.revisions = { frontend: manifest.commit, cache: manifest.cacheRevision, backend: expectedBackend };
+  const visit = randomUUID();
+  const issued = invoke({ rawPath: "/identity/snooze-code", requestContext: { http: { method: "POST" } },
+    body: JSON.stringify({ sessionId: visit, reason: "manual_create", sourceSurface: "ascension_hosted_rehearsal" }) }, "6");
+  const profileId = JSON.parse(issued.body).data?.profileId;
+  assert.match(profileId || "", /^shopper#[0-9]{6}$/);
+  for (const [stationId] of hops) {
+    const result = invoke({ showroomStation: { action: "provision", stationId } });
+    assert(result?.token, "Could not enroll " + stationId);
+    enrollment.set(stationId, result.token);
+  }
+  const stationId = "welcome-01";
+  arrivalToken = invoke({ showroomArrival: { stationId, action: "provision" } }).token;
+  assert(arrivalToken, "Welcome kiosk did not enroll");
+  assert(invoke({ showroomArrival: { stationId, action: "confirm", eventId: visit,
+    occurredAt: new Date().toISOString(), givenName: "Avery", profileId } }).ok);
+
+  ephemeralBrowser = await chromium.launch({ channel: "chrome" });
+  let page = await newStation(stationId, "/welcome");
+  const first = await gatewayReceipt(page, "/welcome/arrival/start", () => page.getByRole("button", { name: "Start Your Snooze Session" }).click());
+  assert.equal(first.identity.profileId, profileId);
+  await expect(page).toHaveURL(/\/what-to-expect/);
+  report.browser.push("Verified Welcome started the synthetic visit and opened orientation");
+
+  for (const [id, path, label] of hops.slice(1)) {
+    await page.getByRole("button", { name: "Move to another station" }).click();
+    await page.getByLabel("Where are you headed?").selectOption(id);
+    await gatewayReceipt(page, "/visit/handoff", () => page.getByRole("button", { name: "Create visit pass" }).click());
+    const pass = await page.getByRole("textbox", { name: "One-time visit pass" }).inputValue();
+    await page.context().close();
+    page = await newStation(id, path);
+    await page.getByRole("button", { name: "Continue your visit" }).click();
+    assert.equal(pass.length, 66, "Issued pass length");
+    await page.getByLabel("Visit pass").fill(pass);
+    assert((await page.getByLabel("Visit pass").inputValue()) === pass, "The next station did not accept the typed pass");
+    const resumed = await gatewayReceipt(page, "/visit/redeem", () => page.getByRole("button", { name: "Continue session" }).click());
+    assert.equal(resumed.profileId, profileId);
+    assert.equal(resumed.journeyId, first.activeJourney.journeyId);
+    await expect(page.getByRole("button", { name: "Move to another station" })).toBeVisible();
+    report.browser.push(label + " resumed the same visit");
+    if (id === "ask-snoozer-01" && process.env.ASCENSION_HOSTED_VOICE === "1") {
+      const messages = ["What should I notice when I try the bed flat?", "What is the difference between a mattress and a motion base?"];
+      for (const message of messages) {
+        const evidence = await oneVoiceTurn(page, message);
+        report.voice.push(evidence);
+        if (evidence.fallback || evidence.status !== 200) break;
+      }
+    }
+  }
+  await page.getByRole("button", { name: "End session", exact: true }).click();
+  await gatewayReceipt(page, "/visit/end", () => page.getByRole("button", { name: "End this visit", exact: true }).click());
+  await expect(page.getByRole("button", { name: "Continue your visit" })).toBeVisible();
+  report.browser.push("Ending the visit cleared the checkout station");
+} finally {
+  if (ephemeralBrowser) await ephemeralBrowser.close();
+  if (arrivalToken) invoke({ showroomArrival: { stationId: "welcome-01", action: "revoke" } });
+  for (const [stationId] of enrollment) invoke({ showroomStation: { action: "revoke", stationId } });
+  rmSync(trial, { recursive: true, force: true });
+  writeFileSync(join(output, "hosted-browser.json"), JSON.stringify(report, null, 2) + "\n");
+  console.log(JSON.stringify(report));
+}

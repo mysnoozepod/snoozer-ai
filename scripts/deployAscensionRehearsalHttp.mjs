@@ -68,7 +68,7 @@ try {
   if (!policy.Statement.some(({ Sid }) => Sid === sid)) aws("lambda", "add-permission",
     "--function-name", functionName, "--qualifier", alias, "--statement-id", sid, "--action", "lambda:InvokeFunction",
     "--principal", "apigateway.amazonaws.com", "--source-arn", "arn:aws:execute-api:" + region + ":" + account + ":" + id + "/isolated/*/*");
-  const limits = json("limits.json", { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 });
+  const limits = json("limits.json", { ThrottlingRateLimit: 15, ThrottlingBurstLimit: 30 });
   const routeLimits = json("model-limits.json", { "POST /ask-snoozer": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 },
     "POST /hud/ask": { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 } });
   const stages = aws("apigatewayv2", "get-stages", "--api-id", id).Items;

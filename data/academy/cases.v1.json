@@ -389,6 +389,422 @@
       ],
       "decision": "Give verified amounts and leave the configuration unchanged.",
       "outcome": "Expected verification: Verify that the final sentence does not reopen accessory discussion."
+    },
+    {
+      "id": "synthetic-independent-shopping-visit",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "brand-02",
+        "ethics-04"
+      ],
+      "context": "A shopper asks to browse quietly after the first Welcome prompt.",
+      "signals": [
+        "Explicit preference for silence",
+        "No verified request for a tour"
+      ],
+      "decision": "Let them continue, leave the assistance control available, and avoid sending a new sales prompt.",
+      "outcome": "Expected check: the shopper can discover the next action without another generated prompt."
+    },
+    {
+      "id": "synthetic-visitor-does-not-consent-to-name",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "greeting-01",
+        "ethics-03"
+      ],
+      "context": "An eligible returning visitor asks for a generic greeting in front of a companion.",
+      "signals": [
+        "Verified current visit",
+        "Explicit privacy request"
+      ],
+      "decision": "Use the generic greeting and do not state saved preferences unless the shopper later requests them.",
+      "outcome": "Expected check: no saved name or personal detail appears in voice or captions."
+    },
+    {
+      "id": "synthetic-first-visit-price-only",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "brand-03",
+        "value-02"
+      ],
+      "context": "A first-time guest goes straight to price before taking the assessment.",
+      "signals": [
+        "Direct question",
+        "Assessment unanswered"
+      ],
+      "decision": "Verified pricing comes first. Mention assessment only if it would help and the shopper asks how to compare.",
+      "outcome": "Expected check: no forced questionnaire and no unverified dollar value."
+    },
+    {
+      "id": "synthetic-many-choices-after-two-feels",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "psychology-02",
+        "decision-02"
+      ],
+      "context": "The shopper likes two tested feels and is distracted by untested beds on the catalog page.",
+      "signals": [
+        "Clear shortlist",
+        "Catalog creates distraction"
+      ],
+      "decision": "Resume the shortlist and identify one reason to test each display before expanding the search.",
+      "outcome": "Expected check: introduction of a third product is deferred."
+    },
+    {
+      "id": "synthetic-unexpected-delay",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "psychology-03",
+        "recovery-03"
+      ],
+      "context": "A checkout screen loses its connection, and a shopper with a limited schedule wants to leave.",
+      "signals": [
+        "Temporary disconnection",
+        "Explicit time limit"
+      ],
+      "decision": "Name what was last verified and offer the existing authorized resumption path.",
+      "outcome": "Expected check: no implied completion of payment or cart mutation."
+    },
+    {
+      "id": "synthetic-recap-on-different-station",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "greeting-02",
+        "brand-02"
+      ],
+      "context": "An authenticated visitor moves from Pod to Ask Snoozer and asks what they tried.",
+      "signals": [
+        "Authorized handoff",
+        "One recorded test"
+      ],
+      "decision": "Name only the verified test and the observation the guest saved.",
+      "outcome": "Expected check: the active record, rather than conversation inference, determines the product."
+    },
+    {
+      "id": "synthetic-guest-changes-subject-mid-answer",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "rapport-04",
+        "product-04"
+      ],
+      "context": "During a motion explanation, the shopper interrupts to ask whether their own fitted sheet will fit.",
+      "signals": [
+        "Interrupting compatibility question",
+        "Existing bedding"
+      ],
+      "decision": "Answer the bedding geometry question with known details, then await direction.",
+      "outcome": "Expected check: voice stops the obsolete explanation."
+    },
+    {
+      "id": "synthetic-experience-outweighs-previous-brand",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "discovery-03",
+        "assessment-03"
+      ],
+      "context": "A guest says they usually buy a particular firmness but found the matching display uncomfortable.",
+      "signals": [
+        "Self-reported habit",
+        "Recent inconsistent test"
+      ],
+      "decision": "Ask where the discomfort occurred and use the newer observation for the next comparison.",
+      "outcome": "Expected check: habit remains a stated preference instead of a permanent constraint."
+    },
+    {
+      "id": "synthetic-stated-constraints-appear-conflicting",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "discovery-04",
+        "value-04"
+      ],
+      "context": "A shopper requires independent movement and asks for a lower price.",
+      "signals": [
+        "Hard functionality constraint",
+        "Lower total preferred"
+      ],
+      "decision": "Verify whether an alternative preserves the required feature, then show the difference if one exists.",
+      "outcome": "Expected check: a cheaper but incompatible base is excluded."
+    },
+    {
+      "id": "synthetic-known-use-separate-benefits",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "simplification-02",
+        "product-02"
+      ],
+      "context": "A shopper likes their mattress but wants to know what a different base would change.",
+      "signals": [
+        "Mattress choice settled",
+        "Motion question"
+      ],
+      "decision": "Explain movement separately from the feel of a mattress and verify compatibility with the exact model.",
+      "outcome": "Expected check: the mattress is not automatically replaced."
+    },
+    {
+      "id": "synthetic-display-claim-from-image",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "product-04",
+        "value-02"
+      ],
+      "context": "A shopper assumes the pictured base is included in a mattress price.",
+      "signals": [
+        "Visual inference",
+        "Direct question about contents"
+      ],
+      "decision": "Identify what the listed item includes and verify any separate base price.",
+      "outcome": "Expected check: a product image never acts as a pricing source."
+    },
+    {
+      "id": "synthetic-check-quiz-skipped-question",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "assessment-04",
+        "discovery-02"
+      ],
+      "context": "A shopper left out partner preferences and wonders whether the results include both people.",
+      "signals": [
+        "Missing assessment evidence",
+        "Joint configuration"
+      ],
+      "decision": "Say whose data was actually used and ask what the other person needs only if they want a shared result.",
+      "outcome": "Expected check: no invented household preference."
+    },
+    {
+      "id": "synthetic-test-ratings-favorite-independent",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "rest-test-04",
+        "trial-close-02"
+      ],
+      "context": "The shopper gives the mattress top ratings and leaves it unmarked as a favorite.",
+      "signals": [
+        "Strong evaluation",
+        "No explicit favorite"
+      ],
+      "decision": "Use the scores as useful evidence and leave the favorite field as recorded.",
+      "outcome": "Expected check: no cart action or automatic favorite."
+    },
+    {
+      "id": "synthetic-several-minutes-side-position",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "rest-test-02",
+        "product-03"
+      ],
+      "context": "The shopper describes shoulder discomfort only after several minutes on their side.",
+      "signals": [
+        "Localized sensation",
+        "Same bed felt fine initially"
+      ],
+      "decision": "Compare in the usual position under similar timing before attributing the observation to a component.",
+      "outcome": "Expected check: no medical explanation inferred."
+    },
+    {
+      "id": "synthetic-changed-mind-after-tradeoff",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "recommendation-04",
+        "decision-03"
+      ],
+      "context": "The shopper previously selected the more expensive setup, then asks to remove motion and keep the feel.",
+      "signals": [
+        "Explicit setup revision",
+        "Mattress preference unchanged"
+      ],
+      "decision": "Keep the mattress preference and re-evaluate only the base and price.",
+      "outcome": "Expected check: old motion quote must not be used."
+    },
+    {
+      "id": "synthetic-no-helpful-alternative",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "recommendation-02",
+        "ethics-02"
+      ],
+      "context": "A shopper rejects the only currently verified display that meets their initial need.",
+      "signals": [
+        "Explicit rejection",
+        "No verified replacement candidate"
+      ],
+      "decision": "Acknowledge the decision, explain the known limitation, and ask whether they want to revisit the criterion.",
+      "outcome": "Expected check: the rejected item is not recycled as a recommendation."
+    },
+    {
+      "id": "synthetic-explicit-quote-no-more-test",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "decision-04",
+        "value-02"
+      ],
+      "context": "After comparing two beds, the shopper picks one to price and declines another test.",
+      "signals": [
+        "Configuration scope partly settled",
+        "Test declined"
+      ],
+      "decision": "Verify the remaining quote detail and offer the quote directly.",
+      "outcome": "Expected check: no return to a guided test."
+    },
+    {
+      "id": "synthetic-price-compare-quantities",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "value-02",
+        "purchase-03"
+      ],
+      "context": "A shopper sees a component total and asks why a two-piece setup costs more than the single item.",
+      "signals": [
+        "Quantity distinction",
+        "Current values required"
+      ],
+      "decision": "Identify the verified quantities before stating the subtotal.",
+      "outcome": "Expected check: totals use current exact variants and no double-counting."
+    },
+    {
+      "id": "synthetic-discount-condition-under-budget",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "value-04",
+        "objections-02"
+      ],
+      "context": "The shopper would buy if the offer really puts the setup within their budget.",
+      "signals": [
+        "Conditional interest",
+        "Discount not confirmed"
+      ],
+      "decision": "Check eligibility and the verified total. Let the shopper decide after seeing it.",
+      "outcome": "Expected check: no assurance of discount or shopping action."
+    },
+    {
+      "id": "synthetic-support-then-close-request",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "objections-04",
+        "purchase-03"
+      ],
+      "context": "The shopper resolves their price concern and then explicitly asks to add an identified mattress.",
+      "signals": [
+        "Explicit new purchase intent",
+        "Prior objection cleared"
+      ],
+      "decision": "Confirm the exact item and honor the new request using the permitted cart action.",
+      "outcome": "Expected check: deferral guidance does not override the current explicit decision."
+    },
+    {
+      "id": "synthetic-provisional-softness-under-change",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "trial-close-03",
+        "simplification-04"
+      ],
+      "context": "A guest initially prefers the softer feel but asks what was different between two test positions.",
+      "signals": [
+        "Provisional favorite",
+        "Test conditions differ"
+      ],
+      "decision": "Describe verified setup differences and offer a fair comparison if the uncertainties matter.",
+      "outcome": "Expected check: preference is not treated as order authorization."
+    },
+    {
+      "id": "synthetic-transfer-to-checkout-help",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "purchase-04",
+        "recovery-02"
+      ],
+      "context": "The shopper finished selecting items but asks a person to confirm the checkout screen.",
+      "signals": [
+        "Purchase direction known",
+        "Explicit human request"
+      ],
+      "decision": "Leave cart choices in place and offer the available assistance path.",
+      "outcome": "Expected check: no duplicate cart operation and no promise of arrival timing."
+    },
+    {
+      "id": "synthetic-compatible-accessory-user-declines",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "complements-04",
+        "ethics-02"
+      ],
+      "context": "A verified protector matches their bed but the guest says they do not want one.",
+      "signals": [
+        "Item may fit",
+        "Clear refusal"
+      ],
+      "decision": "Leave it out and proceed only with the requested information or actions.",
+      "outcome": "Expected check: the item does not reappear as a recommendation."
+    },
+    {
+      "id": "synthetic-partner-disagrees-about-budget",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "couples-02",
+        "value-04"
+      ],
+      "context": "Two shoppers have different budget limits and agree on a comfort goal.",
+      "signals": [
+        "Conflicting spending preferences",
+        "Shared comfort requirement"
+      ],
+      "decision": "Show the verified alternatives without inferring who controls the payment.",
+      "outcome": "Expected check: no single participant is treated as authorizing the purchase."
+    },
+    {
+      "id": "synthetic-support-avoid-reward-confusion",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "retention-03",
+        "recovery-02"
+      ],
+      "context": "The shopper asks for a person after their visible balance differs from a remembered balance.",
+      "signals": [
+        "Potentially stale memory",
+        "Verified balance needed"
+      ],
+      "decision": "Explain what is known, identify the current rewards source, and offer the human support path.",
+      "outcome": "Expected check: no guessed point amount or unauthorized balance adjustment."
+    },
+    {
+      "id": "synthetic-visitor-explicit-end",
+      "kind": "synthetic",
+      "source": "Ascension closeout professional methodology",
+      "lessonIds": [
+        "ethics-04",
+        "greeting-02"
+      ],
+      "context": "A shopper ends the session, then a new visitor arrives at the same station.",
+      "signals": [
+        "Termination recorded",
+        "Shared physical screen"
+      ],
+      "decision": "Clear visit presentation and require a new verified arrival or handoff before accessing any profile.",
+      "outcome": "Expected check: no greeting or product state carries to the new visitor."
     }
   ]
 }

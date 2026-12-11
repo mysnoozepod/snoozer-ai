@@ -2,7 +2,7 @@
 // Frontend API client aligned to RPC-style backend endpoints.
 // Adds: cart helpers (getCart, addLines, updateLines, removeLines) + stronger normalization.
 // Adds: lightweight session bootstrapping + automatic x-session-id header when available.
-import { readShowroomEnrollment, readShowroomVisit, rememberShowroomVisit, showroomVisitHeaders } from "@/device/showroomVisitCredentials";
+import { SECURE_SHOWROOM_VISITS, readShowroomEnrollment, readShowroomVisit, rememberShowroomVisit, showroomVisitHeaders } from "@/device/showroomVisitCredentials";
 //
 // FIXES (2026-03-01):
 // - HUD response compatibility (speech/captions/state/priority/ttlMs/actions)
@@ -85,6 +85,7 @@ export function getSessionId() {
 }
 
 export async function ensureSession({ force = false } = {}) {
+  if (SECURE_SHOWROOM_VISITS && !readShowroomVisit()) return null;
   const existing = getSessionId();
   if (existing && !force) {
     setSessionLinkId(existing);
