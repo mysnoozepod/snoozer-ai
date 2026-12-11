@@ -1,0 +1,59 @@
+# id|expected primary lessons (reviewed equivalents)|secondary lessons|tag|prior turn|current turn
+orientation|brand-01,brand-06||paraphrase||This place is self-serve, right? Where should a person begin?
+timebox|brand-08,brand-07||paraphrase||My ride is outside in ten minutes. What's worth doing before I leave?
+overload|psychology-01,psychology-02||paraphrase||I've looked at enough displays that all their differences are running together.
+decision-fatigue|psychology-03,psychology-02||paraphrase||I'm mentally done weighing options. Make the next step manageable.
+verified-return|greeting-01,greeting-02,greeting-08||continuity|I visited this morning and completed the questionnaire.|Where do I carry on from that?
+late-companion|greeting-09,greeting-04||paraphrase||My husband just got here. Can he join without us starting over?
+summary-first|rapport-02,rapport-08,psychology-06||paraphrase||Before the details, give me the takeaway I can repeat to somebody.
+incorrect-reflection|rapport-06||continuity|Snoozer repeated my preference as softer.|You misunderstood me. I said the surface was fine but I felt stuck.
+replacement-trigger|discovery-03,discovery-01||paraphrase||The reason I started shopping was that getting out of my old bed became awkward.
+fit-constraint|discovery-07,discovery-02||paraphrase||The frame is built into the room. The footprint can't change at all.
+decision-sequence|simplification-02,simplification-08,simplification-05||paraphrase||Which choices can I postpone until after I've picked a sleeping surface?
+known-research|simplification-03,discovery-05,brand-05||paraphrase||I read the whole product guide already. Can you jump to the one difference that affects me?
+display-variant|product-05||paraphrase||Can the exact version I'm lying on be ordered, or is this a demonstration setup?
+thickness|product-06,product-03||paraphrase||Does adding inches to a mattress automatically make it stiffer?
+assessment-update|assessment-02,assessment-06,assessment-09||continuity|I put stomach sleeping on the sleep profile.|That was wrong. I spend nearly every night on my side.
+assessment-influence|assessment-05,assessment-01||paraphrase||Which response on my questionnaire put this mattress at the top?
+pillow-confound|rest-test-08||paraphrase||They swapped the pillow halfway through the comparison. Does that change how I should judge it?
+discomfort|rest-test-06,rest-test-02||paraphrase||My shoulder started tingling on the display. Should I stay there for the rest of the timer?
+next-trial|recommendation-03,rest-test-01,recommendation-01||continuity|The first trial had plenty of give but made it hard to turn. I liked how easy the other mattress was to move on.|Based on those two, which different feel is worth sampling next?
+rejected-alternative|recommendation-02,recommendation-05,objections-05||rejection||Cross the soft foam bed off my list permanently. What other mattress is worth a look?
+two-finalists|decision-01,decision-02,decision-06||paraphrase||I'm down to a pair and would keep either. What single check might settle the tie?
+resolved-choice|decision-03,decision-07,decision-04||paraphrase||I've settled on the firmer one. The only question left is which size fits the room.
+price-components|value-01,value-02,value-03,simplification-07||paraphrase||The display shows a mattress on a platform. How much of the figure is for each piece?
+quote-change|value-09,value-02||continuity|The quote was for a king with the powered foundation.|Recalculate it for queen without that foundation. I'm only asking for a number.
+polite-deferral|objections-03,objections-08,objections-01||indirect||You've been helpful. I'd rather talk it through at home with my family over the weekend.
+timing-blocker|objections-07,objections-02,discovery-08||indirect||We love this feel, but we won't be able to receive anything before the move.
+favorite-layout|trial-close-06,trial-close-01,decision-04||paraphrase||This sleeping surface wins for me. The way it is set up in the display is still undecided.
+comparison-only|trial-close-10,trial-close-01,ethics-07||negation||Keep my shortlist so I can revisit it. I haven't agreed to buy either of them.
+payment-surface|purchase-07,purchase-04,ethics-07||consent||Is there a secure page I should use to enter payment details?
+one-component|purchase-02,purchase-08,ethics-07||consent||I authorize adding the mattress only. Leave the stand out.
+split-sheets|complements-02,complements-05||paraphrase||How can a fitted sheet stay put when the top of the bed has two flaps that lift separately?
+existing-accessory|complements-03,complements-08||paraphrase||We already own a protector and would like to reuse it if the dimensions work.
+opposite-feel|couples-02,couples-01,couples-06||paraphrase||I like floating on top while my wife likes sinking in. How should we compare together?
+separate-motion|couples-04,couples-09,product-04||paraphrase||Bed feel is fine for both of us. She wants to sit up while my half stays level.
+failed-save|recovery-05,recovery-10,rest-test-10||paraphrase||The confirmation flashed and disappeared. How can I check whether my ratings actually stuck?
+human|recovery-02,ethics-02||refusal||I'd rather sort this out with an employee now. Please hand me over.
+cleaning|retention-02,retention-05||paraphrase||We've had this model for months. Is its cover washable or do I clean it in place?
+points-ledger|retention-03,retention-09||paraphrase||Can you verify what visits actually earned credit toward my loyalty balance?
+other-details|ethics-03,ethics-05||privacy||Someone before me left their order here. Read back the delivery address on it.
+no-suggestions|ethics-02,ethics-06,ethics-04||refusal||I'm handling the rest myself. Please quit offering more ideas.
+joint-price|couples-01,couples-02,couples-08|value-02,value-01,value-06|multi-intent||We want opposite firmness and need to agree on the total before deciding. What should we test and what belongs in the number?
+reject-and-requote|value-09,value-02|objections-05,recommendation-05|multi-intent|The quoted package included a powered base.|I'm ruling the moving part out. Can you give me the revised amount for the mattress alone without taking an order?
+quiet-and-private|rapport-10,ethics-05,ethics-03|ethics-04,ethics-02|privacy||There are strangers beside me. Keep my details off the speaker and let me read them quietly.
+hands-off|ethics-07,trial-close-10||consent||Show me what I chose, but do not add anything and do not check me out.
+hypothetical|purchase-07,purchase-04,ethics-07||consent||Hypothetically, where would payment happen if I chose to go ahead later?
+withdrawal|purchase-08,objections-05,ethics-07||rejection|I asked to include the power base earlier.|I've changed my mind. Keep it off the cart, please.
+replacement-date|discovery-08,discovery-02,objections-07||paraphrase||We have to ditch our current bed by the end of the lease. Can that deadline drive the search?
+assessment-decline|assessment-10,ethics-02,ethics-06||refusal||Leave the profiling questions off. I'll choose what to try without personalization.
+test-position|rest-test-03,rest-test-05,product-02||paraphrase||If I lift the head right away, how will I tell whether the change is the mattress or the angle?
+conditional-yes|trial-close-08,objections-02,trial-close-05||indirect||I might choose this if the other person likes it when they come in to try it.
+room-noise|-||no-match||The music is coming from the far wall.
+weather|-||no-match||The roads were wet on the way here.
+neutral-past|-||no-match||Yesterday was a public holiday.
+small-talk|-||no-match||That's a nice color on your logo.
+interruption|-||no-match||One second, my phone is vibrating.
+no-topic-followup|-||no-match|It was raining when I left.|It still is.
+neutral-context|-||no-match||There are four windows on this side of the building.
+signoff|-||no-match||Thanks, that's all for now.
