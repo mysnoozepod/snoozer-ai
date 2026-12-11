@@ -1,0 +1,48 @@
+{
+  "sharedDevelopment": {
+    "frontend": "https://staging.d1yszajjlde5t5.amplifyapp.com",
+    "http": "https://kk5q02okq4.execute-api.us-east-1.amazonaws.com/isolated/dev",
+    "commit": "d08dea33999db5baae53962cf7fcbb840ae3d9d8",
+    "githubQualityRun": 48858988682,
+    "amplifyJob": "529",
+    "cacheRevision": "439a4faefe93497f",
+    "frontendSha256": "33abf79aca27d653b9fa71dbc2ac1b5595bdb22c62aa9c720463304a9f1bb566",
+    "lambda": "snoozer-staging-rehearsal",
+    "alias": "ascension-development",
+    "lambdaVersion": "14",
+    "lambdaSha256Base64": "k1Drfd809xusE0igHo9YBtJd3gxEMYdxjFaI4eEaVXA=",
+    "shopifyAdmin": "disabled"
+  },
+  "rehearsal": {
+    "frontend": "https://ascension-rehearsal.d1yszajjlde5t5.amplifyapp.com",
+    "http": "https://kk5q02okq4.execute-api.us-east-1.amazonaws.com/isolated",
+    "commit": "07ae4e6257abccf14172a972a047d5d405b26ab2",
+    "githubQualityRun": 48860558383,
+    "amplifyJob": "9",
+    "cacheRevision": "b89de0fc0ea20f2c",
+    "frontendSha256": "0ad95321e3e0415834ddd24c42c5cfbdb8dde533c73f378ba9b6266fbf4dfb18",
+    "lambda": "snoozer-staging-rehearsal",
+    "alias": "ascension-candidate",
+    "lambdaVersion": "15",
+    "lambdaSha256Base64": "siUgpyTATShthhsKjsfK/DTQjFADGSjhUzIvW/rPpOA=",
+    "shopifyAdmin": "disabled"
+  },
+  "deviceGateway": {
+    "endpoint": "wss://2nfj97xb62.execute-api.us-east-1.amazonaws.com/isolated",
+    "lambda": "snoozer-ascension-rehearsal-ws",
+    "lambdaVersion": "1"
+  },
+  "academy": "snoozer-academy.v1.2.0",
+  "rehearsalRollback": {
+    "alias": "ascension-rollback",
+    "lambdaVersion": "14",
+    "amplifyJob": "8",
+    "cacheRevision": "255817a1cd18f183"
+  },
+  "historicalSharedReference": {
+    "lambda": "snoozer-backend",
+    "lambdaVersion": "38",
+    "amplifyJob": "528",
+    "designation": "Historical pre-containment reference"
+  }
+}

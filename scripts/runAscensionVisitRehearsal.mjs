@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { lockAscensionBench } from "./ascensionStationTestLease.mjs";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
@@ -41,6 +42,7 @@ let arrivalToken;
 let current;
 let cartTouched = false;
 const visitHeaders = ({ station, credential }) => ({ "x-showroom-station": station, "x-showroom-visit": credential });
+const releaseBench = lockAscensionBench();
 try {
   const health = await invokeHttp("/health");
   assert.equal(health.data?.commit, expectedCommit);
@@ -137,4 +139,5 @@ try {
   if (arrivalToken) invoke({ showroomArrival: { stationId: "welcome-01", action: "revoke" } });
   for (const [stationId] of provisioned) invoke({ showroomStation: { action: "revoke", stationId } });
   rmSync(scratch, { recursive: true, force: true });
+  releaseBench();
 }

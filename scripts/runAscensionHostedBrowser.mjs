@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { lockAscensionBench } from "./ascensionStationTestLease.mjs";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -112,6 +113,7 @@ async function oneVoiceTurn(page, message) {
     modelMs: core.modelMs ?? null, academyVersion: core.academy?.version ?? null, lessonIds: core.academy?.lessonIds || [] };
 }
 
+const releaseBench = lockAscensionBench();
 try {
   const [frontend, backend] = await Promise.all([fetch(storefront + "/pwa-release.json"), fetch(gateway + "/health")]);
   assert.equal(frontend.status, 200);
@@ -212,4 +214,5 @@ try {
   rmSync(trial, { recursive: true, force: true });
   writeFileSync(join(output, "hosted-browser.json"), JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify(report));
+  releaseBench();
 }

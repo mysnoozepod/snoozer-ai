@@ -43,3 +43,18 @@ Candidate backend built at `1b1691cb4b650ba5a857bcc4580a3efcfc4030ef` is deploye
 - Expanded the Academy to 20 departments, 50 courses, 80 lessons, 80 playbooks, and 50 cases. Freeze and score the independent semantic corpus before certification. The 105-case deterministic retrieval corpus measured 95/100 primary-department selections, 97/100 expected-department coverage, and 5/5 no-match cases. The separate multi-turn semantic corpus has 24 unscored scenarios.
 - Fixed two frontend artifact issues, checked build markers served by Amplify, and repaired a stale browser profile fixture. Verified 55 Rest Test cases, 27 Welcome and assessment cases, 11 Ask Snoozer cases, and 12 commerce cases, including the retry-key and exact-variant regressions. Hosted audio is tracked separately from fixture timing.
 - Remaining shared release prerequisites are recorded in the owner's closeout handoff. Shared staging still uses Lambda 38 and Amplify job 528.
+## Final directive execution
+
+| Workstream | Status and evidence |
+| --- | --- |
+| Curriculum and provenance | Catalog minimums met. 20 departments, 50 courses, 200 lessons, 100 playbooks, 50 cases. |
+| Evaluation and retrieval | 309 scenarios and 124 multi-turn. Frozen 100/100 expected primary selections. Independent 58/180, below target. Context retention adds eight correct primary selections. |
+| Live certification | 138 model turns matched on version 14. One response per department scored in a partial review. Full semantic certification remains open. |
+| Claims | Existing variant/price validation retained in shared release. Version 15 adds stricter stock, variant ID, policy and rewards checks in rehearsal. |
+| Application and device authorization | Protected cross-station handoff and End Visit validated. Live tickets deny missing, reused and revoked credentials. Installed hardware acceptance remains separate. Bench fixtures require serialized enrollment. |
+| Shopify Admin boundary | Contained in the qualified development path. Unaffected Storefront browser and API behavior verified. Owner credential remediation is a separate commercial record. |
+| Performance and monitoring | Matched backend and hosted voice evidence captured. Five alarms and two log-query panels deployed. Later sustained voice deadlines and complete dimension-level coverage remain open. |
+| Release | Shared development is qualified Lambda 14 and Amplify 529. Lambda 15 and Amplify 9 remain in rehearsal. Release artifacts and rollback markers are tracked in the manifest. |
+| Tests and physical handoff | 105 production-bundle browser cases, 555 merchandising fixtures and targeted backend regressions passed. Physical acceptance checklist is ready for installed equipment. |
+
+The [closeout record](OPERATION_ASCENSION_CLOSEOUT.md) contains the final classification and evidence. The [commercial launch register](COMMERCIAL_LAUNCH_READINESS.md) is a separate handoff.

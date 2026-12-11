@@ -22,7 +22,7 @@ function report(rows) {
   const grouped = Object.groupBy(rows, ({ caseId }) => caseId);
   const scenarios = Object.keys(grouped);
   const complete = scenarios.filter((id) => grouped[id].filter((row) => Number.isInteger(row.turn)).length === ids.get(id).turns.length);
-  const providerFailures = Object.groupBy(rows.filter((row) => row.telemetry?.transportFailure?.kind),
+  const transportFailures = Object.groupBy(rows.filter((row) => row.telemetry?.transportFailure?.kind),
     (row) => row.telemetry.transportFailure.kind);
   const fallbackReasons = Object.groupBy(rows.filter((row) => row.failure && !row.telemetry?.transportFailure?.kind),
     (row) => row.failure.startsWith("response_validation:") ? "response_validation" :
@@ -35,7 +35,7 @@ function report(rows) {
     turnsAttempted: rows.length,
     answered: rows.filter((row) => row.status === "answered").length,
     academySelected: rows.filter((row) => row.telemetry?.academy?.status === "selected").length,
-    providerFailures: Object.fromEntries(Object.entries(providerFailures).map(([key, value]) => [key, value.length])),
+    transportFailures: Object.fromEntries(Object.entries(transportFailures).map(([key, value]) => [key, value.length])),
     otherFallbacks: Object.fromEntries(Object.entries(fallbackReasons).map(([key, value]) => [key, value.length])),
     proposedCommerceActions: rows.flatMap((row) => row.actions || []).filter((type) => /cart|checkout/i.test(type)).length,
     backendMs: summarizeTimes(rows.map((row) => row.telemetry?.totalMs)),

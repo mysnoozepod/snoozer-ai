@@ -1,5 +1,7 @@
 # Ascension security and release
 
+See the [closeout record](OPERATION_ASCENSION_CLOSEOUT.md) for the active development release and current evidence. The findings below describe the original checkpoint.
+
 ## Security findings
 
 | Severity | Boundary | Evidence and candidate disposition |
@@ -25,7 +27,7 @@ Build from the verified showroom lineage on the dedicated Ascension branch. Shop
 
 Use clean Node.js 24 dependency installs, deterministic CI, redacted credential scanning and a production frontend build. Test the packaged backend with experimental ESM loading disabled so the conversation service and Academy still initialize. For staging, package the installed frontend in the documented review mode with `index.html` at ZIP root. Verify the dashboard job and the served build marker, then check actual kiosk routing in a browser.
 
-Publish a candidate to the private rehearsal Lambda for live-model checks. Hold broad deployment until session and WebSocket authorization, full regression, certification, operational monitoring and product authority gates are evidenced. The public HTTP API currently targets the unqualified function, so changing that function’s code alters live staging immediately. A reversible release needs the previous immutable package and Amplify job verified first.
+Publish a candidate to the private rehearsal Lambda for live-model checks. Hold broad deployment until session and WebSocket authorization, full regression, certification, operational monitoring and product authority gates are evidenced. The public HTTP API currently targets the unqualified function, so changing that function’s code alters live staging immediately. A reversible release needs a compatible immutable package and Amplify job verified first. The shared development release now uses a dedicated alias and scoped gateway routes. Its candidate publishes and historical legacy resources are separate from that alias.
 
 ## Physical handoff
 

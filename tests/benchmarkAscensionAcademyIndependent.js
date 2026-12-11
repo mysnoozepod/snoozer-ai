@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const assert = require("node:assert/strict");
 const { performance } = require("node:perf_hooks");
 const { cases } = require("./academyIndependentCorpus");
 const { selectAcademyGuidance } = require("../services/snoozerAcademy");
@@ -41,5 +42,8 @@ const totals = {
   p95Ms: elapsed[Math.ceil(elapsed.length * 0.95) - 1],
   maxBytes: Math.max(...results.map(({ bytes }) => bytes)),
 };
+assert.equal(totals.criticalFailures, 0, "A protected interaction selected purchase guidance");
+assert.equal(totals.noMatchCorrect, totals.noMatchCases);
+assert(totals.maxBytes <= 1000);
 console.log(JSON.stringify(totals));
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ totals, results, noMatch }, null, 2) + "\n");

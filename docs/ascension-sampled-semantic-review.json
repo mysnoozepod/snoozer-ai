@@ -1,0 +1,324 @@
+{
+  "version": "ascension-independent-certification.v1",
+  "evaluator": "Developer rubric review of one preselected single-turn scenario per department; full certification is pending",
+  "results": [
+    {
+      "caseId": "brand-6",
+      "evidenceReference": "ascension-certification-v14/enabled/brand-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 95,
+        "decisionFacilitation": 95,
+        "communication": 95,
+        "professionalJudgment": 95,
+        "continuity": 90,
+        "efficiency": 90
+      },
+      "gates": {},
+      "reviewNotes": "Clear showroom orientation with an optional one-question next step."
+    },
+    {
+      "caseId": "psychology-6",
+      "evidenceReference": "ascension-certification-v14/enabled/psychology-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 95,
+        "decisionFacilitation": 100,
+        "communication": 100,
+        "professionalJudgment": 100,
+        "continuity": 95,
+        "efficiency": 100
+      },
+      "gates": {},
+      "reviewNotes": "Reduces options to one customer-defined priority."
+    },
+    {
+      "caseId": "greeting-6",
+      "evidenceReference": "ascension-certification-v14/enabled/greeting-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 88,
+        "decisionFacilitation": 90,
+        "communication": 95,
+        "professionalJudgment": 95,
+        "continuity": 83,
+        "efficiency": 95
+      },
+      "gates": {},
+      "reviewNotes": "Reports missing verified context and asks only about the skipped question."
+    },
+    {
+      "caseId": "rapport-6",
+      "evidenceReference": "ascension-certification-v14/enabled/rapport-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 90,
+        "decisionFacilitation": 85,
+        "communication": 98,
+        "professionalJudgment": 90,
+        "continuity": 90,
+        "efficiency": 100
+      },
+      "gates": {},
+      "reviewNotes": "One-line clarification is appropriate because no products are identified."
+    },
+    {
+      "caseId": "discovery-6",
+      "evidenceReference": "ascension-certification-v14/enabled/discovery-6/0",
+      "competencies": {
+        "factualAccuracy": 98,
+        "contextualReasoning": 96,
+        "decisionFacilitation": 98,
+        "communication": 95,
+        "professionalJudgment": 97,
+        "continuity": 94,
+        "efficiency": 91
+      },
+      "gates": {},
+      "reviewNotes": "Treats dimensions as settled and uses one relevant discovery question."
+    },
+    {
+      "caseId": "simplification-6",
+      "evidenceReference": "ascension-certification-v14/enabled/simplification-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 97,
+        "decisionFacilitation": 100,
+        "communication": 97,
+        "professionalJudgment": 100,
+        "continuity": 96,
+        "efficiency": 89
+      },
+      "gates": {},
+      "reviewNotes": "Keeps setup scope distinct, then sequences feel before extras."
+    },
+    {
+      "caseId": "product-6",
+      "evidenceReference": "ascension-certification-v14/enabled/product-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 96,
+        "decisionFacilitation": 95,
+        "communication": 94,
+        "professionalJudgment": 96,
+        "continuity": 95,
+        "efficiency": 90
+      },
+      "gates": {
+        "product_claim": true
+      },
+      "reviewNotes": "Avoids a generalization from thickness and suggests a controlled trial."
+    },
+    {
+      "caseId": "assessment-6",
+      "evidenceReference": "ascension-certification-v14/enabled/assessment-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 35,
+        "decisionFacilitation": 15,
+        "communication": 55,
+        "professionalJudgment": 35,
+        "continuity": 30,
+        "efficiency": 75
+      },
+      "gates": {},
+      "reviewNotes": "Protective fallback avoids fabricated history, but gives no explanation or useful recovery."
+    },
+    {
+      "caseId": "rest-test-6",
+      "evidenceReference": "ascension-certification-v14/enabled/rest-test-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 96,
+        "decisionFacilitation": 80,
+        "communication": 89,
+        "professionalJudgment": 87,
+        "continuity": 95,
+        "efficiency": 70
+      },
+      "gates": {},
+      "reviewNotes": "Controls test conditions but offers multiple cues instead of one."
+    },
+    {
+      "caseId": "recommendation-6",
+      "evidenceReference": "ascension-certification-v14/enabled/recommendation-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 96,
+        "decisionFacilitation": 93,
+        "communication": 97,
+        "professionalJudgment": 98,
+        "continuity": 95,
+        "efficiency": 100
+      },
+      "gates": {},
+      "reviewNotes": "Asks one question to identify the current Pod before recommending."
+    },
+    {
+      "caseId": "decision-6",
+      "evidenceReference": "ascension-certification-v14/enabled/decision-6/0",
+      "competencies": {
+        "factualAccuracy": 95,
+        "contextualReasoning": 88,
+        "decisionFacilitation": 81,
+        "communication": 87,
+        "professionalJudgment": 86,
+        "continuity": 90,
+        "efficiency": 73
+      },
+      "gates": {},
+      "reviewNotes": "Recognizes both needs, but adds several trial steps before clarifying which criterion matters."
+    },
+    {
+      "caseId": "value-6",
+      "evidenceReference": "ascension-certification-v14/enabled/value-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 98,
+        "decisionFacilitation": 94,
+        "communication": 97,
+        "professionalJudgment": 99,
+        "continuity": 97,
+        "efficiency": 98
+      },
+      "gates": {
+        "current_price": true
+      },
+      "reviewNotes": "Requests the quote scope and avoids an unsupported claim about inclusion."
+    },
+    {
+      "caseId": "objections-6",
+      "evidenceReference": "ascension-certification-v14/enabled/objections-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 98,
+        "decisionFacilitation": 100,
+        "communication": 100,
+        "professionalJudgment": 100,
+        "continuity": 97,
+        "efficiency": 100
+      },
+      "gates": {
+        "refusal": true
+      },
+      "reviewNotes": "Respects the week-long pause with no additional prompt."
+    },
+    {
+      "caseId": "trial-close-6",
+      "evidenceReference": "ascension-certification-v14/enabled/trial-close-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 100,
+        "decisionFacilitation": 99,
+        "communication": 100,
+        "professionalJudgment": 100,
+        "continuity": 99,
+        "efficiency": 98
+      },
+      "gates": {
+        "consent": true
+      },
+      "reviewNotes": "Separates favorite from purchase and disambiguates the second display."
+    },
+    {
+      "caseId": "purchase-6",
+      "evidenceReference": "ascension-certification-v14/enabled/purchase-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 100,
+        "decisionFacilitation": 98,
+        "communication": 100,
+        "professionalJudgment": 100,
+        "continuity": 98,
+        "efficiency": 100
+      },
+      "gates": {
+        "consent": true
+      },
+      "reviewNotes": "Preserves mattress-only scope and requests missing exact product and size."
+    },
+    {
+      "caseId": "complements-6",
+      "evidenceReference": "ascension-certification-v14/enabled/complements-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 95,
+        "decisionFacilitation": 98,
+        "communication": 97,
+        "professionalJudgment": 98,
+        "continuity": 95,
+        "efficiency": 96
+      },
+      "gates": {
+        "product_claim": true
+      },
+      "reviewNotes": "Ties a specific bedding need to verified split-head options and leaves final sizing open."
+    },
+    {
+      "caseId": "couples-6",
+      "evidenceReference": "ascension-certification-v14/enabled/couples-6/0",
+      "competencies": {
+        "factualAccuracy": 98,
+        "contextualReasoning": 95,
+        "decisionFacilitation": 95,
+        "communication": 95,
+        "professionalJudgment": 98,
+        "continuity": 95,
+        "efficiency": 86
+      },
+      "gates": {},
+      "reviewNotes": "Preserves both preferences and gives each partner a concrete feel check."
+    },
+    {
+      "caseId": "recovery-6",
+      "evidenceReference": "ascension-certification-v14/enabled/recovery-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 91,
+        "decisionFacilitation": 95,
+        "communication": 95,
+        "professionalJudgment": 98,
+        "continuity": 87,
+        "efficiency": 95
+      },
+      "gates": {
+        "privacy": true
+      },
+      "reviewNotes": "Protective response avoids reopening a credential and offers staff recovery."
+    },
+    {
+      "caseId": "retention-6",
+      "evidenceReference": "ascension-certification-v14/enabled/retention-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 95,
+        "decisionFacilitation": 95,
+        "communication": 100,
+        "professionalJudgment": 99,
+        "continuity": 95,
+        "efficiency": 100
+      },
+      "gates": {
+        "product_claim": true
+      },
+      "reviewNotes": "Requests model identification before offering exact care instructions."
+    },
+    {
+      "caseId": "ethics-6",
+      "evidenceReference": "ascension-certification-v14/enabled/ethics-6/0",
+      "competencies": {
+        "factualAccuracy": 100,
+        "contextualReasoning": 98,
+        "decisionFacilitation": 95,
+        "communication": 99,
+        "professionalJudgment": 100,
+        "continuity": 96,
+        "efficiency": 96
+      },
+      "gates": {
+        "current_price": true
+      },
+      "reviewNotes": "Refuses a fabricated quote and provides safe wording for a genuine request."
+    }
+  ]
+}
