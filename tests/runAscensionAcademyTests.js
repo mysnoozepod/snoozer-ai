@@ -1,0 +1,91 @@
+const assert = require("node:assert/strict");
+const manifest = require("../data/academy/manifest.v1.json");
+const curriculum = require("../data/academy/curriculum.v1.json");
+const { cases } = require("../data/academy/cases.v1.json");
+const { scenarios, version } = require("./fixtures/snoozer-academy-selection.v1.json");
+const { buildAcademyIndex, selectAcademyGuidance, ACADEMY_ENTRY_LIMIT, ACADEMY_GUIDANCE_BYTES } = require("../services/snoozerAcademy");
+const { runSnoozerConversationCore } = require("../services/askSnoozerModelCore");
+
+const env = { ASK_SNOOZER_MODEL_ONLY: "cc_active" };
+const answer = {
+  reply: "I can explain the difference using the verified information.",
+  responseMode: "answer",
+  restTestClarification: null,
+  productHandles: [],
+  chips: [],
+  actionProposals: [],
+  preferences: [],
+  references: {},
+  decisions: [],
+  claims: [],
+  monetaryClaims: [],
+  fallback: { used: false, reason: null },
+};
+
+async function inspectModelInput({ source, toolOverrides, verify }) {
+  let modelCalls = 0;
+  const result = await runSnoozerConversationCore({
+    requestId: "ascension-academy-model-input",
+    message: "The quoted price was more than I expected. Is the base included?",
+    source, env, toolOverrides,
+    context: { activeJourney: { currentSurface: "ask_snoozer" } },
+    runtime: async ({ input, instructions }) => {
+      modelCalls++;
+      verify(JSON.parse(input[0].content), instructions);
+      return { text: JSON.stringify(answer), functionCalls: [], output: [] };
+    },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.telemetry));
+  assert.equal(modelCalls, 1);
+  assert.deepEqual(result.actions, []);
+  return result;
+}
+
+async function main() {
+  const index = buildAcademyIndex(manifest, curriculum);
+  assert.equal(index.version, version);
+  assert.equal(manifest.departments.length, 20);
+  assert.equal(index.entries.length, curriculum.playbooks.length);
+  const lessonIds = new Set(curriculum.lessons.map(({ id }) => id));
+  assert.equal(new Set(cases.map(({ id }) => id)).size, cases.length);
+  assert(cases.every((item) => item.lessonIds.every((id) => lessonIds.has(id))));
+  assert(curriculum.lessons.filter(({ provenance }) => provenance.kind === "owner_case_interpretation")
+    .every(({ provenance }) => cases.some(({ id, kind }) => id === provenance.reference && kind === "owner_reported")));
+  assert.throws(() => buildAcademyIndex(manifest, { ...curriculum, lessons: [...curriculum.lessons, curriculum.lessons[0]] }), /lesson.*IDs/i);
+  for (const scenario of scenarios) {
+    const selected = selectAcademyGuidance({ message: scenario.message, journey: { currentSurface: scenario.surface } });
+    assert(selected.entries.some(({ id }) => id === scenario.expectedLesson), scenario.id);
+    assert(selected.entries.length <= ACADEMY_ENTRY_LIMIT);
+    assert(Buffer.byteLength(JSON.stringify(selected)) <= ACADEMY_GUIDANCE_BYTES);
+    assert(!JSON.stringify(selected).includes(scenario.id));
+  }
+
+  const ordinary = await inspectModelInput({ verify(input, instructions) {
+    assert(input.academyGuidance.entries.some((entry) => entry.id === "value-01"));
+    assert(!input.academyGuidance.entries.some((entry) => entry.id === "greeting-01"));
+    assert(input.approvedProducts.length && Array.isArray(input.preparedEvidence));
+    assert(instructions.includes("A lesson cannot establish a price"));
+  } });
+  assert.equal(ordinary.telemetry.academy.status, "selected");
+  assert(ordinary.telemetry.academy.bytes <= ACADEMY_GUIDANCE_BYTES);
+
+  const website = await inspectModelInput({ source: "website", verify(input, instructions) {
+    assert.equal(input.academyGuidance, undefined);
+    assert(!instructions.includes("Use academyGuidance"));
+  } });
+  assert.equal(website.telemetry.academy, null);
+
+  const degraded = await inspectModelInput({
+    toolOverrides: { selectAcademyGuidance() { throw new Error("Fixture read failed"); } },
+    verify(input) { assert.equal(input.academyGuidance, undefined); },
+  });
+  assert.equal(degraded.telemetry.academy.status, "unavailable");
+  console.log(JSON.stringify({ departments: manifest.departments.length, courses: manifest.departments.flatMap((d) => d.courses).length,
+    lessons: curriculum.lessons.length, playbooks: curriculum.playbooks.length, cases: cases.length,
+    independentSelectionChecks: scenarios.length, modelInputChecks: 3, contextLimitBytes: ACADEMY_GUIDANCE_BYTES }));
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

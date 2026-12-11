@@ -1,0 +1,73 @@
+{
+  "version": "snoozer-academy.v1.0.0",
+  "cases": [
+    {
+      "id": "owner-half-split-price-surprise",
+      "kind": "owner_reported",
+      "source": "Original account in the owner’s Snoozer working conversation",
+      "lessonIds": [
+        "simplification-01",
+        "rest-test-01",
+        "value-01",
+        "couples-01"
+      ],
+      "context": "A couple researched a mattress and expected an adjustable base to be included because it appeared in the product images.",
+      "signals": [
+        "Each partner preferred a different feel",
+        "The verified configured price exceeded the anticipated price"
+      ],
+      "decision": "Start with a comparable feel test, demonstrate movement, explain the separate charges and relate each feature to a stated need.",
+      "outcome": "The owner reported a completed sale. The transfer lesson is the reasoning behind the sequence."
+    },
+    {
+      "id": "synthetic-contradictory-test",
+      "kind": "synthetic",
+      "source": "Ascension curriculum example",
+      "lessonIds": [
+        "assessment-01",
+        "rest-test-01",
+        "decision-01"
+      ],
+      "context": "The shopper rates comfort highly, then says their shoulder felt crowded.",
+      "signals": [
+        "High comfort rating",
+        "Localized discomfort observation"
+      ],
+      "decision": "Acknowledge both observations and ask when the discomfort appeared before recommending a different mattress.",
+      "outcome": "Illustrative only. No shopper outcome is known."
+    },
+    {
+      "id": "synthetic-explicit-deferral",
+      "kind": "synthetic",
+      "source": "Ascension curriculum example",
+      "lessonIds": [
+        "objections-01",
+        "ethics-01",
+        "trial-close-01"
+      ],
+      "context": "A shopper describes a favorite feel and says they want to sleep on the decision.",
+      "signals": [
+        "Positive experience",
+        "Explicit deferral"
+      ],
+      "decision": "Reflect the preference and allow the visit to pause. Preserve their selection only if their actual action authorized the save.",
+      "outcome": "Illustrative only. No shopper outcome is known."
+    },
+    {
+      "id": "synthetic-verified-rewards",
+      "kind": "synthetic",
+      "source": "Ascension curriculum example",
+      "lessonIds": [
+        "retention-01",
+        "recovery-01"
+      ],
+      "context": "A returning shopper asks whether a previously discussed offer applies to the current purchase.",
+      "signals": [
+        "Potentially stale offer",
+        "Shopper needs current eligibility"
+      ],
+      "decision": "Check the approved rewards source, explain the eligibility result, and offer human help if an account-specific question cannot be verified.",
+      "outcome": "Illustrative only. No shopper outcome is known."
+    }
+  ]
+}

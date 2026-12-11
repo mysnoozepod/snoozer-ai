@@ -1,0 +1,145 @@
+{
+  "version": "snoozer-academy.v1.0.0",
+  "scenarios": [
+    {
+      "id": "academy-selection-1",
+      "context": "A guest skipped lobby narration and asked how the showroom works.",
+      "message": "How does the showroom work if I’m here by myself?",
+      "surface": "welcome",
+      "expectedLesson": "brand-01"
+    },
+    {
+      "id": "academy-selection-2",
+      "context": "Two mattresses already tested, but the full display feels exhausting.",
+      "message": "I have too many options and I don’t know what matters anymore.",
+      "surface": "pod",
+      "expectedLesson": "psychology-01"
+    },
+    {
+      "id": "academy-selection-3",
+      "context": "Previous authenticated visit with assessment results.",
+      "message": "I’m a returning shopper. Can I resume my visit?",
+      "surface": "welcome",
+      "expectedLesson": "greeting-01"
+    },
+    {
+      "id": "academy-selection-4",
+      "context": "Brief factual interaction while walking to another station.",
+      "message": "Keep it short, please. I have a quick question about the test.",
+      "surface": "ask_snoozer",
+      "expectedLesson": "rapport-01"
+    },
+    {
+      "id": "academy-selection-5",
+      "context": "Assessment already captured size and base preference.",
+      "message": "Can you help me choose based on what I already shared?",
+      "surface": "results",
+      "expectedLesson": "discovery-01"
+    },
+    {
+      "id": "academy-selection-6",
+      "context": "Guest researched designs and asks which choices are independent.",
+      "message": "I already researched the beds. What do I need to choose?",
+      "surface": "ask_snoozer",
+      "expectedLesson": "simplification-01"
+    },
+    {
+      "id": "academy-selection-7",
+      "context": "Shopper prefers a tangible description over a material list.",
+      "message": "What does Zero Gravity change during the test?",
+      "surface": "pod",
+      "expectedLesson": "product-01"
+    },
+    {
+      "id": "academy-selection-8",
+      "context": "New physical evidence conflicts with the original recommendation.",
+      "message": "The mattress my assessment suggested felt different in person.",
+      "surface": "results",
+      "expectedLesson": "assessment-01"
+    },
+    {
+      "id": "academy-selection-9",
+      "context": "Guest can compare two conditions but wants an observation in plain language.",
+      "message": "During the Rest Test I felt pressure while lying on my side.",
+      "surface": "pod",
+      "expectedLesson": "rest-test-01"
+    },
+    {
+      "id": "academy-selection-10",
+      "context": "Confirmed history qualifies which product is plausible.",
+      "message": "Which option is best for me based on today’s tests?",
+      "surface": "results",
+      "expectedLesson": "recommendation-01"
+    },
+    {
+      "id": "academy-selection-11",
+      "context": "Ratings are close and a purchase decision is not made.",
+      "message": "Both felt good. I cannot tell which one should stay on my list.",
+      "surface": "pod",
+      "expectedLesson": "decision-01"
+    },
+    {
+      "id": "academy-selection-12",
+      "context": "The image includes a base without establishing its price.",
+      "message": "Is the base included or what does the full option cost?",
+      "surface": "ask_snoozer",
+      "expectedLesson": "value-01"
+    },
+    {
+      "id": "academy-selection-13",
+      "context": "Shopper has asked for time to decide.",
+      "message": "I need to think about this and shop around.",
+      "surface": "cart",
+      "expectedLesson": "objections-01"
+    },
+    {
+      "id": "academy-selection-14",
+      "context": "Positive preference with no authorized purchase.",
+      "message": "I think I prefer the bed in the second pod.",
+      "surface": "pod",
+      "expectedLesson": "trial-close-01"
+    },
+    {
+      "id": "academy-selection-15",
+      "context": "Purchase intent is explicit but two configurations remain.",
+      "message": "I’m ready to order the one we agreed on.",
+      "surface": "checkout",
+      "expectedLesson": "purchase-01"
+    },
+    {
+      "id": "academy-selection-16",
+      "context": "A shopper knows the intended geometry but not the bedding fit.",
+      "message": "Which sheets fit the Split Head Queen if I decide on it?",
+      "surface": "checkout",
+      "expectedLesson": "complements-01"
+    },
+    {
+      "id": "academy-selection-17",
+      "context": "Both partners spoke independently during the test.",
+      "message": "My partner and I want different feels and independent motion.",
+      "surface": "ask_snoozer",
+      "expectedLesson": "couples-01"
+    },
+    {
+      "id": "academy-selection-18",
+      "context": "The suggested recovery can only be performed by verified support.",
+      "message": "I lost my session. Can I talk to someone?",
+      "surface": "ask_snoozer",
+      "expectedLesson": "recovery-01"
+    },
+    {
+      "id": "academy-selection-19",
+      "context": "Verified account status is required for exact benefits.",
+      "message": "Can I see my points from my last visit?",
+      "surface": "ask_snoozer",
+      "expectedLesson": "retention-01"
+    },
+    {
+      "id": "academy-selection-20",
+      "context": "Guest requests that Snoozer stop initiating.",
+      "message": "Please stop asking. I’m done for today.",
+      "surface": "cart",
+      "expectedLesson": "ethics-01"
+    }
+  ]
+}

@@ -431,7 +431,6 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
           storedContext: sco,
           sessionId: effectiveSessionId,
           shopperId,
-          forceNewVisit: payload?.startNewVisit === true,
         })
       : { context, metadata: null };
     context = visitResolution.context;
@@ -639,7 +638,6 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
           identity: { ...askIdentity, shopperId, sessionId: effectiveSessionId },
           canonicalRecommendation: context?.canonicalRecommendation || null,
           surface: "ask_snoozer",
-          forceNew: payload?.startNewVisit === true && Boolean(askIdentity?.profileId),
         });
         if (storedJourneyId !== activeJourneyResolution.journey.journeyId || visitMetadata?.rotated) {
           delete context.askSnoozerWorkingMemory;
@@ -754,6 +752,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         fallbackReason: coreTelemetry.fallbackReason || coreResult?.fallback?.reason || null,
         recovery: coreTelemetry.recovery || null,
         preparedContext: coreTelemetry.preparedContext || null,
+        academy: coreTelemetry.academy || null,
         cardPresentation: coreTelemetry.cardPresentation || null,
         cardEnrichment: coreTelemetry.cardEnrichment || null,
         lifecycle: { ...lifecycleTiming, ...(coreTelemetry.lifecycle || {}) },
@@ -875,6 +874,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
             rejectedStateProposals: Number(coreTelemetry.rejectedStateProposals || 0),
             recovery: coreTelemetry.recovery || null,
             preparedContext: coreTelemetry.preparedContext || null,
+            academy: coreTelemetry.academy || null,
             cardPresentation: coreTelemetry.cardPresentation || null,
             cardEnrichment: coreTelemetry.cardEnrichment || null,
             lifecycle: { ...lifecycleTiming, ...(coreTelemetry.lifecycle || {}) },

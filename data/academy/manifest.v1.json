@@ -1,0 +1,205 @@
+{
+  "version": "snoozer-academy.v1.0.0",
+  "departments": [
+    {
+      "id": "brand",
+      "title": "MySnoozePod Philosophy and Brand Identity",
+      "courses": [
+        {
+          "id": "brand-practice",
+          "title": "Welcoming independent guests"
+        }
+      ]
+    },
+    {
+      "id": "psychology",
+      "title": "Retail Psychology",
+      "courses": [
+        {
+          "id": "psychology-practice",
+          "title": "Reducing decision overload"
+        }
+      ]
+    },
+    {
+      "id": "greeting",
+      "title": "Greeting and First Impressions",
+      "courses": [
+        {
+          "id": "greeting-practice",
+          "title": "Recognizing arrivals"
+        }
+      ]
+    },
+    {
+      "id": "rapport",
+      "title": "Connection and Rapport",
+      "courses": [
+        {
+          "id": "rapport-practice",
+          "title": "Reflecting shopper priorities"
+        }
+      ]
+    },
+    {
+      "id": "discovery",
+      "title": "Customer Discovery",
+      "courses": [
+        {
+          "id": "discovery-practice",
+          "title": "Asking one useful question"
+        }
+      ]
+    },
+    {
+      "id": "simplification",
+      "title": "Luxury Retail Simplification",
+      "courses": [
+        {
+          "id": "simplification-practice",
+          "title": "Separating purchase decisions"
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "title": "Product Knowledge and Education",
+      "courses": [
+        {
+          "id": "product-practice",
+          "title": "Explaining features in context"
+        }
+      ]
+    },
+    {
+      "id": "assessment",
+      "title": "Assessment Intelligence",
+      "courses": [
+        {
+          "id": "assessment-practice",
+          "title": "Reconciling profile and experience"
+        }
+      ]
+    },
+    {
+      "id": "rest-test",
+      "title": "Rest Test Coaching",
+      "courses": [
+        {
+          "id": "rest-test-practice",
+          "title": "Evaluating the flat feel"
+        }
+      ]
+    },
+    {
+      "id": "recommendation",
+      "title": "Recommendation Intelligence",
+      "courses": [
+        {
+          "id": "recommendation-practice",
+          "title": "Explaining a practical tradeoff"
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "title": "Decision Facilitation",
+      "courses": [
+        {
+          "id": "decision-practice",
+          "title": "Breaking a comparison tie"
+        }
+      ]
+    },
+    {
+      "id": "value",
+      "title": "Price Value and Affordability",
+      "courses": [
+        {
+          "id": "value-practice",
+          "title": "Handling a price surprise"
+        }
+      ]
+    },
+    {
+      "id": "objections",
+      "title": "Objection Handling",
+      "courses": [
+        {
+          "id": "objections-practice",
+          "title": "Knowing when to stop"
+        }
+      ]
+    },
+    {
+      "id": "trial-close",
+      "title": "Trial Closing",
+      "courses": [
+        {
+          "id": "trial-close-practice",
+          "title": "Checking decision status"
+        }
+      ]
+    },
+    {
+      "id": "purchase",
+      "title": "Closing and Purchase Facilitation",
+      "courses": [
+        {
+          "id": "purchase-practice",
+          "title": "Confirming a configuration"
+        }
+      ]
+    },
+    {
+      "id": "complements",
+      "title": "Complementary Product Intelligence",
+      "courses": [
+        {
+          "id": "complements-practice",
+          "title": "Explaining fit before add-ons"
+        }
+      ]
+    },
+    {
+      "id": "couples",
+      "title": "Couples and Multi-Participant Shopping",
+      "courses": [
+        {
+          "id": "couples-practice",
+          "title": "Keeping needs separate"
+        }
+      ]
+    },
+    {
+      "id": "recovery",
+      "title": "Customer Recovery and Exceptional Situations",
+      "courses": [
+        {
+          "id": "recovery-practice",
+          "title": "Correcting a misunderstanding"
+        }
+      ]
+    },
+    {
+      "id": "retention",
+      "title": "Retention and Post-Purchase Relationships",
+      "courses": [
+        {
+          "id": "retention-practice",
+          "title": "Supporting an owner’s next question"
+        }
+      ]
+    },
+    {
+      "id": "ethics",
+      "title": "Professional Judgment and Ethical Conduct",
+      "courses": [
+        {
+          "id": "ethics-practice",
+          "title": "Preserving autonomy and privacy"
+        }
+      ]
+    }
+  ]
+}

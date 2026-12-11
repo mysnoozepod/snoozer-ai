@@ -379,6 +379,7 @@ async function discoverProducts(args, deps) {
     productHandles: handles,
     query: "product discovery",
     requestedFacts: ["product_features"],
+    includeAdvisorGuidance: false,
     productFactsOverride: deps.productFactsOverride,
     signal: deps.signal,
   });
@@ -443,6 +444,7 @@ async function executeConversationTool(name, rawArgs, deps = {}) {
         productHandles: handles,
         query: "product facts",
         requestedFacts: Array.isArray(args.factClasses) ? args.factClasses : [],
+        includeAdvisorGuidance: false,
         productFactsOverride: deps.productFactsOverride,
         signal: deps.signal,
       });

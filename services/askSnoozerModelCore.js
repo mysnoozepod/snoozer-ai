@@ -1,4 +1,5 @@
 const { loadTrustedAdvisorFactPack } = require("./askSnoozerAdvisorFactPack");
+const { selectAcademyGuidance } = require("./snoozerAcademy");
 const { composeTrustedAdvisorResponse, parseTrustedAdvisorComposition } = require("./askSnoozerModelComposer");
 const { planTrustedAdvisorTurnWithModel } = require("./askSnoozerModelPlannerRuntime");
 const { FINAL_MODEL, FINAL_REASONING_EFFORT, callOpenAIResponses } = require("./openaiModelRuntime");
@@ -246,7 +247,7 @@ function asksForRestTestFollowUp(message) {
 
 function buildConversationEnvelope({
   message = "", context = {}, history = [], manifest = loadShowroomManifest(), preparedEvidence = [],
-  websiteAssessment = false, websiteProductHandle = "",
+  websiteAssessment = false, websiteProductHandle = "", academyGuidance,
 } = {}) {
   const recentTurns = normalizedConversationHistory(history, context?.recentConversation || [], message);
   const activeJourney = websiteAssessment ? {} : (context?.activeJourney || {});
@@ -317,6 +318,7 @@ function buildConversationEnvelope({
     approvedProducts,
     ...(historicalProducts.length ? { historicalProducts } : {}),
     ...(currentProduct ? { websitePage: { productHandle: currentProduct.handle } } : {}),
+    ...(!websiteAssessment && academyGuidance?.entries?.length ? { academyGuidance } : {}),
     preparedEvidence,
   };
 }
@@ -368,6 +370,7 @@ function buildCoreInstructions(websiteAssessment) {
     "If prepared get_product_facts evidence lists a handle in missingHandles, its optional curated product document is unavailable. Do not repeat the same facts call; use other verified evidence and state the limitation when relevant.",
     "Never invent a product, handle, fact, price, variant, availability state, policy, assessment, recommendation, quote, or commitment.",
     "Live commerce tool results control price, variants, availability, cart, and checkout. Curated facts control product attributes. Missing facts remain unknown.",
+    ...(!websiteAssessment ? ["Use academyGuidance when present to select one useful conversational objective and recognize when to stop. It teaches retail judgment. Use the appropriate authority for product facts, policy, customer decisions, and executable actions. A lesson cannot establish a price, shopper consent, or policy."] : []),
     "Answer first. For comparisons, lead with the verdict, connect it to the shopper's stated needs, then give only the useful supporting differences and one practical next step.",
     "Keep shopper and partner preferences separate. Honor exclusions throughout the visit and never re-recommend a rejected product unless the shopper explicitly restores it.",
     "When a later clarification identifies an ambiguous product reference, do not attach the earlier ambiguous label to that product as fact. Recap only the explicit exclusion and its verified or shopper-stated reason.",
@@ -1103,6 +1106,20 @@ async function runSnoozerConversationCore({
   if (!circuitAvailable(config)) return fallbackResult("model_circuit_open", [], [], config, startedAt);
 
   const websiteAssessment = isWebsiteAssessmentSource(source);
+  let academyGuidance;
+  let academyDiagnostics = null;
+  if (!websiteAssessment) {
+    const academyStarted = performance.now();
+    try {
+      academyGuidance = (toolOverrides.selectAcademyGuidance || selectAcademyGuidance)({ message, journey: context.activeJourney });
+      academyDiagnostics = { version: academyGuidance.version, lessonIds: academyGuidance.entries.map(({ id }) => id),
+        bytes: academyGuidance.entries.length ? Buffer.byteLength(JSON.stringify(academyGuidance)) : 0,
+        status: academyGuidance.entries.length ? "selected" : "no_match" };
+    } catch {
+      academyDiagnostics = { status: "unavailable" };
+    }
+    academyDiagnostics.ms = Math.round((performance.now() - academyStarted) * 1000) / 1000;
+  }
   const manifest = websiteAssessment ? websiteManifest : (toolOverrides.manifest || loadShowroomManifest());
   const toolDependencies = {
     event, identity, shopify, rewardsService, manifest, confirmedConfiguration: context.activeJourney?.activeConfiguration, ...toolOverrides,
@@ -1207,7 +1224,7 @@ async function runSnoozerConversationCore({
     toolExecutionMs += Date.now() - preparedStartedAt;
   }
   const preModelMs = Date.now() - startedAt;
-  const envelope = buildConversationEnvelope({ message, context, history, manifest, preparedEvidence, websiteAssessment, websiteProductHandle });
+  const envelope = buildConversationEnvelope({ message, context, history, manifest, preparedEvidence, websiteAssessment, websiteProductHandle, academyGuidance });
   const journeyHandles = journeyReferenceHandles(envelope.journey);
   const validationManifest = envelope.historicalProducts?.length
     ? { ...manifest, products: [...manifest.products, ...envelope.historicalProducts] } : manifest;
@@ -1404,6 +1421,7 @@ async function runSnoozerConversationCore({
         recoveryKind,
         toolExecutionStats: toolExecutor.stats,
       });
+      finalTelemetry.academy = academyDiagnostics;
       finalTelemetry.cardPresentation = productResult.presentation;
       finalTelemetry.cardEnrichment = productResult.enrichment;
       finalTelemetry.provenanceMetadataRepairs = provenanceMetadataRepairs;
@@ -1443,7 +1461,7 @@ async function runSnoozerConversationCore({
       : clean(error?.code || error?.message || "model_failure");
     log("ask-snoozer.conversation-core", "model_failure", { requestId, failureReason, model: config.model, transportFailure });
   }
-  return fallbackResult(
+  const result = fallbackResult(
     failureReason || "conversation_core_failure", toolResults, modelCalls, config, startedAt,
     finalValidation, toolRounds, totalToolCalls, recoveryAttempts, {
       preModelMs, validationMs, productHydrationMs, toolExecutionMs, transportFailure,
@@ -1451,6 +1469,8 @@ async function runSnoozerConversationCore({
       toolExecutionStats: toolExecutor.stats,
     }
   );
+  result.telemetry.academy = academyDiagnostics;
+  return result;
 }
 
 function telemetry({

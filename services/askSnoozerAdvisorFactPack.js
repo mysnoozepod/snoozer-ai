@@ -36,10 +36,11 @@ async function loadTrustedAdvisorFactPack({
   resolvePolicyTruth = resolveAskSnoozerPolicyTruth,
   advisorKnowledgeOverride = null,
   productFactsOverride = null,
+  includeAdvisorGuidance = true,
   signal = null,
 } = {}) {
   let advisorKnowledge = advisorKnowledgeOverride || advisorKnowledgeRollback;
-  const advisorKnowledgePromise = !advisorKnowledgeOverride ? (async () => {
+  const advisorKnowledgePromise = includeAdvisorGuidance && !advisorKnowledgeOverride ? (async () => {
     try {
       const remote = await getObjectJson(KNOWLEDGE_BUCKET, ADVISOR_KNOWLEDGE_KEY, { signal });
       return remote.value && typeof remote.value === "object" ? remote.value : advisorKnowledgeRollback;
