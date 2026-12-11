@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
@@ -61,11 +61,16 @@ if (process.argv[2] === "--stage-to") {
     ], { cwd: stage, env: { ...process.env, NODE_PATH: join(root, "node_modules") }, stdio: "inherit" });
     if (smoke.error) throw smoke.error;
     if (smoke.status !== 0) throw new Error("Lambda runtime startup check failed.");
-    const result = spawnSync("tar", [
-      "-a", "--dereference", "-cf", join(root, "snoozer-backend.zip"), "-C", stage, ...runtimePaths, "-C", root, "node_modules",
-    ], { stdio: "inherit" });
+    const archive = join(scratch, "snoozer-backend.zip");
+    if (process.platform !== "win32") await symlink(join(root, "node_modules"), join(stage, "node_modules"), "dir");
+    const result = process.platform === "win32"
+      ? spawnSync("tar", ["-a", "--dereference", "-cf", archive, "-C", stage, ...runtimePaths, "-C", root, "node_modules"], { stdio: "inherit" })
+      : spawnSync("zip", ["-qr", archive, ...runtimePaths, "node_modules"], { cwd: stage, stdio: "inherit" });
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error("Lambda packaging failed.");
+    const zip = await readFile(archive);
+    if (zip.subarray(0, 4).toString("hex") !== "504b0304") throw new Error("Lambda artifact must be a ZIP archive.");
+    await cp(archive, join(root, "snoozer-backend.zip"));
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

@@ -1,0 +1,23 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Merchandising geometry compatibility keys are public catalog identifiers"
+condition = "AND"
+paths = ['''(?:^|[/\\])data[/\\]merchandising-contract\.v1\.json$''']
+regexTarget = "match"
+regexes = ['''compatibilityKey"\s*:\s*"''']
+
+[[allowlists]]
+description = "Named browser storage keys are local namespaces"
+condition = "AND"
+paths = ['''(?:^|[/\\])omnia-journey[/\\]src[/\\]lib[/\\](?:CartContext\.jsx|snoozer[/\\]journeyAskNudge\.js)$''']
+regexTarget = "match"
+regexes = ['''(?:CART_ITEMS_KEY|JOURNEY_ASK_CHIME_KEY)\s*=''' ]
+
+[[allowlists]]
+description = "Explicit synthetic source-key identifiers in Conversation Core assertions"
+condition = "AND"
+paths = ['''(?:^|[/\\])tests[/\\]runAskSnoozer(?:BudgetRecovery|ConversationCoreRoute|ConversationCore)Tests\.js$''']
+regexTarget = "match"
+regexes = ['''sourceKey\s*:\s*"''']

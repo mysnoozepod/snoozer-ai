@@ -287,7 +287,7 @@ test("cart failure and Ask fallback never claim success or blank the workspace",
   await page.getByRole("textbox", { name: "Ask Snoozer" }).press("Enter");
   await expect(page.locator('[data-ask-product-card="true"]')).toHaveCount(2);
   await page.getByRole("button", { name: "Add to Cart" }).first().click();
-  await expect(page.getByText("I could not confirm that cart addition. Your cart was not changed; please try again.", { exact: true })).toBeVisible();
+  await expect(page.getByText("I could not confirm that cart addition. Check your cart before trying again.", { exact: true })).toBeVisible();
   await expect(page.getByText(/was added to your cart\./)).toHaveCount(0);
 
   const failedPage = await page.context().newPage();
