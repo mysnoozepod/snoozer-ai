@@ -52,7 +52,12 @@ if (process.argv[2] === "--stage-to") {
     await stageLambdaRuntime(stage);
     const smoke = spawnSync(process.execPath, [
       "--no-experimental-require-module", "--no-experimental-detect-module",
-      "-e", "if (typeof require('./index.js').lambdaHandler !== 'function') process.exitCode = 1;",
+      "-e", [
+        "const assert = require('node:assert/strict');",
+        "assert.equal(typeof require('./index.js').lambdaHandler, 'function');",
+        "assert.equal(typeof require('./services/askSnoozerModelCore.js').runSnoozerConversationCore, 'function');",
+        "assert.ok(require('./services/snoozerAcademy.js').selectAcademyGuidance({ message: 'What is the price?' }).entries.length);",
+      ].join(" "),
     ], { cwd: stage, env: { ...process.env, NODE_PATH: join(root, "node_modules") }, stdio: "inherit" });
     if (smoke.error) throw smoke.error;
     if (smoke.status !== 0) throw new Error("Lambda runtime startup check failed.");

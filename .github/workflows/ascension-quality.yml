@@ -1,0 +1,79 @@
+name: Snoozer deterministic quality
+
+on:
+  pull_request:
+  push:
+    branches: [main, "codex/operation-ascension"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            omnia-journey/package-lock.json
+      - name: Install locked dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm --prefix omnia-journey ci --no-audit --no-fund
+      - name: Validate security, Academy, and commerce contracts
+        run: |
+          node tests/runAscensionHttpBoundaryTests.js
+          node tests/runAscensionAcademyTests.js
+          npm run test:integration-secrets
+          npm run test:shopper-session-continuity
+          npm run test:active-journey
+          npm run test:active-journey-routes
+          npm run test:ask-snoozer-conversation-core
+          npm run test:ask-snoozer-conversation-core-route
+          npm run test:snoozer-academy:sales-floor
+          npm run test:merchandising
+          npm run test:ask-snoozer-configuration-quote
+      - name: Validate showroom experience and package runtime
+        env:
+          VITE_DEPLOYMENT_ROLE: review
+          VITE_DEVICE_ID: admin-dev
+          VITE_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          npm --prefix omnia-journey run test:welcome-device
+          npm --prefix omnia-journey run test:active-journey
+          npm --prefix omnia-journey run test:pod-polish
+          npm --prefix omnia-journey run rest:test
+          npm --prefix omnia-journey run test:ask-snoozer-station
+          npm --prefix omnia-journey run test:ask-snoozer-audio
+          npm --prefix omnia-journey run test:commerce
+          npm --prefix omnia-journey run build
+          npm run test:lambda-node24-compatibility
+          npm run package:lambda
+      - name: Check dependencies for high severity vulnerabilities
+        run: |
+          npm audit --audit-level=high
+          npm --prefix omnia-journey audit --audit-level=high
+
+  credentials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.4"
+          cache: false
+      - name: Scan the release source tree with redaction
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.0
+          "$(go env GOPATH)/bin/gitleaks" dir . --redact --no-banner
