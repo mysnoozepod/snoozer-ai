@@ -46,7 +46,7 @@ try {
     properties: { region, title, view: "table", query: groups.map((name) => "SOURCE '" + name + "'").join(" | ") + "\n| " + query } });
   const modelFilters = [
     ["ModelFailures", '{ $.src = "ask-snoozer.conversation-core" && $.msg = "model_failure" }'],
-    ["ProviderQuotaExhaustion", '{ $.src = "ask-snoozer.conversation-core" && $.transportFailure.kind = "upstream_quota_exhausted" }'],
+    ["ProviderQuotaExhaustion", '{ $.src = "ask-snoozer.conversation-core" && $.msg = "model_failure" && $.transportFailure.kind = "upstream_quota_exhausted" }'],
     ["ConversationFallbacks", '{ $.src = "ask-snoozer.conversation-core" && $.msg = "fallback" }'],
     ["ConversationResponseMs", '{ $.src = "res" && $.routePath = "/ask-snoozer" && $.latencyMs = * }', "$.latencyMs"],
   ];
