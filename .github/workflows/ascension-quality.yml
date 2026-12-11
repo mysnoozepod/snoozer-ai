@@ -85,10 +85,14 @@ jobs:
           "$(go env GOPATH)/bin/gitleaks" dir . --redact --no-banner
 
   browser:
-    name: Production-bundle browser regressions
+    name: Browser suite (${{ matrix.suite }})
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/codex/operation-ascension' || github.base_ref == 'codex/operation-ascension'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [welcome-device, rest-test, ask-snoozer, commerce]
     env:
       VITE_DEPLOYMENT_ROLE: review
       VITE_DEVICE_ID: admin-dev
@@ -111,7 +115,13 @@ jobs:
         run: |
           npx playwright install --with-deps chrome
           npm run build
-          npx playwright test -c playwright.welcome-device.config.cjs --reporter=line
-          npx playwright test -c playwright.rest-test.config.cjs --reporter=line
-          npx playwright test -c playwright.ask-snoozer.config.cjs --reporter=line
-          npx playwright test -c playwright.commerce.config.cjs --reporter=line
+          npx playwright test -c playwright.${{ matrix.suite }}.config.cjs --reporter=line
+
+  browser-gate:
+    name: Production-bundle browser regressions
+    if: always() && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/codex/operation-ascension' || github.base_ref == 'codex/operation-ascension')
+    needs: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.browser.result }}" = success

@@ -921,6 +921,12 @@
   }
 }
 
+@media (741px <= height <= 790px) and (min-width: 1280px) {
+  [data-ask-snoozer-workspace="true"] [data-ask-section="advisor"] { padding-block: 14px; }
+  [data-ask-advisor-avatar="true"] { height: 150px; }
+  [data-ask-advisor-avatar="true"] > img { width: 142px; height: 142px; }
+}
+
 /* Keep the dedicated Ask Snoozer advisor fully usable when 100% browser zoom
    combines with Windows display scaling to produce a short CSS viewport. */
 @media (max-height: 740px) and (min-width: 900px) {
