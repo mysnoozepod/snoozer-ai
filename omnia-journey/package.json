@@ -37,7 +37,7 @@
     "phosphor-react": "^1.4.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.30.0",
+    "react-router-dom": "^7.18.7",
     "tailwind-merge": "^3.3.1",
     "zustand": "^5.0.8"
   },
@@ -52,7 +52,7 @@
     "dotenv": "^17.2.3",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.17",
-    "vite": "^5.4.20",
+    "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.0"
   }
 }
