@@ -59,6 +59,9 @@ async function main() {
     assert(Buffer.byteLength(JSON.stringify(selected)) <= ACADEMY_GUIDANCE_BYTES);
     assert(!JSON.stringify(selected).includes(scenario.id));
   }
+  const deferred = selectAcademyGuidance({ message: "We are not ready to buy and want time to think." });
+  assert(deferred.entries.some(({ id }) => id === "objections-01"));
+  assert(!deferred.entries.some(({ objective }) => objective === "facilitate"));
 
   const ordinary = await inspectModelInput({ verify(input, instructions) {
     assert(input.academyGuidance.entries.some((entry) => entry.id === "value-01"));

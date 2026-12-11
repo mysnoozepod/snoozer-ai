@@ -1,3 +1,5 @@
+const { shopperWantsTime } = require("./showroomDecisionGuidance");
+
 const ACADEMY_GUIDANCE_BYTES = 1000;
 const ACADEMY_ENTRY_LIMIT = 2;
 const STAGES = new Set(["welcome", "assessment", "results", "pod", "ask_snoozer", "cart", "checkout"]);
@@ -62,7 +64,9 @@ function selectAcademyGuidance({ message, journey = {} }) {
   runtimeIndex ||= buildAcademyIndex(require("../data/academy/manifest.v1.json"), require("../data/academy/curriculum.v1.json"));
   const text = " " + normalize(String(message || "").slice(0, 1800)) + " ";
   const surfaces = new Set([journey.currentSurface, journey.previousSurface]);
+  const deferred = shopperWantsTime(message);
   const ranked = runtimeIndex.entries.flatMap((entry) => {
+    if (deferred && entry.playbook.intent === "facilitate") return [];
     const matches = entry.signals.filter((signal) => text.includes(" " + signal + " "));
     if (!matches.length) return [];
     const stageBonus = entry.lesson.journeyStages.some((stage) => surfaces.has(stage)) ? 1 : 0;
