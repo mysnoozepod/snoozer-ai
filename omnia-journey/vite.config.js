@@ -30,7 +30,7 @@ const commit = readBuildCommit();
 
 export default defineConfig({
   base: "/",                    // absolute root for URLs
-  plugins: [react(), showroomPwa({ commit, outDir: resolve(__dirname, "dist") })],
+  plugins: [react(), showroomPwa({ commit })],
   resolve: { alias: { "@": resolve(__dirname, "src") } },
   define: {
     __SNOOZE_BUILD_COMMIT__: JSON.stringify(commit),

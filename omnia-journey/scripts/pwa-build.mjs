@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const sharedAssets = [
   "/manifest.webmanifest",
@@ -9,10 +9,14 @@ const sharedAssets = [
   "/standard-motion.png", "/half-split-motion.png", "/full-split-motion.png",
 ];
 
-export function showroomPwa({ commit, outDir }) {
+export function showroomPwa({ commit }) {
+  let outDir;
   return {
     name: "showroom-pwa",
     apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
     async closeBundle() {
       const built = (await readdir(join(outDir, "assets"))).sort()
         .filter((name) => /\.(?:js|css|png|svg|webp|woff2|wasm|riv|mp3)$/.test(name))
