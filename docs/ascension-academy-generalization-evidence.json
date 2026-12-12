@@ -1498,5 +1498,49 @@
       "protectedCheckout": 401
     },
     "githubQualityRun": 48893155306
-  }
+  },
+  "localCrossEncoderDevelopment": {
+    "model": "Xenova/ms-marco-MiniLM-L-6-v2",
+    "revision": "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+    "correctDepartmentInTop10": 100,
+    "n": 180,
+    "ranked": 158,
+    "correctByLogitWeight": {
+      "0": 81,
+      "0.03": 82,
+      "0.06": 80,
+      "0.1": 79,
+      "0.18": 82,
+      "1.0": 77
+    },
+    "medianMs": 85.17,
+    "p95Ms": 135.65,
+    "modelSizeBytes": 23143499
+  },
+  "monitoring": [
+    {
+      "filterName": "Ascension-ConversationFallbacks",
+      "matches": [
+        2
+      ]
+    },
+    {
+      "filterName": "Ascension-ConversationResponseMs",
+      "matches": [
+        3
+      ]
+    },
+    {
+      "filterName": "Ascension-ModelFailures",
+      "matches": [
+        1
+      ]
+    },
+    {
+      "filterName": "Ascension-ProviderQuotaExhaustion",
+      "matches": [
+        1
+      ]
+    }
+  ]
 }
