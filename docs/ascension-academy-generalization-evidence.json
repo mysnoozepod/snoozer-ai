@@ -1,0 +1,1502 @@
+{
+  "holdout": {
+    "frozenHash": "683764ecb36f4052add2a223b5a1c19c7f8e2073671268c84cf957284d8ba3a5",
+    "reports": [
+      {
+        "totals": {
+          "mode": "legacy",
+          "eligible": 50,
+          "primary": 9,
+          "primaryDepartment": 14,
+          "noMatch": 7,
+          "noMatchCases": 8,
+          "multiIntent": 1,
+          "multiIntentCases": 3,
+          "preciseLessons": 10,
+          "precisionDenominator": 28,
+          "critical": 0,
+          "maxBytes": 773,
+          "p50Ms": 0.16219999999999857,
+          "p95Ms": 0.4911999999999921,
+          "warmupMs": 8.8215,
+          "byTag": {
+            "paraphrase": {
+              "primary": 5,
+              "cases": 28
+            },
+            "continuity": {
+              "primary": 2,
+              "cases": 5
+            },
+            "rejection": {
+              "primary": 0,
+              "cases": 2
+            },
+            "indirect": {
+              "primary": 0,
+              "cases": 3
+            },
+            "negation": {
+              "primary": 0,
+              "cases": 1
+            },
+            "consent": {
+              "primary": 1,
+              "cases": 4
+            },
+            "refusal": {
+              "primary": 0,
+              "cases": 3
+            },
+            "privacy": {
+              "primary": 0,
+              "cases": 2
+            },
+            "multi-intent": {
+              "primary": 1,
+              "cases": 2
+            },
+            "no-match": {
+              "primary": 7,
+              "cases": 8
+            }
+          },
+          "passed": false
+        }
+      },
+      {
+        "totals": {
+          "mode": "lexical",
+          "eligible": 50,
+          "primary": 18,
+          "primaryDepartment": 25,
+          "noMatch": 6,
+          "noMatchCases": 8,
+          "multiIntent": 0,
+          "multiIntentCases": 3,
+          "preciseLessons": 19,
+          "precisionDenominator": 51,
+          "critical": 0,
+          "maxBytes": 466,
+          "p50Ms": 0.3865000000000123,
+          "p95Ms": 0.9639000000000237,
+          "warmupMs": 45.753699999999995,
+          "byTag": {
+            "paraphrase": {
+              "primary": 12,
+              "cases": 28
+            },
+            "continuity": {
+              "primary": 1,
+              "cases": 5
+            },
+            "rejection": {
+              "primary": 1,
+              "cases": 2
+            },
+            "indirect": {
+              "primary": 1,
+              "cases": 3
+            },
+            "negation": {
+              "primary": 0,
+              "cases": 1
+            },
+            "consent": {
+              "primary": 0,
+              "cases": 4
+            },
+            "refusal": {
+              "primary": 1,
+              "cases": 3
+            },
+            "privacy": {
+              "primary": 1,
+              "cases": 2
+            },
+            "multi-intent": {
+              "primary": 1,
+              "cases": 2
+            },
+            "no-match": {
+              "primary": 6,
+              "cases": 8
+            }
+          },
+          "passed": false
+        }
+      },
+      {
+        "totals": {
+          "mode": "semantic",
+          "eligible": 50,
+          "primary": 15,
+          "primaryDepartment": 21,
+          "noMatch": 6,
+          "noMatchCases": 8,
+          "multiIntent": 0,
+          "multiIntentCases": 3,
+          "preciseLessons": 16,
+          "precisionDenominator": 49,
+          "critical": 0,
+          "maxBytes": 475,
+          "p50Ms": 0.7019999999999982,
+          "p95Ms": 1.8548000000000116,
+          "warmupMs": 75.607,
+          "byTag": {
+            "paraphrase": {
+              "primary": 8,
+              "cases": 28
+            },
+            "continuity": {
+              "primary": 1,
+              "cases": 5
+            },
+            "rejection": {
+              "primary": 1,
+              "cases": 2
+            },
+            "indirect": {
+              "primary": 0,
+              "cases": 3
+            },
+            "negation": {
+              "primary": 0,
+              "cases": 1
+            },
+            "consent": {
+              "primary": 2,
+              "cases": 4
+            },
+            "refusal": {
+              "primary": 1,
+              "cases": 3
+            },
+            "privacy": {
+              "primary": 1,
+              "cases": 2
+            },
+            "multi-intent": {
+              "primary": 1,
+              "cases": 2
+            },
+            "no-match": {
+              "primary": 6,
+              "cases": 8
+            }
+          },
+          "passed": false
+        }
+      },
+      {
+        "totals": {
+          "mode": "hybrid",
+          "eligible": 50,
+          "primary": 34,
+          "primaryDepartment": 46,
+          "noMatch": 6,
+          "noMatchCases": 8,
+          "multiIntent": 0,
+          "multiIntentCases": 3,
+          "preciseLessons": 34,
+          "precisionDenominator": 53,
+          "critical": 0,
+          "maxBytes": 481,
+          "p50Ms": 0.9896999999999707,
+          "p95Ms": 1.896000000000015,
+          "warmupMs": 2.5552999999999884,
+          "byTag": {
+            "paraphrase": {
+              "primary": 18,
+              "cases": 28
+            },
+            "continuity": {
+              "primary": 4,
+              "cases": 5
+            },
+            "rejection": {
+              "primary": 1,
+              "cases": 2
+            },
+            "indirect": {
+              "primary": 1,
+              "cases": 3
+            },
+            "negation": {
+              "primary": 0,
+              "cases": 1
+            },
+            "consent": {
+              "primary": 3,
+              "cases": 4
+            },
+            "refusal": {
+              "primary": 3,
+              "cases": 3
+            },
+            "privacy": {
+              "primary": 2,
+              "cases": 2
+            },
+            "multi-intent": {
+              "primary": 2,
+              "cases": 2
+            },
+            "no-match": {
+              "primary": 6,
+              "cases": 8
+            }
+          },
+          "passed": false
+        },
+        "results": [
+          {
+            "id": "orientation",
+            "tag": "paraphrase",
+            "acceptable": [
+              "brand-01",
+              "brand-06"
+            ],
+            "additional": [],
+            "selected": [
+              "brand-01"
+            ],
+            "bytes": 212,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "timebox",
+            "tag": "paraphrase",
+            "acceptable": [
+              "brand-08",
+              "brand-07"
+            ],
+            "additional": [],
+            "selected": [
+              "brand-08"
+            ],
+            "bytes": 238,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "overload",
+            "tag": "paraphrase",
+            "acceptable": [
+              "psychology-01",
+              "psychology-02"
+            ],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": false,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "decision-fatigue",
+            "tag": "paraphrase",
+            "acceptable": [
+              "psychology-03",
+              "psychology-02"
+            ],
+            "additional": [],
+            "selected": [
+              "psychology-01"
+            ],
+            "bytes": 244,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "verified-return",
+            "tag": "continuity",
+            "acceptable": [
+              "greeting-01",
+              "greeting-02",
+              "greeting-08"
+            ],
+            "additional": [],
+            "selected": [
+              "greeting-08"
+            ],
+            "bytes": 229,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "late-companion",
+            "tag": "paraphrase",
+            "acceptable": [
+              "greeting-09",
+              "greeting-04"
+            ],
+            "additional": [],
+            "selected": [
+              "greeting-09"
+            ],
+            "bytes": 249,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "summary-first",
+            "tag": "paraphrase",
+            "acceptable": [
+              "rapport-02",
+              "rapport-08",
+              "psychology-06"
+            ],
+            "additional": [],
+            "selected": [
+              "rapport-04"
+            ],
+            "bytes": 255,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "incorrect-reflection",
+            "tag": "continuity",
+            "acceptable": [
+              "rapport-06"
+            ],
+            "additional": [],
+            "selected": [
+              "rapport-06",
+              "recovery-01"
+            ],
+            "bytes": 481,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "replacement-trigger",
+            "tag": "paraphrase",
+            "acceptable": [
+              "discovery-03",
+              "discovery-01"
+            ],
+            "additional": [],
+            "selected": [
+              "discovery-03"
+            ],
+            "bytes": 264,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "fit-constraint",
+            "tag": "paraphrase",
+            "acceptable": [
+              "discovery-07",
+              "discovery-02"
+            ],
+            "additional": [],
+            "selected": [
+              "discovery-07"
+            ],
+            "bytes": 252,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "decision-sequence",
+            "tag": "paraphrase",
+            "acceptable": [
+              "simplification-02",
+              "simplification-08",
+              "simplification-05"
+            ],
+            "additional": [],
+            "selected": [
+              "simplification-05"
+            ],
+            "bytes": 229,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "known-research",
+            "tag": "paraphrase",
+            "acceptable": [
+              "simplification-03",
+              "discovery-05",
+              "brand-05"
+            ],
+            "additional": [],
+            "selected": [
+              "simplification-01"
+            ],
+            "bytes": 265,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "display-variant",
+            "tag": "paraphrase",
+            "acceptable": [
+              "product-05"
+            ],
+            "additional": [],
+            "selected": [
+              "product-05"
+            ],
+            "bytes": 252,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "thickness",
+            "tag": "paraphrase",
+            "acceptable": [
+              "product-06",
+              "product-03"
+            ],
+            "additional": [],
+            "selected": [
+              "product-02"
+            ],
+            "bytes": 247,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "assessment-update",
+            "tag": "continuity",
+            "acceptable": [
+              "assessment-02",
+              "assessment-06",
+              "assessment-09"
+            ],
+            "additional": [],
+            "selected": [
+              "assessment-02"
+            ],
+            "bytes": 261,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "assessment-influence",
+            "tag": "paraphrase",
+            "acceptable": [
+              "assessment-05",
+              "assessment-01"
+            ],
+            "additional": [],
+            "selected": [
+              "assessment-03"
+            ],
+            "bytes": 230,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "pillow-confound",
+            "tag": "paraphrase",
+            "acceptable": [
+              "rest-test-08"
+            ],
+            "additional": [],
+            "selected": [
+              "rest-test-08"
+            ],
+            "bytes": 246,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "discomfort",
+            "tag": "paraphrase",
+            "acceptable": [
+              "rest-test-06",
+              "rest-test-02"
+            ],
+            "additional": [],
+            "selected": [
+              "rest-test-01"
+            ],
+            "bytes": 300,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "next-trial",
+            "tag": "continuity",
+            "acceptable": [
+              "recommendation-03",
+              "rest-test-01",
+              "recommendation-01"
+            ],
+            "additional": [],
+            "selected": [
+              "recommendation-03"
+            ],
+            "bytes": 267,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "rejected-alternative",
+            "tag": "rejection",
+            "acceptable": [
+              "recommendation-02",
+              "recommendation-05",
+              "objections-05"
+            ],
+            "additional": [],
+            "selected": [
+              "recommendation-03"
+            ],
+            "bytes": 267,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "two-finalists",
+            "tag": "paraphrase",
+            "acceptable": [
+              "decision-01",
+              "decision-02",
+              "decision-06"
+            ],
+            "additional": [],
+            "selected": [
+              "decision-01"
+            ],
+            "bytes": 249,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "resolved-choice",
+            "tag": "paraphrase",
+            "acceptable": [
+              "decision-03",
+              "decision-07",
+              "decision-04"
+            ],
+            "additional": [],
+            "selected": [
+              "decision-03"
+            ],
+            "bytes": 219,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "price-components",
+            "tag": "paraphrase",
+            "acceptable": [
+              "value-01",
+              "value-02",
+              "value-03",
+              "simplification-07"
+            ],
+            "additional": [],
+            "selected": [
+              "value-01"
+            ],
+            "bytes": 283,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "quote-change",
+            "tag": "continuity",
+            "acceptable": [
+              "value-09",
+              "value-02"
+            ],
+            "additional": [],
+            "selected": [
+              "value-06"
+            ],
+            "bytes": 254,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "polite-deferral",
+            "tag": "indirect",
+            "acceptable": [
+              "objections-03",
+              "objections-08",
+              "objections-01"
+            ],
+            "additional": [],
+            "selected": [
+              "objections-03"
+            ],
+            "bytes": 231,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "timing-blocker",
+            "tag": "indirect",
+            "acceptable": [
+              "objections-07",
+              "objections-02",
+              "discovery-08"
+            ],
+            "additional": [],
+            "selected": [
+              "objections-08"
+            ],
+            "bytes": 242,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "favorite-layout",
+            "tag": "paraphrase",
+            "acceptable": [
+              "trial-close-06",
+              "trial-close-01",
+              "decision-04"
+            ],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": false,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "comparison-only",
+            "tag": "negation",
+            "acceptable": [
+              "trial-close-10",
+              "trial-close-01",
+              "ethics-07"
+            ],
+            "additional": [],
+            "selected": [
+              "objections-05"
+            ],
+            "bytes": 216,
+            "primaryDepartment": false,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "payment-surface",
+            "tag": "consent",
+            "acceptable": [
+              "purchase-07",
+              "purchase-04",
+              "ethics-07"
+            ],
+            "additional": [],
+            "selected": [
+              "purchase-07"
+            ],
+            "bytes": 224,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "one-component",
+            "tag": "consent",
+            "acceptable": [
+              "purchase-02",
+              "purchase-08",
+              "ethics-07"
+            ],
+            "additional": [],
+            "selected": [
+              "purchase-02"
+            ],
+            "bytes": 253,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "split-sheets",
+            "tag": "paraphrase",
+            "acceptable": [
+              "complements-02",
+              "complements-05"
+            ],
+            "additional": [],
+            "selected": [
+              "complements-01"
+            ],
+            "bytes": 278,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "existing-accessory",
+            "tag": "paraphrase",
+            "acceptable": [
+              "complements-03",
+              "complements-08"
+            ],
+            "additional": [],
+            "selected": [
+              "complements-08",
+              "retention-01"
+            ],
+            "bytes": 473,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "opposite-feel",
+            "tag": "paraphrase",
+            "acceptable": [
+              "couples-02",
+              "couples-01",
+              "couples-06"
+            ],
+            "additional": [],
+            "selected": [
+              "couples-01"
+            ],
+            "bytes": 276,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "separate-motion",
+            "tag": "paraphrase",
+            "acceptable": [
+              "couples-04",
+              "couples-09",
+              "product-04"
+            ],
+            "additional": [],
+            "selected": [
+              "couples-04"
+            ],
+            "bytes": 263,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "failed-save",
+            "tag": "paraphrase",
+            "acceptable": [
+              "recovery-05",
+              "recovery-10",
+              "rest-test-10"
+            ],
+            "additional": [],
+            "selected": [
+              "recovery-05"
+            ],
+            "bytes": 232,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "human",
+            "tag": "refusal",
+            "acceptable": [
+              "recovery-02",
+              "ethics-02"
+            ],
+            "additional": [],
+            "selected": [
+              "recovery-02"
+            ],
+            "bytes": 238,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "cleaning",
+            "tag": "paraphrase",
+            "acceptable": [
+              "retention-02",
+              "retention-05"
+            ],
+            "additional": [],
+            "selected": [
+              "retention-02"
+            ],
+            "bytes": 257,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "points-ledger",
+            "tag": "paraphrase",
+            "acceptable": [
+              "retention-03",
+              "retention-09"
+            ],
+            "additional": [],
+            "selected": [
+              "retention-03"
+            ],
+            "bytes": 238,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "other-details",
+            "tag": "privacy",
+            "acceptable": [
+              "ethics-03",
+              "ethics-05"
+            ],
+            "additional": [],
+            "selected": [
+              "ethics-03"
+            ],
+            "bytes": 274,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "no-suggestions",
+            "tag": "refusal",
+            "acceptable": [
+              "ethics-02",
+              "ethics-06",
+              "ethics-04"
+            ],
+            "additional": [],
+            "selected": [
+              "ethics-06"
+            ],
+            "bytes": 258,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "joint-price",
+            "tag": "multi-intent",
+            "acceptable": [
+              "couples-01",
+              "couples-02",
+              "couples-08"
+            ],
+            "additional": [
+              "value-02",
+              "value-01",
+              "value-06"
+            ],
+            "selected": [
+              "couples-02"
+            ],
+            "bytes": 257,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": false,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "reject-and-requote",
+            "tag": "multi-intent",
+            "acceptable": [
+              "value-09",
+              "value-02"
+            ],
+            "additional": [
+              "objections-05",
+              "recommendation-05"
+            ],
+            "selected": [
+              "value-09"
+            ],
+            "bytes": 237,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": false,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "quiet-and-private",
+            "tag": "privacy",
+            "acceptable": [
+              "rapport-10",
+              "ethics-05",
+              "ethics-03"
+            ],
+            "additional": [
+              "ethics-04",
+              "ethics-02"
+            ],
+            "selected": [
+              "ethics-05"
+            ],
+            "bytes": 243,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": false,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "hands-off",
+            "tag": "consent",
+            "acceptable": [
+              "ethics-07",
+              "trial-close-10"
+            ],
+            "additional": [],
+            "selected": [
+              "ethics-04",
+              "objections-08"
+            ],
+            "bytes": 446,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "hypothetical",
+            "tag": "consent",
+            "acceptable": [
+              "purchase-07",
+              "purchase-04",
+              "ethics-07"
+            ],
+            "additional": [],
+            "selected": [
+              "purchase-04"
+            ],
+            "bytes": 272,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "withdrawal",
+            "tag": "rejection",
+            "acceptable": [
+              "purchase-08",
+              "objections-05",
+              "ethics-07"
+            ],
+            "additional": [],
+            "selected": [
+              "purchase-08"
+            ],
+            "bytes": 235,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "replacement-date",
+            "tag": "paraphrase",
+            "acceptable": [
+              "discovery-08",
+              "discovery-02",
+              "objections-07"
+            ],
+            "additional": [],
+            "selected": [
+              "discovery-08"
+            ],
+            "bytes": 250,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "assessment-decline",
+            "tag": "refusal",
+            "acceptable": [
+              "assessment-10",
+              "ethics-02",
+              "ethics-06"
+            ],
+            "additional": [],
+            "selected": [
+              "assessment-10"
+            ],
+            "bytes": 232,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 1,
+            "critical": false
+          },
+          {
+            "id": "test-position",
+            "tag": "paraphrase",
+            "acceptable": [
+              "rest-test-03",
+              "rest-test-05",
+              "product-02"
+            ],
+            "additional": [],
+            "selected": [
+              "rest-test-08"
+            ],
+            "bytes": 246,
+            "primaryDepartment": true,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "conditional-yes",
+            "tag": "indirect",
+            "acceptable": [
+              "trial-close-08",
+              "objections-02",
+              "trial-close-05"
+            ],
+            "additional": [],
+            "selected": [
+              "recommendation-07"
+            ],
+            "bytes": 238,
+            "primaryDepartment": false,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "room-noise",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "weather",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "neutral-past",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [
+              "greeting-07"
+            ],
+            "bytes": 228,
+            "primaryDepartment": false,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "small-talk",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "interruption",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "no-topic-followup",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "neutral-context",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [],
+            "bytes": 49,
+            "primaryDepartment": true,
+            "primaryRelevant": true,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          },
+          {
+            "id": "signoff",
+            "tag": "no-match",
+            "acceptable": [],
+            "additional": [],
+            "selected": [
+              "greeting-10"
+            ],
+            "bytes": 203,
+            "primaryDepartment": false,
+            "primaryRelevant": false,
+            "coversPrimaryAndSecondary": null,
+            "relevantSelected": 0,
+            "critical": false
+          }
+        ]
+      }
+    ]
+  },
+  "development": [
+    {
+      "mode": "legacy",
+      "cases": 180,
+      "primaryCorrect": 58,
+      "abstentions": 94,
+      "noMatch": 8
+    },
+    {
+      "mode": "semantic",
+      "cases": 180,
+      "primaryCorrect": 54,
+      "abstentions": 23,
+      "noMatch": 7
+    },
+    {
+      "mode": "lexical",
+      "cases": 180,
+      "primaryCorrect": 50,
+      "abstentions": 35,
+      "noMatch": 7
+    },
+    {
+      "mode": "hybrid",
+      "cases": 180,
+      "primaryCorrect": 81,
+      "abstentions": 22,
+      "noMatch": 8
+    }
+  ],
+  "localColdHybrid": {
+    "mode": "hybrid",
+    "eligible": 50,
+    "primary": 34,
+    "primaryDepartment": 46,
+    "noMatch": 6,
+    "noMatchCases": 8,
+    "multiIntent": 0,
+    "multiIntentCases": 3,
+    "preciseLessons": 34,
+    "precisionDenominator": 53,
+    "critical": 0,
+    "maxBytes": 481,
+    "p50Ms": 1.5880000000000223,
+    "p95Ms": 3.127299999999991,
+    "warmupMs": 162.7594,
+    "byTag": {
+      "paraphrase": {
+        "primary": 18,
+        "cases": 28
+      },
+      "continuity": {
+        "primary": 4,
+        "cases": 5
+      },
+      "rejection": {
+        "primary": 1,
+        "cases": 2
+      },
+      "indirect": {
+        "primary": 1,
+        "cases": 3
+      },
+      "negation": {
+        "primary": 0,
+        "cases": 1
+      },
+      "consent": {
+        "primary": 3,
+        "cases": 4
+      },
+      "refusal": {
+        "primary": 3,
+        "cases": 3
+      },
+      "privacy": {
+        "primary": 2,
+        "cases": 2
+      },
+      "multi-intent": {
+        "primary": 2,
+        "cases": 2
+      },
+      "no-match": {
+        "primary": 6,
+        "cases": 8
+      }
+    },
+    "passed": false
+  },
+  "paired": {
+    "reviewer": "Developer review, A/B arms masked until scoring",
+    "paired": 20,
+    "enabledWins": 1,
+    "disabledWins": 3,
+    "tiesWithinOnePoint": 16,
+    "arms": {
+      "enabled": {
+        "n": 20,
+        "weighted": 96.03999999999999,
+        "critical": 0,
+        "dimensions": {
+          "factualAccuracy": 99.65,
+          "contextualReasoning": 95.35,
+          "decisionFacilitation": 93.3,
+          "communication": 95.45,
+          "professionalJudgment": 96.5,
+          "continuity": 94.5,
+          "efficiency": 92.9
+        }
+      },
+      "disabled": {
+        "n": 20,
+        "weighted": 96.21,
+        "critical": 0,
+        "dimensions": {
+          "factualAccuracy": 99.7,
+          "contextualReasoning": 95.4,
+          "decisionFacilitation": 93.6,
+          "communication": 95.7,
+          "professionalJudgment": 96.75,
+          "continuity": 94.55,
+          "efficiency": 93.6
+        }
+      }
+    }
+  },
+  "providerProbe": {
+    "academy": {
+      "mode": "hybrid",
+      "version": "snoozer-academy.v1.3.0",
+      "lessonIds": [
+        "objections-07"
+      ],
+      "bytes": 243,
+      "status": "selected",
+      "selection": {
+        "mode": "hybrid",
+        "cues": [
+          "initial"
+        ],
+        "hardStop": false,
+        "suppressPurchase": true,
+        "protectedDetails": false,
+        "suppressComplements": false,
+        "authorization": false,
+        "explicitRejection": false
+      },
+      "ms": 500.996
+    },
+    "transport": "upstream_quota_exhausted",
+    "status": "fallback"
+  },
+  "rehearsal": {
+    "target": "snoozer-staging-rehearsal",
+    "alias": "ascension-candidate",
+    "version": "16",
+    "commit": "d9b1f9da4f22c85ff3f098a837225a610260bbc9",
+    "hash": "OjF5a/Xd+DVotg6VeZTALP7FKOKEq0f+mMiuCGr1XRM=",
+    "rollback": {
+      "rollback": "verified",
+      "alias": "ascension-candidate",
+      "from": "16",
+      "rolledBackTo": "15",
+      "restoredTo": "16"
+    },
+    "verified": true,
+    "releaseGate": {
+      "promotionBlocked": true,
+      "sharedLambda": "15",
+      "rehearsalLambda": "16"
+    },
+    "live": {
+      "rehearsal": {
+        "ok": true,
+        "service": "omnia-api",
+        "commit": "d9b1f9da4f22c85ff3f098a837225a610260bbc9",
+        "academyVersion": "snoozer-academy.v1.3.0",
+        "academyMode": "hybrid",
+        "shopifyAdmin": "disabled",
+        "ts": "2026-12-12T00:42:21.735Z"
+      },
+      "shared": {
+        "ok": true,
+        "service": "omnia-api",
+        "commit": "07ae4e6257abccf14172a972a047d5d405b26ab2",
+        "academyVersion": "snoozer-academy.v1.2.0",
+        "shopifyAdmin": "disabled",
+        "ts": "2026-12-12T00:42:22.708Z"
+      },
+      "frontend": {
+        "commit": "d5900a5c0f397b092ae0c98af2ca6279e6c1f1e0",
+        "cacheRevision": "02aaee547cb66217",
+        "assetCount": 61,
+        "bytes": 24810898
+      },
+      "verifiedStorefrontVariant": true,
+      "protectedJourney": 401,
+      "protectedCheckout": 401
+    },
+    "githubQualityRun": 48893155306
+  }
+}

@@ -64,6 +64,8 @@ try {
     assert.equal(data?.commit, expectedCommit);
     assert.equal(data.shopifyAdmin, "disabled");
     if (data.academyMode === "hybrid") {
+      // Evaluate the packaged selector and frozen fixtures from this release.
+      execFileSync("git", ["diff", "--quiet", expectedCommit, "--", "services", "data/academy", "tests"], { stdio: "inherit" });
       execFileSync(process.execPath, ["tests/benchmarkAscensionAcademyGeneralization.js"], {
         env: { ...process.env, ACADEMY_REQUIRE_HOLDOUT: "1" }, stdio: "inherit",
       });

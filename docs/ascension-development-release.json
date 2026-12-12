@@ -70,5 +70,16 @@
     "from": "15",
     "rolledBackTo": "14",
     "restoredTo": "15"
+  },
+  "academyResearchCandidate": {
+    "lambdaVersion": "16",
+    "alias": "ascension-candidate",
+    "rollBackVersion": "15",
+    "commit": "d9b1f9da4f22c85ff3f098a837225a610260bbc9",
+    "lambdaSha256Base64": "OjF5a/Xd+DVotg6VeZTALP7FKOKEq0f+mMiuCGr1XRM=",
+    "academyVersion": "snoozer-academy.v1.3.0",
+    "mode": "hybrid",
+    "ciRun": 48893155306,
+    "disposition": "rehearsal-only"
   }
 }
