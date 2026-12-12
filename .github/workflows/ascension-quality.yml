@@ -3,7 +3,7 @@ name: Snoozer deterministic quality
 on:
   pull_request:
   push:
-    branches: [main, "codex/operation-ascension"]
+    branches: [main, "codex/operation-ascension", "codex/operation-nexus"]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,7 @@ jobs:
       - name: Validate security, Academy, and commerce contracts
         run: |
           node tests/runAscensionHttpBoundaryTests.js
+          node --test tests/nexus.test.js
           node tests/runAscensionAcademyTests.js
           ACADEMY_ENFORCE_RETRIEVAL=1 node tests/benchmarkAscensionAcademyRetrieval.js
           node tests/runAscensionAcademyCertification.js

@@ -29,6 +29,7 @@ const fs = require("fs");
 const path = require("path");
 const releaseFile = path.join(__dirname, "build-release.json");
 const releaseCommit = fs.existsSync(releaseFile) ? JSON.parse(fs.readFileSync(releaseFile, "utf8")).commit : null;
+const { createPublisher } = require("./services/nexusTransport");
 const hudRoutes = require("./routes/hudRoutes");
 const identityRoutes = require("./routes/identityRoutes");
 const assessmentRoutes = require("./routes/assessmentRoutes");
@@ -2057,6 +2058,12 @@ const activeJourneyService = createActiveJourneyService({
 
 const credentialsEnabled = process.env.SHOWROOM_VISIT_CREDENTIALS === "required";
 const credentialEnvironment = process.env.SHOWROOM_CREDENTIAL_ENV || process.env.IOT_ENV || "dev";
+const isNexusRehearsal = credentialsEnabled && credentialEnvironment === "nexus-rehearsal";
+const nexusPublisher = createPublisher({
+  queue: isNexusRehearsal ? process.env.NEXUS_PUBLISH_QUEUE : "",
+  environment: credentialEnvironment,
+  report: (details) => console.info(JSON.stringify({ event: "nexus.publish", ...details })),
+});
 const credentialDeviceRegistry = loadShowroomDeviceRegistry({ env: credentialEnvironment });
 const showroomCredentials = createShowroomCredentials({
   environment: credentialEnvironment,
@@ -2094,6 +2101,7 @@ async function getVerifiedArrivalProfile(profileId) {
   const result = await safeGetCustomerProfile({ profileId }, { route: "/welcome/arrival/start" });
   if (!result.ok) throw new Error("Welcome profile lookup unavailable");
   const profile = result.profile;
+  if (isNexusRehearsal && profile?.sourceSurface !== "nexus_synthetic_fixture") return null;
   const code = cleanIdentityValue(profile?.snoozeCode || profile?.accessCode || profile?.shopperId);
   if (!profile || profile.mergedIntoProfileId || profile.isTemporary === true ||
       profileId !== profile.profileId || profileId !== "shopper#" + code ||
@@ -3117,10 +3125,11 @@ async function handle(event = {}) {
       ok: true,
       service: "omnia-api",
       ...(releaseCommit ? { commit: releaseCommit } : {}),
-      ...(credentialEnvironment === "ascension-rehearsal" ? {
+      ...(credentialEnvironment === "ascension-rehearsal" || isNexusRehearsal ? {
         academyVersion: require("./data/academy/manifest.v1.json").version,
         shopifyAdmin: process.env.SHOPIFY_ADMIN_OPERATIONS === "enabled" ? "enabled" : "disabled",
       } : {}),
+      ...(isNexusRehearsal ? { environment: "nexus-rehearsal", observationContract: "observation/1" } : {}),
       ts: new Date().toISOString(),
     });
   }
@@ -3139,6 +3148,10 @@ async function handle(event = {}) {
         const visit = await showroomCredentials.openVisit({ ...data, stationId: "welcome-01", stationToken });
         if (!visit) return response(event, 401, { code: "SHOWROOM_STATION_REQUIRED" }, { "Cache-Control": "no-store" });
         data.visit = visit;
+        if (isNexusRehearsal) await nexusPublisher.publish({
+          type: "visit.created", journeyId: data.activeJourney?.journeyId, discriminator: "verified-welcome",
+          at: data.activeJourney?.startedAt, release: releaseCommit,
+        });
       }
     } catch (error) {
       log("welcome.arrival.error", "activation_failed", { traceId, code: error.name });
@@ -3651,7 +3664,7 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
       return { status, reply, actions, telemetry, fallback };
     }
     if (event?.showroomFixture === "synthetic-arrival" && hasDirectInvocation(event) &&
-        credentialsEnabled && credentialEnvironment === "ascension-rehearsal") {
+        credentialsEnabled && (credentialEnvironment === "ascension-rehearsal" || isNexusRehearsal)) {
       const sessionId = crypto.randomUUID();
       const identity = await snoozeIdentityService.issueSnoozeCode({ sessionId, reason: "manual_create" }, {
         getProfileById: getProfileByIdForIdentity,
@@ -3659,7 +3672,7 @@ exports.lambdaHandler = async (event, lambdaContext = null) => {
       if (!isCanonicalSnoozeIdentity(identity)) throw new Error("Synthetic identity unavailable");
       const patch = customerProfileService.buildCustomerProfilePatch({
         ...buildIdentityProfilePatch(identity, { sessionId, threadId: sessionId }),
-        sourceSurface: "ascension_synthetic_fixture",
+        sourceSurface: isNexusRehearsal ? "nexus_synthetic_fixture" : "ascension_synthetic_fixture",
       });
       const result = await safeUpsertCustomerProfile(patch, { route: "ascension_synthetic_fixture" });
       if (!result.ok) throw new Error("Synthetic profile unavailable");
