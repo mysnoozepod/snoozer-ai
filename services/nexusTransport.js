@@ -14,7 +14,7 @@ function observation({ type, journeyId, discriminator, at, release, payload = {}
   const safePayload = {};
   for (const name of widths[type]) {
     const value = payload[name];
-    if (typeof value==='string' && /^[a-z0-9_-]{1,80}$/i.test(value)) safePayload[name]=value;
+    if (typeof value==='string' && /^[a-z0-9._-]{1,80}$/i.test(value)) safePayload[name]=value;
     else if (typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=2_000_000) safePayload[name]=value;
   }
   const subjectId = hash('nexus-rehearsal:journey:' + journeyId);
@@ -44,4 +44,22 @@ function createPublisher({queue,environment,send,report=()=>{}}) {
   }
   return {publish};
 }
-module.exports={observation,createPublisher};
+const surfaces={welcome:'welcome',assessment:'assessment',pod:'test',rest_test:'test',checkout:'checkout'};
+function journeyObservations(before,after,eventType,approvedProducts){
+  if(!after?.journeyId||after.revision<=before.revision)return [];
+  if(eventType==='journey_surface_changed'&&before.currentSurface!==after.currentSurface&&Object.hasOwn(surfaces,after.currentSurface)){
+    return [{type:'journey.progressed',payload:{stage:surfaces[after.currentSurface]}}];
+  }
+  if(eventType==='human_assistance_requested'&&before.assistanceRequest?.status!=='pending'&&after.assistanceRequest?.status==='pending'){
+    return [{type:'assistance.requested'}];
+  }
+  if(eventType==='rest_test_feedback'){
+    const rest=after.restTestState;
+    if(rest?.completedAt&&rest.status==='completed'&&approvedProducts.has(rest.productHandle)&&
+      (rest.completedAt!==before.restTestState?.completedAt||rest.productHandle!==before.restTestState?.productHandle)){
+      return [{type:'rest_test.completed'},{type:'product.tested',payload:{productId:rest.productHandle}}];
+    }
+  }
+  return [];
+}
+module.exports={observation,createPublisher,journeyObservations};

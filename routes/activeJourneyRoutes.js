@@ -1,6 +1,7 @@
 const { askSnoozerRestTestStarter } = require("../shared/sessionGuidance.mjs");
 const { buildShowroomEngagement } = require("../services/showroomEngagement");
 const { stationAllowsJourney } = require("./showroomCredentialRoutes");
+const { journeyObservations } = require("../services/nexusTransport");
 
 function publicJourney(journey, surface) {
   return { ...journey, engagement: buildShowroomEngagement(journey, surface) };
@@ -16,7 +17,7 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
   const {
     response, safeJsonBody, cleanIdentityValue, deriveEffectiveThreadId,
     safeResolveSnoozeIdentity, safeGetCustomerProfile, resolveCanonicalRecommendationContext,
-    activeJourneyService, authorizeVisit, loadShowroomManifest, log,
+    activeJourneyService, authorizeVisit, loadShowroomManifest, log, publishNexus,
   } = deps;
   if (method !== "POST" || !["/journey/resolve", "/journey/event"].includes(routePath)) return null;
   const startedAt = Date.now();
@@ -92,6 +93,12 @@ async function handleActiveJourneyRoutes({ event, method, routePath, traceId, de
     });
     log("active-journey.transition", "ok", { traceId, journeyId: transitioned.journey.journeyId, eventType: body?.event?.type, surface: transitioned.journey.currentSurface, revisionBefore: transitioned.revisionBefore, revisionAfter: transitioned.revisionAfter, stateDelta: transitioned.stateDelta, mergedFromStaleRevision: transitioned.mergedFromStaleRevision, writeMs: transitioned.writeMs, totalMs: Date.now() - startedAt });
     const eventType = body?.event?.type;
+    if (publishNexus && visit?.journeyId === transitioned.journey.journeyId) {
+      const at = new Date().toISOString();
+      await Promise.all(journeyObservations(resolved.journey, transitioned.journey, eventType, allowedProductHandles).map(observation => publishNexus({
+        ...observation, journeyId: visit.journeyId, discriminator: "revision-" + transitioned.journey.revision, at,
+      })));
+    }
     return send(event, 200, { ok: true, activeJourney: publicJourney(transitioned.journey, body?.surface), restTestStarter: stationStarter(identity, transitioned.journey, transitioned.journey.currentSurface), transition: { stateDelta: transitioned.stateDelta, revisionBefore: transitioned.revisionBefore, revisionAfter: transitioned.revisionAfter, mergedFromStaleRevision: transitioned.mergedFromStaleRevision }, qualitySignals: { journeyResolved: true, journeyResumed: resolved.resumed, journeyHydrated: true, crossSurfaceStatePreserved: true, staleWriteRejected: false, staleClientWriteRejected: false, independentMergeSucceeded: transitioned.mergedFromStaleRevision, surfaceStateConflict: false, conflictResolvedSafely: transitioned.mergedFromStaleRevision, canonicalStatePreserved: true, sessionRecommendationPreserved: true, restTestFeedbackPromoted: eventType === "rest_test_feedback", configurationPreserved: eventType === "configuration_changed", cartAuthorityPreserved: ["cart_linked", "checkout_handoff"].includes(eventType), sessionAndCanonicalSeparated: true, cartSourceVerified: eventType === "cart_linked" ? /^gid:\/\/shopify\/Cart\//.test(String(body?.event?.payload?.cartId || "")) : null }, metrics: { readMs: resolved.readMs, writeMs: transitioned.writeMs, totalMs: Date.now() - startedAt } });
   } catch (error) {
     const conflict = error?.code === "ACTIVE_JOURNEY_CONFLICT";

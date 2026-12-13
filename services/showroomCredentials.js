@@ -23,7 +23,7 @@ function split(value) {
   return REFERENCE.test(id) && SECRET.test(secret) ? [id, secret] : [];
 }
 
-function createShowroomCredentials({ load, save, currentVisit, getStation, environment, now = () => Math.floor(Date.now() / 1000) }) {
+function createShowroomCredentials({ load, save, currentVisit, getStation, environment, afterEnd, now = () => Math.floor(Date.now() / 1000) }) {
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(environment)) throw new Error("Invalid showroom credential environment");
   const key = (type, id) => "showroom_auth#" + environment + "#" + type + "#" + id;
   const station = (id) => typeof id === "string" && /^[a-z0-9-]{1,48}$/.test(id) && getStation(id);
@@ -123,7 +123,7 @@ function createShowroomCredentials({ load, save, currentVisit, getStation, envir
     if (!grant || !["handoff", "renew", "end"].includes(action)) return null;
     if (action === "handoff" && (!station(destination) || destination === stationId)) return null;
     const nextSecret = token();
-    return change(grant.recordId, async (record, time) => {
+    const result = await change(grant.recordId, async (record, time) => {
       const active = record?.grants?.[stationId];
       if (active?.expiresAt <= time || active?.generation !== grant.grant.generation ||
           !matches(grant.secret, active?.secretHash) || !await journeyIsCurrent(record, time)) return null;
@@ -144,6 +144,8 @@ function createShowroomCredentials({ load, save, currentVisit, getStation, envir
         result: { credential, expiresAt },
       };
     });
+    if (result?.ended && afterEnd) await afterEnd(grant.record.journeyId);
+    return result;
   }
 
   async function redeemHandoff({ handoff, stationId, stationToken }) {

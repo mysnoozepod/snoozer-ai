@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
-const { observation, createPublisher } = require('../services/nexusTransport');
+const { observation, createPublisher, journeyObservations } = require('../services/nexusTransport');
 const { createConsumer } = require('../services/nexusDelivery');
 const { analyze } = require('../services/nexusSpecialist');
 
@@ -28,6 +28,18 @@ test('only rehearsal publication is enabled and a queue failure stays isolated',
   assert.equal((await disabled.publish(input)).status,'disabled');
   const publisher=createPublisher({queue,environment:'nexus-rehearsal',send:async()=>{throw new Error('timeout');}});
   assert.equal((await publisher.publish(input)).status,'enqueue_failed');
+});
+
+test('accepted journey revisions are translated without private feedback or inferred checkout',()=>{
+  const before={journeyId:input.journeyId,revision:12,currentSurface:'pod',restTestState:{}};
+  const after={...before,revision:13,restTestState:{completedAt:input.at,status:'completed',productHandle:'approved-bed',ratings:{privacy:'fixture'}}};
+  const products=new Set(['approved-bed']);
+  assert.deepEqual(journeyObservations(before,after,'rest_test_feedback',products),
+    [{type:'rest_test.completed'},{type:'product.tested',payload:{productId:'approved-bed'}}]);
+  assert.deepEqual(journeyObservations(after,after,'rest_test_feedback',products),[]);
+  assert.deepEqual(journeyObservations(before,after,'rest_test_feedback',new Set()),[]);
+  assert.deepEqual(journeyObservations(before,{...after,currentSurface:'checkout'},'journey_surface_changed',products),
+    [{type:'journey.progressed',payload:{stage:'checkout'}}]);
 });
 
 test('worker preserves identity and raw payload across accepted and repeated delivery',async()=>{

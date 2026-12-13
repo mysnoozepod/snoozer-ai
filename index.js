@@ -2064,9 +2064,11 @@ const nexusPublisher = createPublisher({
   environment: credentialEnvironment,
   report: (details) => console.info(JSON.stringify({ event: "nexus.publish", ...details })),
 });
+const publishNexus = isNexusRehearsal ? details => nexusPublisher.publish({...details,release:releaseCommit}) : undefined;
 const credentialDeviceRegistry = loadShowroomDeviceRegistry({ env: credentialEnvironment });
 const showroomCredentials = createShowroomCredentials({
   environment: credentialEnvironment,
+  afterEnd: publishNexus ? journeyId => publishNexus({type:"visit.ended",journeyId,discriminator:"verified-end",at:new Date().toISOString()}) : undefined,
   getStation(id) {
     const device = getShowroomDevice(credentialDeviceRegistry, id);
     return device?.enabled && device.deviceMode !== "admin-dev" ? device : null;
@@ -2914,6 +2916,8 @@ async function triggerScene({ podId, scene }) {
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 function getAskSnoozerRouteDeps() {
   return {
+    nexusRehearsal: isNexusRehearsal,
+    publishNexus,
     safeJsonBody,
     isDebugRequest,
     deriveEffectiveThreadId,
@@ -3169,8 +3173,9 @@ async function handle(event = {}) {
   if (credentialsEnabled) {
     const askRequest = ["/ask", "/ask-snoozer"].includes(routePath);
     const body = askRequest ? safeJsonBody(event) : null;
-    const websiteAsk = askRequest && isWebsiteAssessmentSource(body?.source || body?.context?.session?.source || body?.context?.source);
-    const operation = classifyVisitRoute(method, routePath, { websiteAsk });
+    const websiteAsk = !isNexusRehearsal && askRequest && isWebsiteAssessmentSource(body?.source || body?.context?.session?.source || body?.context?.source);
+    const operation = isNexusRehearsal && method === "POST" && ["/hud/tts", "/hud/script"].includes(routePath)
+      ? "voice" : classifyVisitRoute(method, routePath, { websiteAsk });
     if (operation === "retired") return response(event, 410, { code: "SHOWROOM_VISIT_REQUIRED" }, { "Cache-Control": "no-store" });
     if (operation) {
       const visit = await showroomCredentials.authorize(
@@ -3318,6 +3323,8 @@ async function handle(event = {}) {
         timeoutMs: POLLY_TIMEOUT_MS,
       });
       const pollyMs = Date.now() - startedAt;
+      if (publishNexus && event[VERIFIED_VISIT]) await publishNexus({type:"voice.outcome",journeyId:event[VERIFIED_VISIT].journeyId,
+        discriminator:traceId,at:new Date().toISOString(),payload:{outcome:"success",latencyMs:pollyMs}});
 
       log("hud.tts", "ok", {
         traceId,
@@ -3347,6 +3354,8 @@ async function handle(event = {}) {
         timeoutMs: isTimeoutError(e) ? POLLY_TIMEOUT_MS : null,
         totalMs: Date.now() - startedAt,
       });
+      if (publishNexus && event[VERIFIED_VISIT]) await publishNexus({type:"voice.outcome",journeyId:event[VERIFIED_VISIT].journeyId,
+        discriminator:traceId,at:new Date().toISOString(),payload:{outcome:isTimeoutError(e)?"timeout":"unavailable",latencyMs:Date.now()-startedAt}});
 
       return response(event, 500, {
         code: isTimeoutError(e) ? "POLLY_TIMEOUT" : "E_HUD_TTS",
@@ -3374,6 +3383,7 @@ async function handle(event = {}) {
         getHeader(request.headers, "x-showroom-visit"), getHeader(request.headers, "x-showroom-station"),
       ) : null,
       loadShowroomManifest,
+      publishNexus,
       log,
     },
   });
@@ -3415,12 +3425,13 @@ async function handle(event = {}) {
       logIdentityProfileOutcome,
       safeUpsertIdentityAliases,
       safeMarkIdentityMerge,
-      maybeSyncIdentityProfileToZoho,
+      maybeSyncIdentityProfileToZoho: isNexusRehearsal ? async () => null : maybeSyncIdentityProfileToZoho,
       rewardProgramService,
       getAssessmentSnapshot,
       getAssessmentResult,
       activeJourneyService,
       loadShowroomManifest,
+      publishNexus,
     },
   });
   if (assessmentRouteResponse) return assessmentRouteResponse;

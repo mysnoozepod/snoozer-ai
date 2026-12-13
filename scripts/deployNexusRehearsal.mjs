@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash,randomBytes } from 'node:crypto';
-import { existsSync,mkdirSync,mkdtempSync,readFileSync,writeFileSync,unlinkSync,rmdirSync } from 'node:fs';
+import { mkdirSync,mkdtempSync,readFileSync,writeFileSync,unlinkSync,rmdirSync } from 'node:fs';
 import { GetSecretValueCommand, PutSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { join,resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -96,7 +96,7 @@ try {
     DeadLetters:{Type:'AWS::SQS::Queue',Properties:{QueueName:prefix+'-dead',SqsManagedSseEnabled:true,MessageRetentionPeriod:1209600}},
     Events:{Type:'AWS::SQS::Queue',Properties:{QueueName:prefix+'-events',SqsManagedSseEnabled:true,MessageRetentionPeriod:345600,
       VisibilityTimeout:90,RedrivePolicy:{deadLetterTargetArn:attr('DeadLetters','Arn'),maxReceiveCount:4}}},
-    WorkerLog:logGroup(worker),SpecialistLog:logGroup(specialist),
+    WorkerLog:logGroup(worker),SpecialistLog:logGroup(specialist),ApplicationLog:logGroup(rehearsal),
     WorkerRole:functionRole('ConsumeNexusQueue',worker,[
       {Effect:'Allow',Action:['sqs:ReceiveMessage','sqs:DeleteMessage','sqs:GetQueueAttributes','sqs:ChangeMessageVisibility'],Resource:attr('Events','Arn')},
       {Effect:'Allow',Action:['secretsmanager:GetSecretValue'],Resource:ref('Key')},
@@ -114,7 +114,7 @@ try {
   const source=arn('lambda','function:'+rehearsal);
   const policyPath=temporary('publish-policy', {
     Version:'2012-10-17',Statement:[{Effect:'Allow',Action:'sqs:SendMessage',Resource:pipeline.QueueArn,
-      Condition:{ArnEquals:{'lambda:SourceFunctionArn':source}}}],
+      Condition:{ArnEquals:{'lambda:SourceFunctionArn':source}}},logs(rehearsal)],
   });
   aws('iam','put-role-policy','--role-name',baseline.role.split('/').at(-1),'--policy-name','SnoozerNexusRehearsalPublishOnly','--policy-document','file://'+policyPath);
   const vars={...baseline.vars,SHOWROOM_CREDENTIAL_ENV:'nexus-rehearsal',NEXUS_PUBLISH_QUEUE:pipeline.QueueUrl,

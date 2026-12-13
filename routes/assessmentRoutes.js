@@ -401,6 +401,10 @@ async function handleAssessmentRoutes({ event, method, routePath, traceId, deps 
           },
         });
         activeJourney = completedJourney.journey;
+        if (deps.publishNexus && event[VERIFIED_VISIT]?.journeyId === activeJourney.journeyId) {
+          await deps.publishNexus({type:"assessment.completed",journeyId:activeJourney.journeyId,
+            discriminator:"revision-"+activeJourney.revision,at:new Date().toISOString()});
+        }
       } catch (error) {
         log("active-journey.assessment.error", error.code || error.message, { traceId, shopperId });
       }

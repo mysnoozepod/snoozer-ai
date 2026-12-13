@@ -157,7 +157,7 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
       payload?.context?.session?.source ||
       payload?.context?.source ||
       "ask_snoozer";
-    const websiteAssessment = isWebsiteAssessmentSource(askSourceSurface);
+    const websiteAssessment = !deps.nexusRehearsal && isWebsiteAssessmentSource(askSourceSurface);
     const requestedSessionId = deriveEffectiveThreadId(event, { ...payload, preferSnoozeCodeSession: !websiteAssessment });
     const isWebsiteSessionId = /^website_[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestedSessionId);
     const authorizedVisit = websiteAssessment ? null : event[VERIFIED_VISIT];
@@ -731,6 +731,18 @@ async function handleAskSnoozerRoutes({ event, method, routePath, traceId, deps 
         };
       }
       const coreTelemetry = coreResult?.telemetry || {};
+      if (deps.publishNexus && authorizedVisit?.journeyId && Number(coreTelemetry.modelCallCount)>0) {
+        const failure = String(coreTelemetry.transportFailure?.code || coreTelemetry.fallbackReason || coreResult?.fallback?.reason || "");
+        const outcome = /quota/i.test(failure) ? "quota" : coreResult?.fallback?.used ? "fallback" :
+          !coreResult?.ok ? "validation_failure" : "success";
+        const model = coreTelemetry.model || conversationCoreConfig?.model;
+        const latencyMs = Math.round(Number(coreTelemetry.totalMs || Date.now()-startedAt));
+        if (typeof model === "string" && latencyMs >= 0 && latencyMs <= 180000) {
+          await deps.publishNexus({type:"model.outcome",journeyId:authorizedVisit.journeyId,discriminator:String(traceId),at:new Date().toISOString(),
+            payload:{model,outcome,latencyMs,retrievalMs:coreTelemetry.retrievalMs,inputTokens:coreTelemetry.usage?.prompt,
+              cachedTokens:coreTelemetry.usage?.cached,outputTokens:coreTelemetry.usage?.completion}});
+        }
+      }
       log("ask-snoozer.conversation-core", coreResult?.ok ? "validated" : "fallback", {
         traceId,
         testCaseId,
